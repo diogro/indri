@@ -79,7 +79,7 @@ That is not a miscalibrated test: in a cross between lines selected for
 size every chromosome carries loci, and in an F3 each marker is linked
 to long stretches of its chromosome, so most markers are associated with
 growth. The calibration of these tests on simulated null markers is in
-STATUS.md.
+DEVELOPMENT.md.
 
 ``` r
 
@@ -131,9 +131,9 @@ At the Bonferroni threshold the joint test finds 78 markers and the
 single-trait tests 49, 44 of them in common. The joint test gains where
 a locus has modest effects on several traits; a single-trait test gains
 where one trait carries all of the effect. In simulations the joint test
-was the more powerful one for most patterns of effects (STATUS.md), with
-the largest gains when the effects run against the correlations between
-traits.
+was the more powerful one for most patterns of effects (DEVELOPMENT.md),
+with the largest gains when the effects run against the correlations
+between traits.
 
 ## Empirical thresholds
 

@@ -1,5 +1,5 @@
 <p align="left">
-  <img src="package/man/figures/logo.png" width="200" alt="indri logo: an indri and a haloed lamb doing the limbo inside a hexagon">
+  <img src="man/figures/logo.png" width="200" alt="indri logo: an indri and a haloed lamb doing the limbo inside a hexagon">
 </p>
 
 # indri
@@ -18,17 +18,17 @@ covariance of `Y` after `X` minus `G`), then drives **genome-wide association sc
 across all the traits, or trait-by-trait tests, in a linear mixed model, with
 optional dominance effects (`indri_gwas()`, [below](#association-scans)).
 
-> **Status (0.6.0):** working and validated on simulations of up to 35 traits;
+> **Status (0.9.1):** working and validated on simulations of up to 35 traits;
 > association scans calibrated at 10 and 30 traits; genotype-by-environment
 > scans (experimental) mildly conservative.
 > The assembled `G` is as accurate as the full model where the full model can
 > be fitted; the 95% bands cover the true correlations about 95-97% of the
-> time. See [STATUS.md](STATUS.md) for the numbers.
+> time. See [DEVELOPMENT.md](DEVELOPMENT.md) for the numbers.
 
 ## Install
 
 ```r
-remotes::install_github("diogro/indri", subdir = "package")
+remotes::install_github("diogro/indri")
 ```
 
 You also need at least one block engine:
@@ -272,19 +272,17 @@ Four worked analyses of the nine weekly weight gains of the LG/SM F3 mice
 
 `browseVignettes("indri")` lists them once the package is installed with
 its vignettes. The site is a pkgdown site in `docs/`, with this README as its
-home page: rebuild it with `Rscript package/pkgdown/build_site.R` after
+home page: rebuild it with `Rscript pkgdown/build_site.R` after
 `precompute.R`.
 
 ## Repository map
 
-- [`NOTES.md`](NOTES.md): design, engine contract and the reasons for the
-  defaults.
-- [`STATUS.md`](STATUS.md): what has been measured and what comes next.
-- [`AGENTS.md`](AGENTS.md): guidance for coding agents working on the package.
+- [`AGENTS.md`](AGENTS.md): the interface guide: what to call, what comes
+  back and how far the measurements say to trust it.
+- [`DEVELOPMENT.md`](DEVELOPMENT.md): for changing the package: layout, design,
+  engine contract, what has been measured and what is still open.
 - [`examples/`](examples/README.md): worked examples, including the genome
   scan in `gwas.R`.
-- [`GWAS_PLAN.md`](GWAS_PLAN.md): the association-testing port from LiMMBo,
-  its decisions and what remains.
 
 ## Scope
 

@@ -4,7 +4,7 @@ Fits a multivariate animal model on many small trait subsets and
 reassembles the subset estimates into one positive semi-definite
 additive genetic covariance matrix. Start with
 [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md);
-`NOTES.md` in the repository root describes the estimator, the engine
+`DEVELOPMENT.md` in the repository describes the estimator, the engine
 contract and the defaults.
 
 ## References
@@ -17,6 +17,8 @@ genetic association studies. bioRxiv, preprint.
 ## See also
 
 Useful links:
+
+- <https://diogro.github.io/indri/>
 
 - <https://github.com/diogro/indri>
 

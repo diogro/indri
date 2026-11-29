@@ -1,5 +1,7 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://diogro.github.io/indri/404.html</loc></url>
+<url><loc>https://diogro.github.io/indri/AGENTS.html</loc></url>
+<url><loc>https://diogro.github.io/indri/DEVELOPMENT.html</loc></url>
 <url><loc>https://diogro.github.io/indri/articles/index.html</loc></url>
 <url><loc>https://diogro.github.io/indri/articles/indri-G.html</loc></url>
 <url><loc>https://diogro.github.io/indri/articles/indri-gwas.html</loc></url>
@@ -17,7 +19,11 @@
 <url><loc>https://diogro.github.io/indri/reference/indri_assemble_draws.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_effective_tests.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_engine.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/indri_gemma.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/indri_gemma_kinship.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/indri_gls.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_gwas.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/indri_gwas_haplotypes.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_inflate.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_locus_G.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_project_psd.html</loc></url>

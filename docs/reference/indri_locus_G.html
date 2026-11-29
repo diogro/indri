@@ -25,7 +25,7 @@ covariance between the traits."><meta property="og:image" content="https://diogr
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,7 +33,9 @@ covariance between the traits."><meta property="og:image" content="https://diogr
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item dropdown">
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Covariance matrices</h6></li>
@@ -44,7 +46,6 @@ covariance between the traits."><meta property="og:image" content="https://diogr
     <li><a class="dropdown-item" href="../articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul></li>
-<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -86,7 +87,9 @@ covariance between the traits.</p>
 <span>  p <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  lambda <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  ld <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  traits_in <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"columns"</span>, <span class="st">"rows"</span><span class="op">)</span></span>
+<span>  traits_in <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"columns"</span>, <span class="st">"rows"</span><span class="op">)</span>,</span>
+<span>  haplotypes <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  loci <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -98,7 +101,9 @@ covariance between the traits.</p>
 <dd><p>Additive effects, loci by traits (a matrix, a numeric data
 frame, or a data frame with one column of locus names; a vector for one
 trait), or an <code>indri_gwas</code> scan (whose <code>a</code>, and <code>d</code> with
-<code>dominance = TRUE</code>, are used). Loci without an estimate are dropped.</p></dd>
+<code>dominance = TRUE</code>, are used). For multi-allelic loci, an array, loci by
+founders by traits, or an <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> scan (whose
+<code>effects</code> are used). Loci without an estimate are dropped.</p></dd>
 
 
 <dt id="arg-d">d<a class="anchor" aria-label="anchor" href="#arg-d"></a></dt>
@@ -112,7 +117,9 @@ disequilibrium. May have more loci than <code>a</code>.</p></dd>
 
 
 <dt id="arg-p">p<a class="anchor" aria-label="anchor" href="#arg-p"></a></dt>
-<dd><p>Allele frequencies, one per locus, instead of <code>genotypes</code>.</p></dd>
+<dd><p>Allele frequencies, one per locus, instead of <code>genotypes</code>; for
+multi-allelic loci, founder frequencies, loci by founders, instead of
+<code>haplotypes</code> (no LD).</p></dd>
 
 
 <dt id="arg-lambda">lambda<a class="anchor" aria-label="anchor" href="#arg-lambda"></a></dt>
@@ -129,11 +136,25 @@ sums).</p></dd>
 <dd><p>Where the traits are in <code>a</code> and <code>d</code>: <code>"columns"</code> (the
 default: one row per locus, one column per trait) or <code>"rows"</code>.</p></dd>
 
+
+<dt id="arg-haplotypes">haplotypes<a class="anchor" aria-label="anchor" href="#arg-haplotypes"></a></dt>
+<dd><p>For multi-allelic loci: founder dosages, individuals by
+founders by loci (as for <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>), for the founder
+frequencies and the LD. May have more loci than the effects.</p></dd>
+
+
+<dt id="arg-loci">loci<a class="anchor" aria-label="anchor" href="#arg-loci"></a></dt>
+<dd><p>Names of the loci to use (for example the QTL of a scan);
+<code>NULL</code> for all.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with <code>G</code> and <code>D</code> (traits by traits), <code>alpha</code> (the average
-effects, loci by traits), <code>p</code> and <code>loci</code> (the loci used).</p>
+    <p>A list with <code>G</code> and <code>D</code> (traits by traits), <code>genic</code> and <code>ld</code> (the
+two parts of <code>G</code>), <code>contributions</code> (traits by traits by loci, the genic
+term <code>C_j</code> of each locus), <code>p</code> and <code>loci</code> (the loci used), and <code>alpha</code>
+(the average effects, loci by traits) for biallelic loci or <code>effects</code>
+(loci by founders by traits) for multi-allelic loci.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -146,6 +167,29 @@ dominance effects <code>d_j</code> (vectors over the traits), the average effect
 </ul><p>where <code>lambda_jx</code> is the linkage disequilibrium between loci <code>j</code> and <code>x</code>.
 From an unphased genotype matrix it is the composite estimate
 <code>lambda_jx = Cov(g_j, g_x) / 2</code> of the dosages.</p>
+<p>The first sum is the genic part of <code>G</code> (returned as <code>genic</code>, with each
+locus's term <code>C_j = 2 p_j q_j alpha_j alpha_j'</code> in <code>contributions</code>); the
+second is the part due to linkage disequilibrium (<code>ld</code>).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="multi-allelic-loci-founder-haplotypes-">Multi-allelic loci (founder haplotypes)<a class="anchor" aria-label="anchor" href="#multi-allelic-loci-founder-haplotypes-"></a></h2>
+
+
+<p>For loci with more than two alleles, such as the founder haplotypes of a
+multi-parent cross, give the effects as an array, loci by founders by traits
+(<code>beta_jf</code>, the effect of one copy of founder <code>f</code>'s haplotype at locus <code>j</code>),
+or an <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> scan, together with the founder dosages
+(<code>haplotypes</code>, individuals by founders by loci) or the founder frequencies
+(<code>p</code>, loci by founders). With <code>h_j</code> the dosages at locus <code>j</code>,</p><ul><li><p><code>G = sum_j beta_j' Cov(h_j) beta_j + sum_{j != x} beta_j' Cov(h_j, h_x) beta_x</code>.</p></li>
+</ul><p>The genic term uses the Hardy-Weinberg covariance of the dosages,
+<code>Cov(h_j) = 2 (diag(p_j) - p_j p_j')</code>, so a locus contributes
+<code>C_j = 2 sum_f p_jf (beta_jf - beta_j.)(beta_jf - beta_j.)'</code>, with
+<code>beta_j. = sum_f p_jf beta_jf</code> the mean effect (with two alleles this is
+<code>2 p q alpha alpha'</code>). The LD term uses the cross-covariances of the
+dosages, <code>Cov(h_j, h_x)</code>, estimated from <code>haplotypes</code>. Effects can be
+centred in any way: adding a constant to every founder's effect changes
+nothing. A locus contributes up to <code>F - 1</code> directions of variation, one for
+each eigenvector of <code>C_j</code>. Dominance is not available for these loci.</p>
     </div>
     <div class="section level2">
     <h2 id="conventions-for-effects-from-other-software">Conventions for effects from other software<a class="anchor" aria-label="anchor" href="#conventions-for-effects-from-other-software"></a></h2>
@@ -198,6 +242,13 @@ Journal of Heredity 110, 479-493. <a href="https://doi.org/10.1093/jhered/esz011
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1,]  0.150528 -0.05376  0.02688</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [2,] -0.053760  0.01920 -0.00960</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [3,]  0.026880 -0.00960  0.00480</span>
+<span class="r-in"><span><span class="co"># a locus with three founder alleles and two traits: founder 1 raises</span></span></span>
+<span class="r-in"><span><span class="co"># trait 1, founder 3 lowers trait 2</span></span></span>
+<span class="r-in"><span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/array.html" class="external-link">array</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="op">-</span><span class="fl">1</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">indri_locus_G</span><span class="op">(</span><span class="va">b</span>, p <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.5</span>, <span class="fl">0.3</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">G</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      [,1] [,2]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,] 0.32 0.12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 0.12 0.42</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

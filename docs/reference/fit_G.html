@@ -19,7 +19,7 @@ covariance, so the many small fits replace one large one."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -27,7 +27,9 @@ covariance, so the many small fits replace one large one."><meta property="og:im
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item dropdown">
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Covariance matrices</h6></li>
@@ -38,7 +40,6 @@ covariance, so the many small fits replace one large one."><meta property="og:im
     <li><a class="dropdown-item" href="../articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul></li>
-<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -79,6 +80,7 @@ covariance, so the many small fits replace one large one.</p>
 <span>  subsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  engine <span class="op">=</span> <span class="st">"stanimal"</span>,</span>
 <span>  engine_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  random <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  assembly <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ls"</span>, <span class="st">"average"</span><span class="op">)</span>,</span>
 <span>  weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"inverse_variance"</span><span class="op">)</span>,</span>
 <span>  missing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"complete_block"</span><span class="op">)</span>,</span>
@@ -144,6 +146,15 @@ N). <code>"wombat"</code> runs the external WOMBAT program; see <code><a href="i
 
 <dt id="arg-engine-args">engine_args<a class="anchor" aria-label="anchor" href="#arg-engine-args"></a></dt>
 <dd><p>List of arguments passed to the engine's fit function.</p></dd>
+
+
+<dt id="arg-random">random<a class="anchor" aria-label="anchor" href="#arg-random"></a></dt>
+<dd><p>Optional extra random effects: a named list of factors (or
+vectors coerced to factors), one value per individual in the order of
+<code>Y</code>, such as <code>list(nurse = nurse_id, dam = mother_id)</code>. Each term gets
+its own unstructured trait covariance, <code>C_r (x) Z_r Z_r'</code>, next to
+<code>G (x) A</code> and the residual. Missing levels count as unshared (one level
+per individual). Needs the <code>"sommer"</code> or <code>"asreml"</code> engine.</p></dd>
 
 
 <dt id="arg-assembly">assembly<a class="anchor" aria-label="anchor" href="#arg-assembly"></a></dt>
@@ -229,7 +240,10 @@ of <code>Y</code> on <code>X</code> minus the assembled <code>G</code> (scaled f
 <code>A</code>), with eigenvalues floored at 1e-3 of the largest. <code>E_bar</code> is the
 average of the block residual covariances, for reference: at many traits
 it is not a covariance matrix, and a projection of it miscalibrates the
-association tests. <code>blocks</code>
+association tests. With <code>random</code>, <code>E</code> also has each random term's
+covariance removed, and <code>random</code> holds those covariances (traits x
+traits, units of <code>Y</code>, assembled from the blocks like <code>E_bar</code> and
+projected onto the positive semi-definite cone). <code>blocks</code>
 holds the raw standardised-scale block fits. <code>G_draws</code> and <code>corrG_draws</code>
 (traits x traits x draws) carry the assembled block uncertainty, from
 the posterior draws of <code>"stanimal"</code> blocks or from the normal sampling

@@ -25,7 +25,7 @@ is not identified at all: it is zero by construction.'><meta property="og:image"
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,7 +33,9 @@ is not identified at all: it is zero by construction.'><meta property="og:image"
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item dropdown">
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Covariance matrices</h6></li>
@@ -44,7 +46,6 @@ is not identified at all: it is zero by construction.'><meta property="og:image"
     <li><a class="dropdown-item" href="../articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul></li>
-<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -143,7 +144,7 @@ means, so a column of <code>X</code> named by <code>env</code> is dropped; every
 of <code>X</code> must vary within each environment.</p>
 <p>This is a trial: the cross-environment covariances rest on relatives in
 different environments only. In simulations (900 sibs of both sexes, 10
-and 30 traits; STATUS.md) <code><a href="fit_G.html">fit_G()</a></code>'s usual subsets gave cross-environment
+and 30 traits; DEVELOPMENT.md) <code><a href="fit_G.html">fit_G()</a></code>'s usual subsets gave cross-environment
 genetic correlations <strong>too low</strong> (0.67-0.77 where the truth was 1,
 0.38-0.45 where it was 0.5): most blocks held a trait in one environment
 only, and the projection onto a positive semi-definite <code>G</code> pulled the

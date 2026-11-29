@@ -83,7 +83,7 @@ of `X` must vary within each environment.
 
 This is a trial: the cross-environment covariances rest on relatives in
 different environments only. In simulations (900 sibs of both sexes, 10
-and 30 traits; STATUS.md)
+and 30 traits; DEVELOPMENT.md)
 [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)'s usual
 subsets gave cross-environment genetic correlations **too low**
 (0.67-0.77 where the truth was 1, 0.38-0.45 where it was 0.5): most

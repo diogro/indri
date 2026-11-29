@@ -7,7 +7,7 @@ normal draws) into a `K` by `K` by `D` array.
 compatibility. Either way the result carries block-level uncertainty
 through; it is **not** a posterior over the joint matrix, because
 subsets share traits and data and are therefore dependent. See
-`NOTES.md`.
+`DEVELOPMENT.md` in the repository.
 
 ## Usage
 

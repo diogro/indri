@@ -20,7 +20,9 @@ indri_locus_G(
   p = NULL,
   lambda = NULL,
   ld = TRUE,
-  traits_in = c("columns", "rows")
+  traits_in = c("columns", "rows"),
+  haplotypes = NULL,
+  loci = NULL
 )
 ```
 
@@ -31,7 +33,10 @@ indri_locus_G(
   Additive effects, loci by traits (a matrix, a numeric data frame, or a
   data frame with one column of locus names; a vector for one trait), or
   an `indri_gwas` scan (whose `a`, and `d` with `dominance = TRUE`, are
-  used). Loci without an estimate are dropped.
+  used). For multi-allelic loci, an array, loci by founders by traits,
+  or an
+  [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  scan (whose `effects` are used). Loci without an estimate are dropped.
 
 - d:
 
@@ -45,7 +50,9 @@ indri_locus_G(
 
 - p:
 
-  Allele frequencies, one per locus, instead of `genotypes`.
+  Allele frequencies, one per locus, instead of `genotypes`; for
+  multi-allelic loci, founder frequencies, loci by founders, instead of
+  `haplotypes` (no LD).
 
 - lambda:
 
@@ -61,10 +68,26 @@ indri_locus_G(
   Where the traits are in `a` and `d`: `"columns"` (the default: one row
   per locus, one column per trait) or `"rows"`.
 
+- haplotypes:
+
+  For multi-allelic loci: founder dosages, individuals by founders by
+  loci (as for
+  [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)),
+  for the founder frequencies and the LD. May have more loci than the
+  effects.
+
+- loci:
+
+  Names of the loci to use (for example the QTL of a scan); `NULL` for
+  all.
+
 ## Value
 
-A list with `G` and `D` (traits by traits), `alpha` (the average
-effects, loci by traits), `p` and `loci` (the loci used).
+A list with `G` and `D` (traits by traits), `genic` and `ld` (the two
+parts of `G`), `contributions` (traits by traits by loci, the genic term
+`C_j` of each locus), `p` and `loci` (the loci used), and `alpha` (the
+average effects, loci by traits) for biallelic loci or `effects` (loci
+by founders by traits) for multi-allelic loci.
 
 ## Details
 
@@ -82,6 +105,34 @@ effects `d_j` (vectors over the traits), the average effect is
 where `lambda_jx` is the linkage disequilibrium between loci `j` and
 `x`. From an unphased genotype matrix it is the composite estimate
 `lambda_jx = Cov(g_j, g_x) / 2` of the dosages.
+
+The first sum is the genic part of `G` (returned as `genic`, with each
+locus's term `C_j = 2 p_j q_j alpha_j alpha_j'` in `contributions`); the
+second is the part due to linkage disequilibrium (`ld`).
+
+## Multi-allelic loci (founder haplotypes)
+
+For loci with more than two alleles, such as the founder haplotypes of a
+multi-parent cross, give the effects as an array, loci by founders by
+traits (`beta_jf`, the effect of one copy of founder `f`'s haplotype at
+locus `j`), or an
+[`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+scan, together with the founder dosages (`haplotypes`, individuals by
+founders by loci) or the founder frequencies (`p`, loci by founders).
+With `h_j` the dosages at locus `j`,
+
+- `G = sum_j beta_j' Cov(h_j) beta_j + sum_{j != x} beta_j' Cov(h_j, h_x) beta_x`.
+
+The genic term uses the Hardy-Weinberg covariance of the dosages,
+`Cov(h_j) = 2 (diag(p_j) - p_j p_j')`, so a locus contributes
+`C_j = 2 sum_f p_jf (beta_jf - beta_j.)(beta_jf - beta_j.)'`, with
+`beta_j. = sum_f p_jf beta_jf` the mean effect (with two alleles this is
+`2 p q alpha alpha'`). The LD term uses the cross-covariances of the
+dosages, `Cov(h_j, h_x)`, estimated from `haplotypes`. Effects can be
+centred in any way: adding a constant to every founder's effect changes
+nothing. A locus contributes up to `F - 1` directions of variation, one
+for each eigenvector of `C_j`. Dominance is not available for these
+loci.
 
 ## Conventions for effects from other software
 
@@ -143,4 +194,11 @@ indri_locus_G(matrix(c(0.5, -0.2, 0.1), 1), d = matrix(c(0.3, 0, 0), 1),
 #> [1,]  0.150528 -0.05376  0.02688
 #> [2,] -0.053760  0.01920 -0.00960
 #> [3,]  0.026880 -0.00960  0.00480
+# a locus with three founder alleles and two traits: founder 1 raises
+# trait 1, founder 3 lowers trait 2
+b <- array(c(1, 0, 0, 0, 0, -1), c(1, 3, 2))
+indri_locus_G(b, p = matrix(c(0.2, 0.5, 0.3), 1))$G
+#>      [,1] [,2]
+#> [1,] 0.32 0.12
+#> [2,] 0.12 0.42
 ```

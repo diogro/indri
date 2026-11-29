@@ -73,4 +73,7 @@ engine$capabilities
 #> $default_cooccurrence
 #> [1] 1
 #> 
+#> $random
+#> [1] TRUE
+#> 
 ```

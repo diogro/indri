@@ -5,7 +5,7 @@ Runnable scripts for `indri`. Run them from the repository root (results go to
 engines a script uses:
 
 ```sh
-R CMD INSTALL package
+R CMD INSTALL .
 Rscript examples/six_traits.R
 ```
 
@@ -30,7 +30,7 @@ header as `INDRI_*` environment variables; the main ones are below. `*_CORES` is
 
 The studies used to choose indri's defaults (validation against the full
 model, uncertainty coverage, block sizes, REML convergence, eigendecomposition
-timing) are no longer here; their results are in [STATUS.md](../STATUS.md)
+timing) are no longer here; their results are in [DEVELOPMENT.md](../DEVELOPMENT.md)
 and the scripts in git history at `7b67eab`.
 
 ## Reading `six_traits.R`

@@ -19,10 +19,10 @@ results/*
 !results/gwas_random_calibration.csv
 *.rds
 # test fixtures are data the suite needs
-!package/tests/testthat/fixtures/**/*.rds
-package/vignettes/precompute.log
-package/vignettes/precompute.done
-package/vignettes/cache/
+!tests/testthat/fixtures/**/*.rds
+vignettes/precompute.log
+vignettes/precompute.done
+vignettes/cache/
 # the vignette site (GitHub Pages)
 !docs/**/*.html
 jzus.2007.B0815.pdf

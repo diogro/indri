@@ -188,8 +188,8 @@ engines do not:
   zero, a correlation near ±1); stanimal’s draws respect them, so every
   draw of a correlation is a correlation.
 - **Tighter intervals at the same coverage.** In simulations of 35
-  traits on 300 individuals (STATUS.md), stanimal’s 95% intervals for
-  the genetic correlations covered the truth 96% of the time, as
+  traits on 300 individuals (DEVELOPMENT.md), stanimal’s 95% intervals
+  for the genetic correlations covered the truth 96% of the time, as
   sommer’s did, but were about 20% narrower (mean width 0.57 against
   0.72), with a slightly smaller median error (0.096 against 0.102).
 - **Regularisation where the data are thin.** The prior keeps poorly

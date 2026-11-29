@@ -22,8 +22,8 @@
 <script src="deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="indri: scalable additive genetic covariance estimation">
-<meta name="description" content="Estimates the additive genetic covariance matrix of high-dimensional trait sets by fitting a multivariate animal model on many small trait subsets and reassembling the subset estimates into a single positive semi-definite matrix. The per-subset fit is a plugin, so the same estimator can run on a Bayesian sampler or on a REML engine. The assembled covariances then drive multi- and single-trait genome-wide association scans in a linear mixed model, with optional dominance effects, permutation p-values and genotype-by-environment tests with an environment-specific polygenic background.">
-<meta property="og:description" content="Estimates the additive genetic covariance matrix of high-dimensional trait sets by fitting a multivariate animal model on many small trait subsets and reassembling the subset estimates into a single positive semi-definite matrix. The per-subset fit is a plugin, so the same estimator can run on a Bayesian sampler or on a REML engine. The assembled covariances then drive multi- and single-trait genome-wide association scans in a linear mixed model, with optional dominance effects, permutation p-values and genotype-by-environment tests with an environment-specific polygenic background.">
+<meta name="description" content="Estimates the additive genetic covariance matrix of high-dimensional trait sets by fitting a multivariate animal model on many small trait subsets and reassembling the subset estimates into a single positive semi-definite matrix. The per-subset fit is a plugin, so the same estimator can run on a Bayesian sampler or on a REML engine. The assembled covariances then drive multi- and single-trait genome-wide association scans in a linear mixed model, with optional dominance effects, permutation p-values and genotype-by-environment tests with an environment-specific polygenic background. The same scans can also be run with the GEMMA program, and founder haplotypes of multi-parent crosses can be tested in place of SNPs.">
+<meta property="og:description" content="Estimates the additive genetic covariance matrix of high-dimensional trait sets by fitting a multivariate animal model on many small trait subsets and reassembling the subset estimates into a single positive semi-definite matrix. The per-subset fit is a plugin, so the same estimator can run on a Bayesian sampler or on a REML engine. The assembled covariances then drive multi- and single-trait genome-wide association scans in a linear mixed model, with optional dominance effects, permutation p-values and genotype-by-environment tests with an environment-specific polygenic background. The same scans can also be run with the GEMMA program, and founder haplotypes of multi-parent crosses can be tested in place of SNPs.">
 <meta property="og:image" content="https://diogro.github.io/indri/logo.png">
 </head>
 <body>
@@ -34,7 +34,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,8 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
+<li class="nav-item"><a class="nav-link" href="articles/indri-G.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
@@ -56,7 +58,6 @@
     <li><a class="dropdown-item" href="articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul>
 </li>
-<li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -88,13 +89,13 @@
 <p>It does this LiMMBo’s way: split the traits into many small, overlapping subsets, fit a small animal model on each, and reassemble the estimates into a single positive semi-definite matrix. The per-subset fit is pluggable, so the same estimator runs on a Bayesian sampler or on a REML engine, and every engine comes with per-entry uncertainty. See the <a href="#reference">LiMMBo paper</a>.</p>
 <p>The assembled <code>G</code>, with the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>), then drives <strong>genome-wide association scans</strong>: one multi-trait test per SNP across all the traits, or trait-by-trait tests, in a linear mixed model, with optional dominance effects (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>, <a href="#association-scans">below</a>).</p>
 <blockquote>
-<p><strong>Status (0.4.0):</strong> working and validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="https://github.com/diogro/indri/blob/main/STATUS.md" class="external-link">STATUS.md</a> for the numbers.</p>
+<p><strong>Status (0.9.1):</strong> working and validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
 </blockquote>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"diogro/indri"</span>, subdir <span class="op">=</span> <span class="st">"package"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"diogro/indri"</span><span class="op">)</span></span></code></pre></div>
 <p>You also need at least one block engine:</p>
 <table class="table">
 <colgroup>
@@ -247,7 +248,17 @@
 <span>                     adjust <span class="op">=</span> <span class="st">"effective"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># additive and dominance effects</span></span>
-<span><span class="va">dom</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">genotypes</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, dominance <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">dom</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">genotypes</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, dominance <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># with a litter (nurse, cage) as a random effect: G, the litter covariance and</span></span>
+<span><span class="co"># E from the same fit, then the scan with that covariance</span></span>
+<span><span class="va">fitr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"sommer"</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>litter <span class="op">=</span> <span class="va">litter</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">rscan</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">genotypes</span>, fit <span class="op">=</span> <span class="va">fitr</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>,</span>
+<span>                    random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>litter <span class="op">=</span> <span class="va">litter</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># the same multi-trait scan run by GEMMA, with LOCO relationship matrices</span></span>
+<span><span class="co"># (needs the GEMMA program; options(indri.gemma = &lt;path&gt;))</span></span>
+<span><span class="va">gm</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/indri_gemma.html">indri_gemma</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">genotypes</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">snp_info</span>, loco <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><code>genotypes</code> is an individuals × SNPs matrix (typically 0/1/2); samples are matched to <code>Y</code>, <code>A</code> and <code>X</code> by row name. <code>snp_info</code> is an optional data frame (for example <code>snp</code>, <code>chrom</code>, <code>pos</code>) carried into the results.</p>
 <table class="table">
 <colgroup>
@@ -287,6 +298,12 @@
 <code>A + δ I</code> per trait, <code>δ</code> by REML or from the fit</td>
 </tr>
 <tr>
+<td>either, <code>"lmm"</code>, with <code>random</code>
+</td>
+<td>as above</td>
+<td>plus <code>Σ C_r ⊗ Z_r Z_r'</code> (see below)</td>
+</tr>
+<tr>
 <td>
 <code>"single_trait"</code>, <code>"lm"</code>
 </td>
@@ -299,6 +316,8 @@
 <ul>
 <li>
 <strong><code>delta</code>.</strong> <code>G</code> and <code>E</code> set the shape of the covariance; the ratio <code>δ</code> between them is re-fitted once under the null (no SNP) and held fixed for every SNP. With a <code>G</code> and <code>E</code> from the same data it comes out near 1, and it is returned (<code>scan$delta</code>) so that you can check. A value far from 1 says the covariances do not describe the data being scanned; the test stays calibrated either way. Pass <code>delta =</code> to fix it instead.</li>
+<li>
+<strong>Extra random effects.</strong> <code>random = list(litter = litter)</code> adds terms to the covariance, <code>G ⊗ A + Σ C_r ⊗ Z_r Z_r' + δ E ⊗ I</code>, with <code>C_r</code> from <code>fit_G(random = )</code> (<code>fit$random</code>) or <code>random_cov</code>. They enter as a low-rank update of the rotation, so a term with <code>L</code> levels adds about <code>O(N P L)</code> per SNP. Use it rather than fixed dummies when a level groups relatives: when each litter is one family, litter dummies absorb the family means and leave a within-family test, and leaving the litter out lets it pass for relatedness and biases <code>G</code> (<code>examples/gwas_random_calibration.R</code>). Works with <code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> too; not yet with <code>dominance</code>, <code>gxe</code> or permutations.</li>
 <li>
 <strong>Dominance.</strong> <code>dominance = TRUE</code> adds a heterozygote indicator next to each SNP’s dosage: <code>pvalues</code> becomes the joint additive + dominance test, <code>pvalues_dominance</code> tests dominance given the additive effect, and <code>a</code> and <code>d</code> are the additive and dominance effects (Falconer’s symbols). It needs genotypes coded 0/1/2 and all three genotypes in numbers: a SNP seen in only two genotype classes keeps the additive test and gets <code>NA</code> dominance results (<code>dominance_estimable</code>).</li>
 <li>
@@ -401,22 +420,18 @@
 <li>
 <a href="https://diogro.github.io/indri/articles/indri-gxe.html"><strong>Genotype-by-environment scans</strong></a>: genetic covariance within and between the sexes, and interaction scans with two backgrounds.</li>
 </ul>
-<p><code>browseVignettes("indri")</code> lists them once the package is installed with its vignettes. The site is a pkgdown site in <code>docs/</code>, with this README as its home page: rebuild it with <code>Rscript package/pkgdown/build_site.R</code> after <code>precompute.R</code>.</p>
+<p><code>browseVignettes("indri")</code> lists them once the package is installed with its vignettes. The site is a pkgdown site in <code>docs/</code>, with this README as its home page: rebuild it with <code>Rscript pkgdown/build_site.R</code> after <code>precompute.R</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="repository-map">Repository map<a class="anchor" aria-label="anchor" href="#repository-map"></a>
 </h2>
 <ul>
 <li>
-<a href="https://github.com/diogro/indri/blob/main/NOTES.md" class="external-link"><code>NOTES.md</code></a>: design, engine contract and the reasons for the defaults.</li>
+<a href="AGENTS.html"><code>AGENTS.md</code></a>: the interface guide: what to call, what comes back and how far the measurements say to trust it.</li>
 <li>
-<a href="https://github.com/diogro/indri/blob/main/STATUS.md" class="external-link"><code>STATUS.md</code></a>: what has been measured and what comes next.</li>
-<li>
-<a href="https://github.com/diogro/indri/blob/main/AGENTS.md" class="external-link"><code>AGENTS.md</code></a>: guidance for coding agents working on the package.</li>
+<a href="DEVELOPMENT.html"><code>DEVELOPMENT.md</code></a>: for changing the package: layout, design, engine contract, what has been measured and what is still open.</li>
 <li>
 <a href="https://github.com/diogro/indri/blob/main/examples/README.md" class="external-link"><code>examples/</code></a>: worked examples, including the genome scan in <code>gwas.R</code>.</li>
-<li>
-<a href="https://github.com/diogro/indri/blob/main/GWAS_PLAN.md" class="external-link"><code>GWAS_PLAN.md</code></a>: the association-testing port from LiMMBo, its decisions and what remains.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -435,8 +450,8 @@
 <ul class="list-unstyled">
 <li><a href="https://github.com/diogro/indri/" class="external-link">Browse source code</a></li>
 <li><a href="https://github.com/diogro/indri/issues" class="external-link">Report a bug</a></li>
-<li><a href="https://github.com/diogro/indri/blob/main/STATUS.md" class="external-link">Validation status (STATUS.md)</a></li>
 <li><a href="https://github.com/diogro/indri/blob/main/AGENTS.md" class="external-link">Guide for agents (AGENTS.md)</a></li>
+<li><a href="https://github.com/diogro/indri/blob/main/DEVELOPMENT.md" class="external-link">Developer notes (DEVELOPMENT.md)</a></li>
 </ul>
 </div>
 

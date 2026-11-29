@@ -1,0 +1,26 @@
+^data-raw$
+^vignettes/.*\.Rmd\.orig$
+^vignettes/precompute\.R$
+^vignettes/cache$
+^vignettes/setup\.R$
+^vignettes/precompute\.log$
+^vignettes/precompute\.done$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$
+# Repository files outside the package
+^README\.md$
+^AGENTS\.md$
+^CLAUDE\.local\.md$
+^DEVELOPMENT\.md$
+^examples$
+^results$
+^.*\.pdf$
+^indri\.code-workspace$
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.Rhistory$
+^\.claude$
+^\.github$
+\.Rcheck$
+^.*\.tar\.gz$

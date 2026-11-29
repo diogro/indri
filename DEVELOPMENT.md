@@ -1,0 +1,920 @@
+# Developing indri
+
+This is the maintainer's guide: how the repository is laid out, how to build
+and test it, why the estimator is built the way it is, what has been measured
+and what is still open. If you are *using* the package rather than changing
+it, read `AGENTS.md` instead.
+
+## Layout
+
+- The R package sits at the repository root. `README.md`, `AGENTS.md`,
+  `DEVELOPMENT.md`, `examples/`, `results/` and `docs/` share the root with it
+  and are listed in `.Rbuildignore`, so they are not in the built tarball.
+
+| path | role |
+|---|---|
+| `R/fit_G.R` | `fit_G()`: standardisation, defaults, parallel blocks, REML draws, assembly, units, diagnostics, progress bar, extra random effects (`random`) |
+| `R/fit_G_env.R` | `fit_G_env()`: character-state `G` within and between environments, trait-paired subsets |
+| `R/subsets.R` | `indri_subsets()`: set cover, greedy top-up, distinct subsets |
+| `R/assemble.R` | `indri_assemble()`, `indri_assemble_draws()` (`"mixture"` / `"average"`), weights |
+| `R/project_psd.R` | `indri_project_psd()`: least-squares PSD fit, analytic gradient |
+| `R/a_forms.R` | forms of `A`: dense, inverse, sparse inverse, eigen |
+| `R/engines.R` | registry, `init` checks, normal draws from `vcov` |
+| `R/engine-stanimal.R`, `engine-sommer.R`, `engine-asreml.R`, `engine-wombat.R` | the engines |
+| `R/methods.R` | `print`, `summary`, `plot` for fits |
+| `R/gwas.R` | `indri_gwas()`: rotation, REML `delta`, dominance, GxE, permutations and q-values; `indri_effective_tests()` |
+| `R/gwas-methods.R` | `plot()` (ggplot2 Manhattan/QQ) and `summary()` for scans |
+| `R/gwas-haplotypes.R` | `indri_gwas_haplotypes()`: founder dosages tested jointly per position, reusing the scan rotation and nested fits of `gwas.R` |
+| `R/gwas-random.R` | scans with extra random effects (`random =` of `indri_gwas()` and `indri_gwas_haplotypes()`) and `indri_gls()`: the rotation plus a low-rank (Woodbury) update for `C_r (x) Z_r Z_r'`, REML `delta`, nested GLS tests |
+| `R/gemma.R` | `indri_gemma()`: GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as `indri_gwas`; `indri_gemma_kinship()` |
+| `R/locus_G.R` | `indri_locus_G()`: G and D from per-locus effects, frequencies and LD (Melo, Marroig and Wolf 2019), biallelic or founder haplotypes |
+| `R/data.R`, `data-raw/lgsm.R` | the LG/SM F3 data sets and the script that builds them from `../mouseGrowthQTLs` |
+| `tests/testthat/` | the spec; `fixtures/limmbo/` holds limmbo's association results on its test data, with the script that made them |
+| `examples/` | studies and worked examples; see `examples/README.md` |
+| `results/` | study outputs; only the summary tables named in `.gitignore` are tracked |
+
+- `vignettes/` holds four worked analyses of the LG/SM growth data. They are
+  **precomputed**: each `*.Rmd.orig` is the source, and `precompute.R` knits
+  it into the `*.Rmd` that ships, with its output and figures
+  (`vignettes/figures/`) in place, because the fits take up to half an hour.
+  Edit the `.Rmd.orig`, never the `.Rmd`, then rerun
+  `(cd vignettes && Rscript precompute.R <name>)` with the current package
+  installed and BLAS capped (rule 9), and commit the `.Rmd` and figures with
+  it. The vignettes reuse earlier ones' fits through `vignettes/cache/`
+  (ignored), so run them in order: `indri-G`, `indri-gwas`, `indri-locus-G`,
+  `indri-gxe`.
+- `docs/` is the pkgdown site served by GitHub Pages (from `main`, `/docs`).
+  It is generated: configure it in `_pkgdown.yml` and rebuild with
+  `Rscript pkgdown/build_site.R` (`--lazy` for changed pages only). The home
+  page is the repository `README.md`, copied to the generated
+  `pkgdown/index.md` without its own copy of the logo and with links to
+  repository files pointed at GitHub, so edit the README, not that file.
+  `pkgdown/build_site.R` and `extra.scss` are shared with the sibling
+  packages' sites; keep the copies identical. A new exported function must be
+  added to the reference index in `_pkgdown.yml`, or the build stops.
+  Rebuild when the README, the vignettes, the Rd files or the NEWS change,
+  and commit the result.
+
+## Commands
+
+```sh
+R CMD INSTALL .                              # install
+Rscript -e 'devtools::document()'            # regenerate man/ after roxygen edits
+Rscript -e 'devtools::test()'                # the suite
+```
+
+Run from the repository root. The suite is the spec: subsets, assembly,
+projection, the four engines, parallelism, scale and units, uncertainty,
+diagnostics, progress, association scans and the shipped data. The asreml
+tests skip without a licence, the wombat fit tests on macOS and the GEMMA
+tests without the program. **Reinstall before running tests that use parallel
+blocks**: PSOCK workers load the installed package.
+
+## Design
+
+Scope decision of record: `G` (and the `E` the scans need) from `Y`, `X` and a
+known `A`, with **pluggable block engines**, and association scans that use
+them. Out of scope: reporting `P` or `h2`, uncertainty on `E`, breeding
+values, imputation, model comparison, and CLI parity with `limmbo`.
+
+indri combines two parents. **LiMMBo** (Python, `../limmbo`) fits REML on many
+small trait subsets and reassembles the blocks into one matrix: cheap, but
+with no uncertainty. **stanimal** (`../stanimal`) fits full Bayesian animal
+models in Stan: a posterior, but expensive in the number of traits. indri
+takes the subsetting from the first and makes the block fit a plugin.
+
+### Why the estimator must be two-stage
+
+The load-bearing argument, independent of the engine; re-read it before
+changing the architecture.
+
+LiMMBo's speed does not come from fitting fewer columns. It comes from
+**decentralising E**: each subset gets its own small residual covariance and its
+own small optimisation, so the cost is `b * O(N s^4 + s^5)` with `s` small and
+fixed.
+
+The tempting alternative, one global `E` with the likelihood evaluated on
+subsets (a composite likelihood), buys nothing. Covering every pair needs
+`b ~ K^2 / s^2` subsets, so the total is `sum_j O(N s^2 + s^3) ~ O(N K^2)`: the
+cost of the full model, with a noisier objective and the same parameters.
+
+So a faithful translation decentralises `E` too, which forces two stages:
+
+```
+stage 1   b independent small fits (any engine)   ->  G_j, E_j, + uncertainty
+stage 2   assemble the blocks into one K x K       ->  G, corrG, draws
+```
+
+Stage 2 (averaging, PSD projection, draw assembly) is indri's; stage 1 is the
+engine's. The engine is interchangeable; stage 2 is not.
+
+**What the output is.** `G` is a least-squares PSD fit to the block estimates,
+the estimand LiMMBo targets. The draws (`G_draws`, `corrG_draws`) are an
+*assembled* spread, not a posterior over the joint matrix: blocks share traits
+and data, so they are dependent. Their coverage is measured, not assumed.
+
+### The pipeline
+
+```
+Y, X, A
+  |  standardise each trait once (all observed values)      -> Y_std, y_sd
+  |  prepare A once: dense, inverse, sparse inverse, eigen  -> a_forms
+  +-> indri_subsets(K, s, c)        distinct subsets, every pair in >= c of them
+  +-> block fits, parallel over blocks (one engine per fit)
+  |     engine$fit(Y_std[, I_j], X, a_forms)  -> G_j, E_j, draws | se + vcov
+  +-> REML only: normal draws of each block's G from its vcov
+  +-> assembly, on the standardised scale
+  |     weighted average                    -> G_bar
+  |     least-squares PSD projection        -> G
+  |     mixture of block draws              -> G_draws, corrG_draws
+  +-> G, G_bar, G_draws, sigma_G to the units of Y (entry i,j times y_sd_i y_sd_j)
+  +-> E: residual covariance after X, minus c G (and the random terms), floored
+```
+
+Properties the design relies on:
+
+1. **A common scale, by construction.** Engines treat scale differently
+   (stanimal standardises internally; sommer and asreml do not), so indri
+   standardises once, globally, before subsetting, and every engine sees the
+   same numbers. Fitting, weights, averaging, the projection and every draw run
+   on that scale. Only the assembled covariances are converted to the units of
+   `Y` at the end, and not re-projected: the unweighted projection objective
+   depends on the units. `corrG` is scale-free; raw `blocks` stay standardised.
+2. **A is prepared once.** Each engine declares the form it needs (`dense`,
+   `inverse`, `sparse_inverse`, `eigen`), and each form is built once per call,
+   not per block. The stanimal engine shares one eigendecomposition of `A`
+   across all blocks.
+3. **`cores` is a budget, not a worker count.** A stanimal block brings its own
+   chains, so `per_block_cores = engine_args$cores %||% min(chains, cores)` and
+   `blocks_in_parallel = floor(cores / per_block_cores)`. `chains` is a
+   statistical setting and is never changed. Blocks run in PSOCK workers.
+4. **Average linearly, project once.** The point estimate projects the average
+   of the block means; draws are never projected one by one.
+
+### Subsets
+
+`indri_subsets(K, s, min_cooccurrence)` is LiMMBo's set-cover construction
+(`multiple_set_covers_all`): trait pairs are put in a seeded random order and
+covered in windows of `s - 1` pairs, so a subset holds up to `2 (s - 1)`
+traits (four at `s = 3`), not `s`. Three deliberate departures from LiMMBo:
+
+- **Seeded and reproducible**, and the caller's random state is restored
+  (LiMMBo draws its order from numpy's global generator).
+- **The coverage guarantee holds.** LiMMBo's passes cover each pair only
+  `ceiling(c / 2)` times and leave the rest to chance; indri tops up with
+  greedily built subsets until every pair reaches `c`. Keep the test that
+  sweeps seeds: a single seed once passed while the guarantee was broken.
+- **Distinct contexts.** A subset is never repeated, and `c` counts distinct
+  subsets: a pair estimated twice in the same trait context adds nothing (for
+  a REML engine it is the same number). `c` is capped at the number of
+  distinct subsets of that width containing a pair (one, for pairs).
+
+`fit_G_env()` uses **trait-paired subsets** instead: one block per trait pair,
+with both traits in every environment, so each cross-environment covariance is
+estimated next to its own within-environment variances (the measurement behind
+this is under "Genotype-by-environment tests").
+
+### The engine contract
+
+An engine is a list with a `name`, `capabilities` and
+`fit(Y, X, a_forms, control)`:
+
+```r
+engine$fit(Y, X, a_forms, control) -> list(
+  G, E,          # s x s, required; on the standardised scale, in column order
+  draws,         # s x s x D posterior draws (stanimal) or NULL
+  se,            # s x s standard errors (REML) or NULL
+  vcov,          # joint sampling covariance of the lower-triangle G entries
+                 #   (REML), in (1,1), (2,1), (2,2), (3,1), ... order, or NULL
+  random,        # named list of s x s covariances, with fit_G(random = )
+  converged,     # TRUE/FALSE (REML) or max Rhat (stanimal)
+  loglik, time   # where available
+)
+```
+
+`capabilities`: `draws`, `se`, `vcov` (logical), `a_form` (`"dense"`,
+`"inverse"`, `"sparse_inverse"`, `"eigen"`), `missing` (whether it handles
+gaps in `Y`), `random` (extra random effects; sommer and asreml), and
+optionally `default_s`, `default_cooccurrence`, `default_cores` and
+`default_chains`. **Capabilities are decided in the main process**, not in
+`fit()`: PSOCK workers load the installed package and may not have new
+helpers.
+
+| engine | estimator | uncertainty | A form | gaps in Y | cost per block |
+|---|---|---|---|---|---|
+| `stanimal` | posterior mean (NUTS), `lkj_prior = 1` | posterior draws | eigendecomposition (shared) | modelled | highest |
+| `sommer` | REML (`mmes`, AI with EM recovery) | `vcov` from its natural-scale parameters | dense `A^-1` | missing records skipped | low |
+| `asreml` | REML (AI) | `vcov` = inverse AI matrix | sparse `A^-1` | partly observed rows kept | lowest; licence seats |
+| `wombat` | REML (PX-EM then AI, WOMBAT program) | `vcov` = inverse AI matrix (`AvInfoCovs`) | sparse `A^-1` (`.gin` file) | missing records skipped; unidentified residual covariances held at zero | low; Linux/Windows binary |
+
+Rules:
+
+1. **One engine per fit.** The estimands differ (posterior mean under a prior
+   vs REML), so blocks from different engines are never averaged together.
+2. **Output in the column order of `Y`.** An engine that returns matrices in
+   another order (sommer sorts factor levels alphabetically) silently puts
+   variances and covariances on the wrong traits.
+3. **One design for every engine.** `X` must have full column rank and be
+   able to represent a constant (an intercept, or the indicators of every level
+   of a factor), as stanimal requires: the responses are centred, and without
+   a constant the REML engines would fit different models
+   (`.indri_check_design()`).
+4. **Gaps are handled by every engine.** stanimal integrates them out; in
+   sommer's long format a gap is one missing record (`naMethodY =
+   "exclude"` drops that row only), and asreml keeps partly observed rows
+   (`na.method(y = "include")`), so an individual contributes every trait it
+   has. The two REML engines agree exactly on gapped data. `missing =
+   "model"` (default) passes gaps through; `"complete_block"` drops incomplete
+   individuals once, before subsetting, and costs information (15% of values
+   missing at random left 311 of 500 individuals and 29% wider standard
+   errors, against 7% when the gaps are kept).
+
+Adding an engine: one `engine-*.R`, a registry entry in `engines.R`, a test
+file (with trait names that do not sort in column order), and a `Suggests:`
+line. Never load an engine at package load; check with `requireNamespace()`
+in `fit()`.
+
+### Engine specifics
+
+- **stanimal** calls `lmm_animal()` with `lkj_prior = 1` unless `engine_args`
+  says otherwise, and passes one eigendecomposition of `A` as `eigen_A`
+  (stanimal >= 0.8.0 takes `Q` and `lambda` as data; older versions decompose
+  `A` themselves). Ascending eigenvalue order keeps a block bit-identical to a
+  direct `lmm_animal()` fit. Each block writes CmdStan output to its own
+  directory, deleted after the draws are read.
+- **sommer** fits `mmes()` in long format: `value ~ 0 + trait (+ trait:x)`,
+  `random = ~ vsm(usm(trait), ism(id), Gu = Ainv)`,
+  `rcov = ~ vsm(usm(trait), ism(record))`, with bare `vsm`/`usm`/`ism` bound in
+  the formula environment, trait levels in column order, `OMP_NUM_THREADS = 1`,
+  and `covmatrix_mmes()` for G and E. `vcov` comes from
+  `attr(fit$covParNative, "vcov")`, matched to traits by parameter name.
+  Starting values go through `usm(trait, theta =)`.
+- **asreml** fits in wide format, `cbind(...) ~ trait (+ trait:x)`,
+  `random = ~ vm(id, Ainv):us(trait, init =)`, `rcov = ~ units:us(trait)`,
+  then `update()`; G and E are read from `summary(fit)$varcomp` (`"^vm\\("`,
+  `"^units.*trait!trait"`), `vcov` from `fit$ai`. `engine_args` takes `init`,
+  `maxit` (50) and `updates` (up to 5, only while unconverged): asreml's own
+  13 iterations stopped far from the optimum once `X` had covariates. Every
+  process needs a licence seat.
+- **wombat** writes `data.dat` (trait number, individual, `mu`, covariables,
+  response; one record per observed trait, sorted by individual then trait),
+  `animal.gin` (lower triangle of `A^-1` as column <= row, after a line with
+  log |A|) with `animal.codes`, and `indri.par`
+  (`FIX mu`, `COV x(1)` for the columns of `X` beyond the constant,
+  `RAN animal GIN`, `SUBJ animal`), runs `wombat --batch --threadsN` in a
+  temporary directory per block, and reads `BestPoint` (header, then E and G
+  as upper triangles), `AvInfoCovs` (information for E then G, inverted and
+  reordered to vech order) and `Iterates` (its "seems to have converged"
+  verdict). A covariance whose starting value is zero stays at zero, so
+  identified covariances start at `0.25 / s` and residual covariances of
+  traits never observed together start, and stay, at zero. WOMBAT runs under
+  `ulimit -s unlimited` (the Linux build segfaults entering AI-REML at about
+  20 traits with an 8 MB stack), a non-zero exit is an error even when a
+  `BestPoint` from an EM round exists, and `OVER MAXTRAIT` / `OVER MAXCOV`
+  lines lift the compiled limits (42 traits, 19 covariables).
+  `engine_args$wombat_rank = q` fits G at reduced rank (`ANAL MUV PC`,
+  `VAR animal s q`); that also needs `animal.matrix` (A itself, inverted
+  from the sparse inverse), and its log L depends on log |A| once per
+  component, which is why the GIN header carries the true value.
+- **Single-trait blocks** are fitted by both REML engines with formulas that
+  drop the `trait` factor; `init = list(G =, E =)` sets starting covariances
+  for both.
+
+### Assembly, projection and uncertainty
+
+- **Average**: each entry is the (optionally inverse-variance weighted) mean
+  over the subsets that contain both traits. The average of overlapping blocks
+  is generally not PSD.
+- **Projection** (`assembly = "ls"`, default): the PSD matrix `C = L L'`
+  closest to all blocks at once, `sum_j || W_j * (C[I_j, I_j] - G_j) ||^2`,
+  over the free entries of `L` by L-BFGS-B with an **analytic gradient**.
+  `assembly = "average"` keeps the average, nudged onto the PSD cone.
+- **Weights**: `"inverse_variance"` weights both the average and the
+  projection, by `se` (REML) or posterior variance (stanimal). Measured as a
+  wash; equal weights stay the default.
+- **Draws.** Every engine ends with draws for each block: posterior draws from
+  stanimal, and for the REML engines `n_draws` (1000) joint normal draws from
+  each block's `vcov`, drawn in the main process from a seed derived from
+  `seed`, so the result does not depend on the number of workers.
+- **Assemble by mixture, never by average.** Blocks are fitted to the same
+  individuals, so their errors are nearly perfectly correlated, while their
+  chains are independent; averaging draw `d` over the `c` blocks covering an
+  entry shrinks its spread by about `sqrt(c)` (measured: 40% coverage at
+  nominal 95%). The mixture (`spread = "mixture"`, default) takes each entry
+  of each draw from one randomly chosen covering block. `corrG_draws` mixes
+  each block's own correlation draws, so every entry is a correlation. Mixed
+  draws are **pointwise**: a draw need not be PSD.
+- **`E` is not assembled from the blocks.** Their average is strongly
+  indefinite at many traits (smallest eigenvalue -2.9 at 30), its projection
+  has eigenvalues near zero, and the multi-trait scan ran at 66x its nominal
+  rate at 1e-4. `fit_G()`'s `E` is the residual covariance after `X` minus
+  `c G` (`c = tr(M A) / (n - J)`) and minus each random term's covariance,
+  floored at 1e-3 of the largest eigenvalue; `E_bar` keeps the block average
+  for reference.
+
+### The scan computation
+
+For `N` individuals, `P` traits and one SNP `g`, with
+`vec(U) ~ N(0, G (x) A)` and `vec(Eps) ~ N(0, E (x) I)`, the covariance
+diagonalises once for the whole scan:
+
+1. `A = Q diag(lambda) Q'`, decomposed once (the `"eigen"` A form).
+2. `E = L L'`, and `L^-1 G L^-T = W diag(d) W'`. Let `T = L^-T W`.
+3. Rotate `Y* = Q' Y T`, `X* = Q' X` and the genotypes. Entry `(i, k)` of
+   `Y*` is then independent, with variance `lambda_i d_k + delta`.
+4. The fixed effects stay free under the rotation, so the any-effect test
+   splits into `P` independent weighted regressions, residualised on `X*`
+   once per column (Frisch-Waugh). The rotation of the genotypes, `O(N^2 M)`,
+   dominates; it runs in chunks of SNPs.
+5. **`G` and `E` are shapes, not literal covariances.** The covariance is
+   `sigma^2 (G (x) A + delta E (x) I)`: `delta` is fitted once under the null
+   by REML (unless given) and held fixed for every SNP, as in EMMAX/P3D, and
+   `sigma^2` is profiled under each model. The statistic is the likelihood
+   ratio `NP log(q0 / q1)`. Re-fitting `delta` keeps the test calibrated
+   when `G` and `E` are off scale; with indri's own fit it is near 1.
+
+The single-trait LMM is the same rotation with `P = 1`. In single-trait mode
+with `random`, `delta` is the multiplier of `E` (not `E / G`), so that
+`single_trait_variance = "fit"` means `delta = 1`.
+
+**Extra random effects in scans** (0.9.0, `R/gwas-random.R`) are a low-rank
+update of the rotation, with the variance components fixed:
+
+- **Why random and not fixed:** a third covariance term (a litter, nurse or
+  cage) breaks the single rotation, so it used to enter scans as fixed
+  dummies. With whole-litter fostering, though, every nurse level is one
+  full-sib family. The dummies then absorb the family means, which in the
+  Atchley F5/F6 is 52% of the genotype variance, leaving a within-family
+  test.
+- **Why not a dense whitening:** a full whitening of the NP x NP covariance
+  (one Cholesky per chromosome) was considered and dropped. It costs
+  O((NP)^3) and O((NP)^2) memory: 460 MB at NP = 7572, and slow with R's
+  reference BLAS.
+- **The method:** the random terms are a low-rank matrix of width
+  `P sum_r L_r`. The Woodbury identity keeps the rotation and corrects every
+  quadratic form with one Cholesky factor of that width, so REML for `delta`
+  stays cheap as well. `G`, `C_r` and `E` come from the null model and are
+  held fixed for every marker; only `delta` is refitted.
+
+The limmbo parity tests pass LIMIX's fitted `delta` (`log_delta.csv`): LIMIX
+grid-searches it (refined for the multi-trait test, not for the single-trait
+one), indri fits it by REML. They check the scan, not the optimiser;
+`test-gwas-dense.R` checks indri's `delta` against dense REML. LIMIX stays
+out of user documentation.
+
+## Defaults and decisions
+
+| setting | default | evidence (below) |
+|---|---|---|
+| engine | `"stanimal"` | it gives a posterior; the REML engines are the fast choice for large N |
+| block size `s` | `min(floor(sqrt(K)), 3)`: blocks of up to four traits | at K = 35, 6-trait stanimal blocks shrank correlations and undercovered; REML gained nothing from larger blocks |
+| `min_cooccurrence` | 3 (stanimal), 1 (REML) | for REML, three distinct contexts matched one in accuracy and coverage at twice the blocks |
+| stanimal `lkj_prior` | 1 (stanimal's own default is 2) | LKJ 2 shrank correlations, undercovered and understated integration more |
+| `spread` | `"mixture"` | averaging is overconfident by about `sqrt(c)` |
+| `weights` | `"none"` | inverse-variance was a wash |
+| `assembly` | `"ls"` | guarantees a PSD `G`; no measured alternative is better on every metric |
+| asreml workers | 2, or 1 if asreml is already loaded | the licence allows two processes on one machine |
+| non-converged REML blocks | reported, not refitted | they are uncertified optima, as accurate as the rest; no refit helped |
+| `fit_G_env()` subsets | trait-paired | the usual subsets gave cross-environment correlations of 0.67-0.77 where the truth was 1 |
+
+Defaults come from the engine (`.indri_engine_defaults()`,
+`.indri_default_s()`, `.indri_default_cores()`). Change them only with a new
+measurement. A method that understates integration is preferred to one that
+overstates it.
+
+Also decided: engines are `Suggests:`, checked at call time; `G` is in the
+units of `Y` since 0.2.0 (fits saved by 0.1.0, at or before `4e8a719`, hold a
+standardised `G`); a REML full model as reference was dropped, because full
+multi-trait REML fits are too slow and rarely converge without curated
+starting values; the licence is GPL (>= 3), to match stanimal.
+
+## Hard-won rules
+
+Each of these cost real debugging time; several are invisible in the code.
+
+1. **Never `mclapply()` around cmdstanr.** Forked children conflict with its
+   `processx` supervisor and the run dies silently. Blocks use PSOCK workers.
+   (Forking is fine for pure-R post-processing.)
+2. **`X` is a trap as an argument name** in `lapply`/`parLapply` workers (their
+   first formal); the block worker uses `design`.
+3. **Keep the projection's analytic gradient.** A numerical gradient costs
+   `K (K + 1) / 2` evaluations per step and looked like an engine hang at K = 30.
+4. **Engine output follows the column order of `Y`.** sommer returned blocks in
+   alphabetical order (`factor()` sorts levels), which put variances and
+   covariances on the wrong traits in any run with 10 or more traits; trait
+   levels follow the columns and the output is reordered by name.
+5. **sommer**: `OMP_NUM_THREADS = 1` (set before R starts, or in the script
+   before sommer loads); bare `vsm`/`usm`/`ism` bound in the formula
+   environment; `Gu` dimnames matching the `id` levels; filter the injected
+   `cores` out of `mmes_control()`. Single traits use formulas without `trait`.
+6. **asreml**: `vm()` matches `A^-1` through a `rowNames` attribute; G and E come
+   from `summary(fit)$varcomp` by name, `vcov` from `fit$ai`; two passes
+   (`asreml()`, then `update()`), with a budget of `maxit = 50` and up to 5
+   updates while unconverged (`test-engine-asreml.R` checks it against
+   sommer). Every process needs a licence seat: two on one machine at a time,
+   and loading asreml takes one, so never load it in a main process that then
+   starts two workers (check installation with
+   `system.file(package = "asreml")`). A local asreml run locks out a remote
+   one.
+7. **stanimal**: cmdstanr names output files from the minute, the PID and one
+   `runif()`, so fits from the same random state collide; hence one directory
+   per block, deleted after reading.
+8. **wombat**: a covariance whose starting value is zero is held at zero
+   (a bivariate residual covariance stayed 0 until started at 0.05). A GIN
+   effect does not identify the subject (`SUBJ animal`), `--batch` stops
+   WOMBAT pausing for keyboard input after a warning, and `BestPoint` begins
+   with a three-number header. Read `control[["wombat"]]`, never
+   `control$wombat`: `$` partially matches `wombat_dir`. Options do not reach
+   PSOCK workers, so the engine reads `getOption("indri.wombat")` when it is
+   built.
+9. **Cap BLAS threads before R starts** for anything forked or parallel:
+   `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1`. Setting them
+   inside R is too late for BLAS; 80 forked study workers once ran 28,000
+   threads. Count cores as processes x threads (`nlwp` in `ps`).
+10. **A `\%` in markdown roxygen** becomes `\\%` in Rd, whose `%` comments out
+    the rest of the line; `R CMD INSTALL` only warns. `test-docs.R` parses
+    every man page.
+
+Behaviour of `fit_G()` to preserve:
+
+- **Convergence reporting.** `diagnostics$converged` is `NA`, not `TRUE`,
+  when no block can tell; unconverged blocks are listed by trait. stanimal
+  blocks with rank-normalised split-Rhat >= 1.05 on G or with divergent
+  transitions warn, naming the diagnostic and suggesting a larger
+  `lkj_prior` (longer chains did not help on ratones);
+  `options(indri.warn_rhat = FALSE)` silences it, and the test helper sets
+  it.
+- **Progress bar**: `progress = getOption("indri.progress", interactive())`;
+  with parallel blocks it sends load-balanced rounds, without it one
+  `parLapply()`.
+
+## What has been measured
+
+The vignettes, the man pages and `AGENTS.md` cite this section for their
+numbers. Unless stated, studies simulate a known G with
+`stanimal::random_covariance(method = "partial")` on a sibship design
+(families of five, N = 300) and score `corrG` against the truth. The study
+scripts named in parentheses that are no longer in `examples/` were removed
+once their decisions were made; they are in git history at `7b67eab`
+(`git show 7b67eab:examples/uncertainty_coverage.R`), and the tracked
+outputs are in `results/`.
+
+### Accuracy against the full model (M1 gate)
+
+12 traits, s = 4, three seeds (`validation_12_traits.R`): indri's median
+per-entry error was 0.0895 against 0.0964 for the full 12-trait model (ratio
+0.93), better on q90 (0.213 vs 0.248) and relative Frobenius error (0.236 vs
+0.283), at 4.6x the wall clock. The full model's LKJ prior shrinks harder in 12
+dimensions than in a block, so part of that edge is the prior.
+
+### Engines compared (`compare_engines.R`, seed 1)
+
+| K | stanimal | sommer | asreml | median abs error (stanimal / sommer / asreml) |
+|---|---|---|---|---|
+| 10 | 0.963 | 0.942 | 0.932 | 0.069 / 0.122 / 0.129 |
+| 16 | 0.966 | 0.938 | 0.937 | 0.103 / 0.103 / 0.093 |
+| 30 | 0.951 | 0.931 | 0.930 | 0.106 / 0.100 / 0.101 |
+
+Correlation of correlations with the truth (REML at s = 3). stanimal has the
+best overall agreement and the smallest q90 at every K; the REML engines match
+or beat it on the median at 16 and 30 traits, and agree with each other.
+
+### Uncertainty (`uncertainty_coverage.R`)
+
+95% coverage of the true correlations, mean band width, slope of estimate on
+truth (1 = no shrinkage) and median error:
+
+| K, N | method | coverage | width | slope | median err |
+|---|---|---|---|---|---|
+| 35, 300 | sommer, s = 3, c = 1 | 0.964 | 0.719 | 0.933 | 0.102 |
+| 35, 300 | **stanimal, s = 3, LKJ 1 (default)** | **0.959** | 0.574 | 0.848 | **0.096** |
+| 35, 300 | stanimal, s = 3, LKJ 2 | 0.937 | 0.554 | 0.808 | 0.104 |
+| 35, 300 | stanimal, s = 4, LKJ 1 | 0.935 | 0.549 | 0.809 | 0.101 |
+| 35, 300 | stanimal, s = 4, LKJ 2 (old default) | 0.899 | 0.533 | 0.774 | 0.109 |
+| 30, 1000 | sommer / asreml, s = 3, c = 1 | 0.969 / 0.971 | 0.34 | | 0.049 |
+| 12, 300 | sommer / asreml, s = 3, c = 3 | 0.970 / 0.977 | 0.69 / 0.74 | | 0.103 / 0.106 |
+| 12, 300 | sommer / asreml, pairs | 0.957 / 0.960 | 0.69 | | 0.107 |
+| 12, 300 | stanimal, s = 3, LKJ 1 | 0.952 | 0.55 | 0.879 | 0.092 |
+| 12, 300 | stanimal, s = 4, LKJ 2, mixture | 0.894 | 0.52 | 0.795 | 0.098 |
+| 12, 300 | stanimal, s = 4, LKJ 2, *averaged draws* | 0.404 | 0.16 | | |
+| 12, 300 | full stanimal model | 0.801 | 0.49 | | |
+
+- **Averaging block draws is overconfident** by about `sqrt(coverage)`
+  (blocks share the data, their chains do not); the mixture fixes it.
+- **The REML bands are slightly conservative** (0.96-0.98): the estimate
+  averages several contexts and is less noisy than one block, while the band
+  carries one block's sampling variance.
+- **stanimal's undercoverage was shrinkage** (every miss had the truth further
+  from zero than the band); 4-trait blocks and LKJ 1 bring it to nominal.
+- c = 3 and c = 1 give the same REML coverage, width and accuracy; a
+  recentred mixture was no better (REML) or worse (stanimal).
+- The full 35-trait stanimal model was dropped as a reference: two of its six
+  chains were still in warmup after 71 minutes.
+
+### Integration (K = 35)
+
+Eigenvalue variance (`evolqg::CalcEigenVar()`) of `corrG` over that of the true
+correlation matrix (0.23): sommer 0.83, stanimal (default) 0.74, stanimal
+s = 4, LKJ 2 0.64. Every estimate understates integration, in step with the
+shrinkage of the strongest correlations; noise alone would overstate it.
+
+Where it is lost, on the saved fits (slope at blocks / average / projection):
+sommer 0.972 / 0.973 / 0.933, stanimal 0.872 / 0.859 / 0.848. stanimal's loss is
+in the blocks (the prior). For REML the projection moves a strongly indefinite
+average (smallest eigenvalue -0.52) onto the PSD cone. Alternatives to the
+projection, scored on the same fits:
+
+| sommer, K = 35 | slope | integration | median err | err, strongest 10% |
+|---|---|---|---|---|
+| least squares (current) | 0.933 | 0.83 | 0.102 | 0.053 |
+| least squares, inverse-variance | 0.926 | 0.83 | 0.102 | 0.056 |
+| nearest correlation (Higham) | 0.944 | 0.80 | 0.102 | 0.048 |
+| eigenvalue clipping | 0.890 | 0.90 | 0.103 | 0.079 |
+
+None is better on every measure (clipping raises integration by distorting the
+strongest correlations), and the projection inflates the variances by under
+2%. **The current projection stays.** Understating integration is the
+preferred direction of error.
+
+### REML block size (`block_size_sweep.R`)
+
+Paired within seed against pairs (c = 1): sommer s = 3 cut the median error by
+0.007 at K = 16 (5 of 6 seeds) at the same cost, s = 4 and 5 a little more at
+2-5x the time; at K = 30 the differences were 0.001-0.003. asreml s = 3:
+-0.011 at K = 16 (2 seeds), level at K = 30, 0.6x the time. Larger blocks
+certify convergence less often (asreml K = 30: 99% / 80% / 28% at s = 2 / 3 / 4)
+without losing accuracy.
+
+### Non-converged REML pairs (`reml_convergence.R`)
+
+2.4% of sommer pairs and 3.8% of asreml pairs report no convergence. They are
+as accurate as the rest (asreml median error 0.099 vs 0.107; sommer 0.115 vs
+0.098, same q90), sommer reaches the same optimum from every start (the
+log-likelihood moves by ~1e-6 when it stops), and no refit (more iterations,
+restart, h2 = 0.5 or univariate starts, a 3-trait block) improves accuracy; the
+larger block makes it worse. They are uncertified optima of hard pairs (strong
+true correlations, boundaries), and are reported in `fit$diagnostics`.
+
+### Weights
+
+12 traits, seed 1: inverse-variance (median error 0.0894, q90 0.209) vs equal
+weights (0.0866, 0.213), a wash; equal weights stay the default.
+
+### Shared eigendecomposition of A (`eigen_A_timing.R`)
+
+One six-trait block, four chains, reference BLAS: 107 s per block at N = 4000
+with stanimal decomposing `A` in each chain, 50 s with indri's shared
+decomposition; 7 s saved at N = 2000, nothing below 1000. The models and their
+draws are unchanged.
+
+### Association scans (measured 2026-11-08)
+
+`indri_gwas()` on simulated sibs (100 families of 5, N = 500), G from
+`random_covariance(method = "partial")`, E LKJ(2), sex in `X`, `fit_G()` with
+sommer; 20 replicates. Results in `results/gwas_calibration_P*.csv` and
+`results/gwas_power_P*.csv` (`gwas_calibration.R`, `gwas_power.R`).
+
+**Calibration** (5000 null SNPs per replicate):
+
+| P | test | lambda_gc | type-I 1e-2 / 1e-3 / 1e-4 | delta |
+|---|---|---|---|---|
+| 10 | multi-trait LMM, indri G and E | 0.986 | 0.0076 / 0.00065 / 0.00007 | 1.04 |
+| 10 | multi-trait LMM, true G and E | 1.005 | 0.0101 / 0.0010 / 0.00013 | 0.99 |
+| 10 | single-trait LMM | 1.006 | 0.0104 / 0.0011 / 0.00012 | |
+| 10 | multi-trait LM | 1.358 | 0.076 / 0.018 / 0.0044 | |
+| 10 | single-trait LM | 1.501 | 0.035 / 0.0074 / 0.0015 | |
+| 30 | multi-trait LMM, indri G and E | 0.976 | 0.0058 / 0.00048 / 0.00005 | 1.06 |
+| 30 | multi-trait LMM, true G and E | 1.004 | 0.0110 / 0.0011 / 0.00010 | 1.00 |
+| 30 | single-trait LMM | 1.008 | 0.0103 / 0.0010 / 0.00011 | |
+| 30 | multi-trait LM | 1.233 | 0.080 / 0.017 / 0.0035 | |
+
+- The mixed models are calibrated (indri's `G` and `E` slightly
+  conservative); the linear models are inflated by the relatedness they
+  ignore. The worst replicate of the multi-trait LMM had 2-3 of 5000 null
+  SNPs at 1e-4 (0.5 expected).
+- **The first run found `E` broken at 30 traits.** With `E` assembled from
+  the blocks, the multi-trait LMM ran at 0.0066 at 1e-4 (66x nominal), worst
+  replicate 0.051, with `delta` 0.30-0.94. The block average of `E` was
+  strongly indefinite (smallest eigenvalue -2.9 on seed 4) and its projection
+  had eigenvalues near 5e-6 against a truth of 0.006-0.08; true `G` with that
+  `E` failed, fitted `G` with true `E` was calibrated. `fit_G()`'s `E` is now
+  the residual covariance after `X` minus `c G` (floored at 1e-3 of the
+  largest eigenvalue), which gives the table above; on a balanced sibship it
+  equals the full-model REML `E` to 5e-4. 10 traits were fine either way.
+
+**Power** at alpha = 1e-5, effect `h` = share of `trace(G + E)` explained by
+the SNP, 200 causal SNPs per cell (multi-trait LMM / best single-trait LMM
+with the effective-tests adjustment):
+
+| pattern | P = 10, h = 0.25% | P = 10, h = 0.5% | P = 30, h = 0.1% | P = 30, h = 0.25% |
+|---|---|---|---|---|
+| one trait | 0.28 / 0.06 | 0.81 / 0.43 | 0.86 / 0.08 | 1.00 / 0.77 |
+| three traits | 0.30 / 0 | 0.79 / 0.05 | 0.72 / 0 | 1.00 / 0.12 |
+| all, same sign | 0.36 / 0 | 0.75 / 0.01 | 0.81 / 0 | 1.00 / 0 |
+| all, random signs | 0.33 / 0 | 0.77 / 0.05 | 0.79 / 0 | 1.00 / 0.01 |
+| against the phenotypic correlation | 0.98 / 0 | 1.00 / 0.08 | 1.00 / 0 | 1.00 / 0.01 |
+| dominance (dominance test) | 0.27 | 0.68 | 0.61 | 0.97 |
+
+- The joint test is the more powerful one in every pattern here, even for an
+  effect on a single trait, and most against the correlation. **That edge is
+  inflated by the simulation:** `random_covariance(method = "partial")` gives
+  a nearly singular `G` at these sizes (smallest eigenvalue ~1e-8 at 30
+  traits), so each trait's genetic value is almost determined by the others
+  and conditioning on them removes most of its noise. The phenotypic
+  correlations are moderate (median |r| 0.16 at 30 traits).
+- Bonferroni and effective-tests adjustment gave nearly the same power.
+- The dominance test finds overdominant SNPs that the additive tests miss
+  (multi-trait additive 0.02-0.32 in the same cells).
+
+**Second round** (LKJ(2) G, well conditioned; 20 replicates unless stated):
+
+| P, N | test | lambda_gc | type-I 1e-2 / 1e-3 / 1e-4 | delta |
+|---|---|---|---|---|
+| 30, 500 | multi-trait LMM, indri G and E | 0.993 | 0.0067 / 0.00044 / 0.00004 | 1.13 |
+| 30, 500 | same, E from a Schafer-Strimmer shrunk residual covariance | 0.993 | 0.0075 / 0.00051 / 0.00003 | 1.03 |
+| 100, 300 | multi-trait LMM, indri G and E | 0.902 | 0.00011 / 0.00001 / 0 | 1.49 |
+| 100, 300 | same, shrunk E | 0.883 | 0.00025 / 0.00001 / 0 | 0.96 |
+| 100, 300 | multi-trait LMM, true G and E | 1.006 | 0.0116 / 0.0013 / 0.0001 | 0.99 |
+
+- **Shrinking E buys nothing.** At 30 traits both are calibrated; at 100
+  traits and 300 individuals both are very conservative (1% of the nominal
+  rate at 1e-2) while the truth is calibrated, so the loss is in `G`, which
+  is noise-dominated at that size (below).
+- Power with the LKJ `G`: the joint test still leads in every pattern, by
+  less for a single trait (30 traits, h = 0.25%: 0.87 against 0.675; 100
+  traits, h = 0.1%: 0.66 against 0.38), and keeps its power at 100 traits
+  despite being conservative there. `h` is a share of `trace(G + E)`, so the
+  same `h` is a larger effect per trait at more traits: compare tests within
+  a column, not across trait counts.
+
+**Shrinking the assembled genetic correlations** (`shrinkage_G.R`, sommer,
+N = 300; Ledoit-Wolf intensity from the per-entry variance of
+`corrG_draws`; scores against the true genetic correlations):
+
+| G, K | method | lambda | median err | strongest 10% err | slope | rel. Frobenius | integration |
+|---|---|---|---|---|---|---|---|
+| partial, 35 | none | | **0.120** | **0.090** | 0.94 | **0.41** | 1.05 |
+| partial, 35 | towards zero | 0.27 | 0.149 | 0.267 | 0.69 | 0.44 | 0.57 |
+| partial, 35 | towards phenotypic | 0.78 | 0.164 | 0.352 | 0.58 | 0.49 | 0.41 |
+| LKJ, 35 | none | | 0.137 | **0.153** | 0.86 | 1.23 | 2.24 |
+| LKJ, 35 | towards phenotypic | 1.00 | **0.093** | 0.178 | 0.47 | **0.84** | 0.65 |
+| LKJ, 100 | none | | 0.121 | 0.140 | 0.84 | 1.79 | 3.90 |
+| LKJ, 100 | towards phenotypic | 1.00 | **0.065** | **0.114** | 0.48 | **0.98** | 0.92 |
+
+(Towards the mean correlation behaved like towards zero.)
+
+- **With a strong genetic structure, shrinkage only hurts.** The
+  intensity from the draws is too large there (the REML bands are
+  conservative, 0.96-0.98 coverage), and the strongest correlations are
+  pulled in by a factor of 3.
+- **With a weak structure the estimate is mostly noise.** The relative
+  error of the unshrunk `corrG` exceeds 1, and it *overstates* integration
+  2.2x (35 traits) to 3.9x (100 traits): the opposite of the strong-`G`
+  case above ("Integration", 0.75-0.85). The intensity goes to 1 for
+  every target, so "shrinkage" is replacement, and the phenotypic
+  correlations beat the assembled `G` on median and Frobenius error. That
+  is a statement about these data sizes, not a reason to report `P`.
+- **No shrinkage option for now.** A useful one would need an intensity
+  that is not overconservative for strong structure, and a check of what it
+  does to the association tests at K close to N.
+
+### Genotype-by-environment tests (`gwas_gxe_calibration.R`, 2026-11-09)
+
+Null SNPs, sex as the environment (`gxe = "sex"`), LKJ `G`, N = 500, 20
+replicates, `fit_G()` with sommer on each scenario's phenotypes; the scan's
+covariance has no background GxE. Interaction test (`pvalues_gxe`):
+
+| background | P | multi-trait lambda / type-I 1e-4 | single-trait lambda / type-I 1e-4 |
+|---|---|---|---|
+| none | 10 | 1.008 / 0.00005 | 1.016 / 0.00011 |
+| none | 30 | 0.996 / 0.00005 | 1.015 / 0.00010 |
+| residual variance 2x in males | 10 | 1.001 / 0.00007 | 1.003 / 0.00009 |
+| residual variance 2x in males | 30 | 0.998 / 0.00007 | 1.009 / 0.00011 |
+| polygenic G x sex (cross-sex r_G = 0.5) | 10 | **1.152 / 0.00035** | **1.137 / 0.00026** |
+| polygenic G x sex (cross-sex r_G = 0.5) | 30 | **1.138 / 0.00062** | **1.147 / 0.00029** |
+
+- Without background GxE the interaction tests are calibrated, and a
+  residual variance that differs between the sexes does no harm here
+  (balanced sexes, genotypes independent of sex).
+- **Unmodelled polygenic GxE inflates the interaction test** (lambda ~1.15,
+  3-6x the nominal rate at 1e-4), and the joint test less (lambda
+  1.06-1.08). The polygenic GxE is in the residual of the interaction: SNPs
+  that track relatedness pick it up, the classic GxE-GWAS problem.
+
+**With the environment-specific background** (`fit_G_env()` on each
+scenario's phenotypes, then `indri_gwas(fit = fit_env, gxe = "sex")`; same
+replicates):
+
+| background | P | multi-trait, usual / env-specific: lambda | type-I 1e-4 | mean cross-sex r_G estimated (truth) |
+|---|---|---|---|---|
+| none | 10 | 1.008 / 0.928 | 0.00005 / 0 | 0.77 (1) |
+| none | 30 | 0.996 / 0.884 | 0.00005 / 0 | 0.67 (1) |
+| residual 2x in males | 10 | 1.001 / 0.925 | 0.00007 / 0.00002 | 0.73 (1) |
+| residual 2x in males | 30 | 0.998 / 0.894 | 0.00007 / 0 | 0.61 (1) |
+| polygenic, r_G 0.5 | 10 | 1.152 / **0.976** | 0.00035 / **0.00003** | 0.45 (0.5) |
+| polygenic, r_G 0.5 | 30 | 1.138 / **0.942** | 0.00062 / **0** | 0.36 (0.5) |
+
+Single-trait env-specific scans: lambda 0.93-0.99 everywhere.
+
+- **The environment-specific background removes the inflation** that
+  polygenic G x sex causes.
+- **It is conservative everywhere**, most for the multi-trait test at 30
+  traits (type-I 0.0013 at 1e-2), because `fit_G_env()` **underestimates
+  the cross-environment genetic correlation**: 0.67-0.77 where the truth is
+  1, 0.36-0.45 where it is 0.5, worse with more traits. The background then
+  claims GxE the data do not have, and the interaction test loses power
+  (but never runs above its nominal rate). Diagnosis below; trait-paired
+  subsets (now the default) fix most of it.
+
+### Why `fit_G_env()` underestimated cross-environment correlations (2026-11-13)
+
+Same populations and scenarios (20 seeds, "none" = cross-sex r_G 1,
+"polygenic" = 0.5), multi-trait interaction test.
+
+- **Not the engine.** WOMBAT blocks, which hold the unidentified
+  cross-environment residual covariance at zero, give the same block
+  estimates as sommer. One full 2P-state fit does not help either: AI-REML
+  stalls on the boundary at 20 states (warm starts included), and
+  reduced-rank fits (`wombat_rank`) trade the bias for overshoot (rank 8 of
+  20: r_G 0.87 for 1, 0.53 for 0.5) and the likelihood-ratio test picks a
+  rank below the polygenic truth.
+- **The oracle is calibrated.** Scanning with the true `G` and `E` gives
+  lambda 1.00 and type-I 0.0099-0.0101 at 1e-2 (P = 10 and 30). The bias is
+  all in the estimate.
+- **The block entries are nearly unbiased; the projection is not.** Slope of
+  block averages on the truth for same-trait cross-sex entries: 0.90-0.91
+  (r_G 1), 0.98-1.00 (r_G 0.5); after the PSD projection 0.78/0.88 at
+  P = 10 and 0.66/0.76 at P = 30. With the usual subsets most blocks hold a
+  trait in one sex only: variances appear in ~6x more blocks than
+  cross-sex pairs, and the unweighted least-squares projection of an
+  indefinite average (smallest eigenvalue -0.5 at P = 10, -1.1 at P = 30)
+  gives the scarce cross-sex entries way. Other assemblies (inverse-variance
+  weights, eigenvalue clipping, nearest correlation) were no better
+  (r_G 0.73-0.78 at P = 10).
+- **Trait-paired subsets** (one block per trait pair, both traits in both
+  sexes; P(P-1)/2 blocks, half the usual number) estimate every cross-sex
+  covariance next to its own within-sex variances:
+
+| P | variant | r_G est. (1) | lambda / type-I 1e-2 | r_G est. (0.5) | lambda / type-I 1e-2 |
+|---|---|---|---|---|---|
+| 10 | usual subsets | 0.77 | 0.927 / 0.0045 | 0.45 | 0.97 / - |
+| 10 | paired, projected (default) | 0.85 | 0.945 / 0.0052 | 0.50 | 0.985 / 0.0082 |
+| 10 | paired, block average | 0.89 | 0.943 / - | 0.53 | 0.969 / - |
+| 30 | usual subsets | 0.67 | 0.88 / 0.0013 | 0.38 | 0.94 / - |
+| 30 | paired, projected (default) | 0.84 | 0.907 / 0.0020 | 0.49 | 0.956 / 0.0038 |
+| 30 | paired, block average | 0.89 | 0.872 / 0.0012 | 0.52 | 0.906 / 0.0020 |
+
+  The block average recovers r_G best but is indefinite (smallest
+  eigenvalue -0.8 to -1.0), and the scan does worse with it.
+- **What remains.** Oracle with the true `G` shrunk where the paired
+  estimate falls short (factor 0.85), interaction lambda (r_G 1 / 0.5):
+
+| P | true G | within-sex covariances x0.85 | cross-sex block x0.85 | both |
+|---|---|---|---|---|
+| 10 | 1.002 / 0.999 | 1.001 / 0.990 | 0.956 / 0.986 | 0.949 / 0.976 |
+| 30 | 1.002 / 1.002 | 1.002 / 0.990 | 0.957 / 0.989 | 0.949 / 0.977 |
+
+  At P = 10 the remaining cross-sex shortfall (about 0.85, a boundary
+  loss within the blocks) explains the paired estimate's lambda fully. At
+  P = 30 it explains 0.95 / 0.98 of the observed 0.91 / 0.96: the rest is
+  estimation noise in a 60-state `G`, not bias.
+
+### Scans with a litter effect (`gwas_random_calibration.R`, 2026-11-23)
+
+20 seeds, 150 litters of 6 in families related across two generations, litter
+covariance with correlation -0.56, 2000 null SNPs, a QTL of 0.35 SD per
+allele; `G` and the litter covariance by `fit_G()` (sommer) for each model
+(`results/gwas_random_calibration.csv`):
+
+| litter | lambda_GC | rate 0.05 | rate 0.001 | QTL -log10 p | rG (true 0.37) | G[1,1] (true 0.60) |
+|---|---|---|---|---|---|---|
+| random | 1.00 | 0.051 | 0.0009 | 7.72 | 0.36 | 0.73 |
+| ignored | 1.00 | 0.051 | 0.0010 | 7.66 | -0.17 | 1.90 |
+| fixed | 1.19 | 0.083 | 0.0031 | 7.14 | 0.14 | 0.78 |
+
+The random term is calibrated, has the most power and recovers the genetic
+correlation. Ignoring the litter keeps the test calibrated here (the litter
+variance passes into `G`, whose structure resembles it in families of sibs)
+but makes `G` three times too large and its correlation negative. Litter
+dummies inflate the test (lambda 1.19) and still lose power: the
+within-family `G` they leave is poorly estimated (rG 0.14).
+
+### Real data: ratones (`ratones_G.R`, 2026-11-07)
+
+35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000
+iterations) agree on the structure (`corrG` correlation 0.96), with the
+correlations stronger than P's (mean |r| 0.385 REML, 0.300 stanimal, 0.238 P)
+and G more integrated than P. But the data constrain G poorly: `corrG` has 17
+(REML) and 9 (stanimal) zero eigenvalues of 35, 30% of sommer blocks are
+uncertified and 213 of 599 stanimal blocks had Rhat >= 1.05. **Longer chains
+do not fix it**: at 3000 iterations 215 of 599 blocks still have Rhat >= 1.05
+(max 1.28), with the same 9 zero eigenvalues, so those block posteriors are
+poorly identified under LKJ 1, not under-sampled. This dataset seems to
+benefit from LKJ 2's regularisation. Results in `results/ratones_*` (tags
+`_sommer`, `_stanimal_iter3000`; untagged is LKJ 1 at 1000 iterations).
+
+## Open
+
+1. **Missing data across the assembly.** Every engine handles gaps within a
+   block (the REML engines agree exactly on gapped data); still unmeasured:
+   coverage and accuracy of the assembled G when traits have unequal gaps, and
+   stanimal's imputation against REML on the same gapped data. A trait with
+   many gaps is weakly estimated in every block it enters, and pair coverage
+   does not see it.
+2. **The stanimal `lkj_prior` default on thin data.** LKJ 1 won on the
+   simulations and lost on ratones (above); a data-size rule may be needed.
+3. **Large-N overhead.** With the decomposition shared, about 12 s per block
+   remains at N = 4000, probably CmdStan reading the N x N `Q` as JSON per
+   block. Measure before optimising.
+4. **The multi-trait test at K close to N** (100 traits, N = 300) is very
+   conservative with indri's `G` (1% of the nominal rate at 1e-2): the
+   assembled `G` is noise-dominated there. Try a regularised `G` in the scan
+   (shrunk towards the phenotypic correlations, or a factor `G`) and score
+   calibration and power; and record when `fit_G()`'s `G` should be trusted
+   (per-entry draw variance against the spread of the estimate).
+5. **Shrinkage intensity.** The Ledoit-Wolf intensity from the REML draws
+   overshrinks a strong `G`; a cross-validated or bootstrap intensity, or
+   stanimal's posterior draws, may do better. Bending (Hayes and Hill 1981;
+   Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.
+6. **`fit_G_env()` is still conservative.** Trait-paired subsets removed most
+   of the bias in the cross-environment correlations; what remains is a
+   boundary loss within the blocks (about 0.85 of the truth) and, at 30
+   traits, estimation noise in a 60-state `G`. The other options considered
+   for polygenic GxE in a scan were a G x E random effect (an extra kernel
+   per environment term, which needs a second variance component) and a
+   genomic-control-style correction of the interaction test by its own
+   lambda.
+7. **stanimal blocks that do not mix on the LG/SM growth data.** In the G
+   vignette, six of 33 four-trait blocks (1548 mice, nine gains) have
+   split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not a
+   prior problem. Check longer chains on those blocks, and whether the litter
+   variance the stanimal engine cannot model makes them hard to identify.
+8. **Extra random effects are partial.** `fit_G(random = )` needs the sommer
+   or asreml engine, and scans with `random` do not take `dominance`, `gxe`,
+   permutations, `fdr` or a `fit_G_env()` fit.
+9. **A factor (horseshoe) prior for stanimal blocks** changes what G is
+   estimated; not exposed.
+
+## Running studies
+
+The studies fit many models; run them on a machine with spare cores, synced
+through git (commit and push, then fast-forward the remote checkout). Scripts
+document their settings in their headers as `INDRI_*` environment variables;
+see `examples/README.md`. `*_CORES` is a process budget for `fit_G()`, not a
+worker count; run one seed per process.
+
+```sh
+# one run per process, detached, BLAS capped
+for k in 10 16 30; do
+  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+    INDRI_ENGINE_K=$k INDRI_ENGINE_CORES=48 \
+    nohup Rscript examples/compare_engines.R > results/compare_k$k.log 2>&1 &
+done
+
+# a removed study: restore it from git history first
+git show 7b67eab:examples/uncertainty_coverage.R > examples/uncertainty_coverage.R
+```
+
+Traps:
+
+- **Thread caps** (rule 9); the GWAS and shrinkage studies warn when the BLAS
+  cap is missing.
+- **Never wait on, or kill by, a process-name pattern from inside
+  `ssh '...'`.** `pgrep -f`, `ps | grep "[x]yz"` and `pkill -f` match the remote
+  shell running the command, whose command line contains the pattern: wait
+  loops never end and `pkill` kills its own session. Wait for output files
+  (newer than a marker written at launch) and kill by PID. `Rscript` re-execs as
+  `R --file=...`, so match `file=examples/...`.
+- **More than ~125 parallel blocks** needs `Rscript --max-connections=1024`
+  (R allows 128 connections; each PSOCK worker holds one). If `makeCluster()`
+  fails with "port ... cannot be opened", another service owns a port in R's
+  random range (11000-11999): set `R_PARALLEL_PORT`.
+- **Write stdout and data streams separately**: anything a remote command prints
+  corrupts a `ssh host 'tar cf - ...' | tar xf -` transfer. Batch transfers into
+  one connection; many connections can trip SSH rate limits.
+- **Results**: the summary tables listed in `.gitignore` are tracked,
+  everything else under `results/` is ignored. On a remote checkout, copy
+  them back and commit locally, then discard the remote copies before the
+  next fast-forward. A rename step must check its source exists, or a failed
+  run passes off an old file as new.
+
+## Conventions
+
+- Keep changes surgical; regenerate `man/` when roxygen changes.
+- Add a test for anything that failed or that encodes a gotcha.
+- Update this file when a design decision changes or a study is measured,
+  `AGENTS.md` when what a user should do changes, and `NEWS.md` with every
+  version.
+- Commit messages: a plain-English line, a body when needed.
+
+## References
+
+- LiMMBo: Meyer, Casale, Stegle and Birney (2018),
+  <https://www.biorxiv.org/content/10.1101/255497v1>; source in `../limmbo`
+  (fork `diogro/limmbo`, branch `indri-session-fixes`: pipeline fixes and a
+  pixi environment, reference only).
+- stanimal: `../stanimal`, interface guide `../stanimal/AGENTS.md`; call forms
+  for every engine in `../stanimal/examples/package_comparison.R`.
+- LKJ prior: Lewandowski, Kurowicka and Joe (2009).
+- Nearest correlation matrix: Higham (2002).
+- Regularized horseshoe: Piironen and Vehtari (2017).

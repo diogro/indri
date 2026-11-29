@@ -18,6 +18,7 @@ fit_G(
   subsets = NULL,
   engine = "stanimal",
   engine_args = list(),
+  random = NULL,
   assembly = c("ls", "average"),
   weights = c("none", "inverse_variance"),
   missing = c("model", "complete_block"),
@@ -86,6 +87,15 @@ fit_G(
 - engine_args:
 
   List of arguments passed to the engine's fit function.
+
+- random:
+
+  Optional extra random effects: a named list of factors (or vectors
+  coerced to factors), one value per individual in the order of `Y`,
+  such as `list(nurse = nurse_id, dam = mother_id)`. Each term gets its
+  own unstructured trait covariance, `C_r (x) Z_r Z_r'`, next to
+  `G (x) A` and the residual. Missing levels count as unshared (one
+  level per individual). Needs the `"sommer"` or `"asreml"` engine.
 
 - assembly:
 
@@ -175,16 +185,20 @@ the covariance of the residuals of `Y` on `X` minus the assembled `G`
 (scaled for the relatedness in `A`), with eigenvalues floored at 1e-3 of
 the largest. `E_bar` is the average of the block residual covariances,
 for reference: at many traits it is not a covariance matrix, and a
-projection of it miscalibrates the association tests. `blocks` holds the
-raw standardised-scale block fits. `G_draws` and `corrG_draws` (traits x
-traits x draws) carry the assembled block uncertainty, from the
-posterior draws of `"stanimal"` blocks or from the normal sampling
-approximation of the REML blocks (see `n_draws`); use `corrG_draws` for
-intervals on correlations, since it mixes each block's own correlation
-draws and stays within \[-1, 1\]. Mixed draws are pointwise: their
-entries are drawn independently, so a single draw need not be positive
-semi-definite, and they support per-entry intervals, not functions of
-the whole matrix. Neither is a posterior over the joint matrix.
+projection of it miscalibrates the association tests. With `random`, `E`
+also has each random term's covariance removed, and `random` holds those
+covariances (traits x traits, units of `Y`, assembled from the blocks
+like `E_bar` and projected onto the positive semi-definite cone).
+`blocks` holds the raw standardised-scale block fits. `G_draws` and
+`corrG_draws` (traits x traits x draws) carry the assembled block
+uncertainty, from the posterior draws of `"stanimal"` blocks or from the
+normal sampling approximation of the REML blocks (see `n_draws`); use
+`corrG_draws` for intervals on correlations, since it mixes each block's
+own correlation draws and stays within \[-1, 1\]. Mixed draws are
+pointwise: their entries are drawn independently, so a single draw need
+not be positive semi-definite, and they support per-entry intervals, not
+functions of the whole matrix. Neither is a posterior over the joint
+matrix.
 
 ## Details
 

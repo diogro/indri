@@ -23,7 +23,7 @@ traits.'><meta property="og:image" content="https://diogro.github.io/indri/logo.
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,7 +31,9 @@ traits.'><meta property="og:image" content="https://diogro.github.io/indri/logo.
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item dropdown">
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Covariance matrices</h6></li>
@@ -42,7 +44,6 @@ traits.'><meta property="og:image" content="https://diogro.github.io/indri/logo.
     <li><a class="dropdown-item" href="../articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul></li>
-<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -96,7 +97,9 @@ traits.</p>
 <span>  fdr <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  cores <span class="op">=</span> <span class="fl">1L</span>,</span>
-<span>  chunk_size <span class="op">=</span> <span class="fl">1000L</span></span>
+<span>  chunk_size <span class="op">=</span> <span class="fl">1000L</span>,</span>
+<span>  random <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  random_cov <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -205,6 +208,19 @@ Windows).</p></dd>
 <dt id="arg-chunk-size">chunk_size<a class="anchor" aria-label="anchor" href="#arg-chunk-size"></a></dt>
 <dd><p>Number of SNPs rotated at a time.</p></dd>
 
+
+<dt id="arg-random">random<a class="anchor" aria-label="anchor" href="#arg-random"></a></dt>
+<dd><p>Optional extra random effects: a named list of factors (or
+vectors), one value per individual in the order of <code>Y</code>, such as
+<code>list(nurse = nurse_id)</code>. Missing values count as unshared levels. See
+the Extra random effects section.</p></dd>
+
+
+<dt id="arg-random-cov">random_cov<a class="anchor" aria-label="anchor" href="#arg-random-cov"></a></dt>
+<dd><p>Named list with the trait covariance of each term of
+<code>random</code> (traits x traits, in the units of <code>Y</code>, matched by name); by
+default <code>fit$random</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -219,6 +235,8 @@ heterozygote's deviation from the homozygotes' midpoint) and
 With <code>gxe</code>, also <code>pvalues_gxe</code>, <code>gxe</code> (SNPs by traits by environments),
 <code>gxe_estimable</code> and <code>gxe_terms</code>; <code>pvalues_adjust</code> then adjusts the joint
 test.
+With <code>random</code>, also <code>random_terms</code> (the names of the terms), and
+<code>delta</code> is the multiplier of <code>E</code> (see that section).
 With permutations, <code>pvalues_empirical</code>, <code>qvalues_empirical</code> and
 <code>n_permutations</code>, and with <code>fdr</code>, <code>fdr</code> and <code>fdr_threshold</code>.</p>
     </div>
@@ -292,6 +310,38 @@ generalized eigendecomposition of its genetic and residual parts, once
 per connected component of <code>A</code>: fast for families (a block-diagonal <code>A</code>),
 cubic in the number of individuals times traits for a dense <code>A</code>. <code>delta</code>
 is fitted by REML as usual; <code>single_trait_variance</code> does not apply.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="extra-random-effects">Extra random effects<a class="anchor" aria-label="anchor" href="#extra-random-effects"></a></h2>
+
+
+<p>With <code>random</code>, the covariance of the traits has random terms next to the
+polygenic one, such as a litter, nurse or cage:
+<code>V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I</code>, with <code>Z_r</code> the
+incidence matrix of term <code>r</code> and <code>C_r</code> its trait covariance (from
+<code>fit$random</code> of <code><a href="fit_G.html">fit_G()</a></code> with the same <code>random</code>, or <code>random_cov</code>). A
+shared environment that is not modelled is taken for relatedness, and
+fitting it as fixed effects instead can cost much of the information: when
+each level is one family (whole litters cross-fostered, or kept with their
+mother), the dummies absorb the family means, and with them about half of
+the genotype variance, so the test only uses segregation within families.</p>
+<p>The scan keeps the rotation by the eigenvectors of <code>A</code> and the whitening of
+<code>G</code> relative to <code>E</code>, and adds the random terms as a low-rank update of
+width <code>P sum_r L_r</code> (<code>L_r</code> levels) through the Woodbury identity, so it
+never forms the <code>NP x NP</code> covariance: each SNP costs <code>O(N P sum_r L_r)</code> on
+top of the rotation, and each REML evaluation of <code>delta</code> one Cholesky
+factorisation of a matrix of that width. <code>G</code>, <code>C_r</code> and <code>E</code> set the shape
+of <code>V</code>; <code>delta</code> scales <code>E</code> (fitted by REML under the null as usual, or
+given) and the overall scale is profiled, as in the other scans. With
+<code>mode = "single_trait"</code> each trait uses its own entries of <code>G</code>, <code>E</code> and
+<code>C_r</code>, and <code>delta</code> again scales <code>E</code> (1 keeps the fitted ratios, which is
+what <code>single_trait_variance = "fit"</code> does), unlike the scan without
+random effects, where it is <code>E / G</code>. Not yet available with <code>dominance</code>,
+<code>gxe</code>, permutations, <code>fdr</code> or an environment-specific <code>fit</code>.</p>
+<p>The variance components are those of the null model, held fixed for every
+SNP (as EMMAX and GEMMA's approximate tests do); estimate them with the
+same random terms (<code>fit_G(random = )</code>, or another REML program) so that
+<code>delta</code> stays near 1.</p>
     </div>
     <div class="section level2">
     <h2 id="permutations">Permutations<a class="anchor" aria-label="anchor" href="#permutations"></a></h2>

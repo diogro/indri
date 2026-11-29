@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,6 +40,8 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
+<li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
@@ -53,7 +55,6 @@
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul>
 </li>
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -162,7 +163,7 @@ expectation, here 2.32. That is not a miscalibrated test: in a cross
 between lines selected for size every chromosome carries loci, and in an
 F3 each marker is linked to long stretches of its chromosome, so most
 markers are associated with growth. The calibration of these tests on
-simulated null markers is in STATUS.md.</p>
+simulated null markers is in DEVELOPMENT.md.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">threshold</span> <span class="op">&lt;-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">dosage</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">multi</span>, threshold <span class="op">=</span> <span class="va">threshold</span><span class="op">)</span></span></code></pre></div>
@@ -202,9 +203,9 @@ is plotted.</p>
 single-trait tests 49, 44 of them in common. The joint test gains where
 a locus has modest effects on several traits; a single-trait test gains
 where one trait carries all of the effect. In simulations the joint test
-was the more powerful one for most patterns of effects (STATUS.md), with
-the largest gains when the effects run against the correlations between
-traits.</p>
+was the more powerful one for most patterns of effects (DEVELOPMENT.md),
+with the largest gains when the effects run against the correlations
+between traits.</p>
 </div>
 <div class="section level2">
 <h2 id="empirical-thresholds">Empirical thresholds<a class="anchor" aria-label="anchor" href="#empirical-thresholds"></a>

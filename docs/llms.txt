@@ -19,20 +19,20 @@ dominance effects
 ([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
 [below](#association-scans)).
 
-> **Status (0.4.0):** working and validated on simulations of up to 35
+> **Status (0.9.1):** working and validated on simulations of up to 35
 > traits; association scans calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) mildly conservative. The
 > assembled `G` is as accurate as the full model where the full model
 > can be fitted; the 95% bands cover the true correlations about 95-97%
 > of the time. See
-> [STATUS.md](https://github.com/diogro/indri/blob/main/STATUS.md) for
+> [DEVELOPMENT.md](https://diogro.github.io/indri/DEVELOPMENT.md) for
 > the numbers.
 
 ## Install
 
 ``` r
 
-remotes::install_github("diogro/indri", subdir = "package")
+remotes::install_github("diogro/indri")
 ```
 
 You also need at least one block engine:
@@ -134,6 +134,16 @@ single <- indri_gwas(Y, genotypes, A = A, X = X, mode = "single_trait",
 
 # additive and dominance effects
 dom <- indri_gwas(Y, genotypes, fit = fit, A = A, X = X, dominance = TRUE)
+
+# with a litter (nurse, cage) as a random effect: G, the litter covariance and
+# E from the same fit, then the scan with that covariance
+fitr <- fit_G(Y, X = X, A = A, engine = "sommer", random = list(litter = litter))
+rscan <- indri_gwas(Y, genotypes, fit = fitr, A = A, X = X,
+                    random = list(litter = litter))
+
+# the same multi-trait scan run by GEMMA, with LOCO relationship matrices
+# (needs the GEMMA program; options(indri.gemma = <path>))
+gm <- indri_gemma(Y, genotypes, X = X, snp_info = snp_info, loco = TRUE)
 ```
 
 `genotypes` is an individuals × SNPs matrix (typically 0/1/2); samples
@@ -145,6 +155,7 @@ data frame (for example `snp`, `chrom`, `pos`) carried into the results.
 | `"multi_trait"`, `"lmm"` (default) | joint, `P` degrees of freedom | `G ⊗ A + δ E ⊗ I` |
 | `"multi_trait"`, `"lm"` | joint, `P` degrees of freedom | `E ⊗ I`, `E` the residual covariance after `X` |
 | `"single_trait"`, `"lmm"` | one per trait | `A + δ I` per trait, `δ` by REML or from the fit |
+| either, `"lmm"`, with `random` | as above | plus `Σ C_r ⊗ Z_r Z_r'` (see below) |
 | `"single_trait"`, `"lm"` | one per trait | ordinary least squares |
 
 Every test is a likelihood ratio with the overall scale profiled. The
@@ -158,6 +169,17 @@ the genotypes plus `O(N P)` per SNP: thousands of SNPs take seconds.
   value far from 1 says the covariances do not describe the data being
   scanned; the test stays calibrated either way. Pass `delta =` to fix
   it instead.
+- **Extra random effects.** `random = list(litter = litter)` adds terms
+  to the covariance, `G ⊗ A + Σ C_r ⊗ Z_r Z_r' + δ E ⊗ I`, with `C_r`
+  from `fit_G(random = )` (`fit$random`) or `random_cov`. They enter as
+  a low-rank update of the rotation, so a term with `L` levels adds
+  about `O(N P L)` per SNP. Use it rather than fixed dummies when a
+  level groups relatives: when each litter is one family, litter dummies
+  absorb the family means and leave a within-family test, and leaving
+  the litter out lets it pass for relatedness and biases `G`
+  (`examples/gwas_random_calibration.R`). Works with
+  [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  too; not yet with `dominance`, `gxe` or permutations.
 - **Dominance.** `dominance = TRUE` adds a heterozygote indicator next
   to each SNP’s dosage: `pvalues` becomes the joint additive + dominance
   test, `pvalues_dominance` tests dominance given the additive effect,
@@ -278,22 +300,19 @@ online at <https://diogro.github.io/indri/>:
 
 `browseVignettes("indri")` lists them once the package is installed with
 its vignettes. The site is a pkgdown site in `docs/`, with this README
-as its home page: rebuild it with `Rscript package/pkgdown/build_site.R`
-after `precompute.R`.
+as its home page: rebuild it with `Rscript pkgdown/build_site.R` after
+`precompute.R`.
 
 ## Repository map
 
-- [`NOTES.md`](https://github.com/diogro/indri/blob/main/NOTES.md):
-  design, engine contract and the reasons for the defaults.
-- [`STATUS.md`](https://github.com/diogro/indri/blob/main/STATUS.md):
-  what has been measured and what comes next.
-- [`AGENTS.md`](https://github.com/diogro/indri/blob/main/AGENTS.md):
-  guidance for coding agents working on the package.
+- [`AGENTS.md`](https://diogro.github.io/indri/AGENTS.md): the interface
+  guide: what to call, what comes back and how far the measurements say
+  to trust it.
+- [`DEVELOPMENT.md`](https://diogro.github.io/indri/DEVELOPMENT.md): for
+  changing the package: layout, design, engine contract, what has been
+  measured and what is still open.
 - [`examples/`](https://github.com/diogro/indri/blob/main/examples/README.md):
   worked examples, including the genome scan in `gwas.R`.
-- [`GWAS_PLAN.md`](https://github.com/diogro/indri/blob/main/GWAS_PLAN.md):
-  the association-testing port from LiMMBo, its decisions and what
-  remains.
 
 ## Scope
 
@@ -329,12 +348,20 @@ Split the traits into overlapping subsets, fit each, reassemble.
 
 - [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
   : Genome-wide association scan with the assembled covariances
+- [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  : Association scan with founder haplotypes
+- [`indri_gemma()`](https://diogro.github.io/indri/reference/indri_gemma.md)
+  : Association scan with GEMMA
+- [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md)
+  : Genomic relationship matrices as GEMMA computes them
 - [`summary(`*`<indri_gwas>`*`)`](https://diogro.github.io/indri/reference/summary.indri_gwas.md)
   : Summarise an association scan
 - [`plot(`*`<indri_gwas>`*`)`](https://diogro.github.io/indri/reference/plot.indri_gwas.md)
   : Plot an association scan
 - [`indri_effective_tests()`](https://diogro.github.io/indri/reference/indri_effective_tests.md)
   : Effective number of independent traits
+- [`indri_gls()`](https://diogro.github.io/indri/reference/indri_gls.md)
+  : Generalised least squares with the scan covariance
 
 ## Building blocks
 

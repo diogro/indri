@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -21,7 +21,9 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item dropdown">
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Covariance matrices</h6></li>
@@ -32,7 +34,6 @@
     <li><a class="dropdown-item" href="../articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul></li>
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -54,6 +55,50 @@
       <small>Source: <a href="https://github.com/diogro/indri/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.9.1" id="indri-091">indri 0.9.1<a class="anchor" aria-label="anchor" href="#indri-091"></a></h2>
+<ul><li>The package moved from <code>package/</code> to the repository root, so it installs with <code>remotes::install_github("diogro/indri")</code>, without <code>subdir</code>. No change to any estimator or scan.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.9.0" id="indri-090">indri 0.9.0<a class="anchor" aria-label="anchor" href="#indri-090"></a></h2>
+<p>Association scans with extra random effects.</p>
+<ul><li>
+<code>indri_gwas(random = , random_cov = )</code> and <code>indri_gwas_haplotypes(random = , random_cov = )</code> scan with a covariance that has random terms next to the polygenic one, <code>V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I</code>: a litter, nurse, cage or batch, with its own trait covariance <code>C_r</code> (from <code>fit$random</code> of <code>fit_G(random = )</code>, or given). Multi- and single-trait modes, SNPs and founder haplotypes; <code>delta</code> is fitted by REML under the null as before.</li>
+<li>The scan keeps the rotation by the eigenvectors of <code>A</code> and adds the random terms as a low-rank update through the Woodbury identity, so it never forms the <code>NP x NP</code> covariance; a term with <code>L</code> levels adds <code>O(N P L)</code> per marker column. It reproduces the rotation path exactly when the random covariances are zero, and dense GLS otherwise (<code>test-gwas-random.R</code>).</li>
+<li>Why: entering a shared environment as fixed dummies can discard much of the information. When every level is one family (whole litters fostered, or kept with their mother), the dummies absorb the family means and the scan only uses segregation within families; leaving the term out instead lets it pass for relatedness, and biases <code>G</code>. <code>examples/gwas_random_calibration.R</code> compares the three.</li>
+<li>
+<code><a href="../reference/indri_gls.html">indri_gls()</a></code>: generalised least squares under the same covariance (with or without <code>random</code>), for models with many marker terms at once, such as the founder effects of all QTL estimated jointly; returns the effects, their covariance and the REML <code>delta</code>.</li>
+<li>Not yet with <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or <code><a href="../reference/fit_G_env.html">fit_G_env()</a></code>.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.8.0" id="indri-080">indri 0.8.0<a class="anchor" aria-label="anchor" href="#indri-080"></a></h2>
+<p>Extra random effects in <code><a href="../reference/fit_G.html">fit_G()</a></code>.</p>
+<ul><li>
+<code>fit_G(random = list(nurse = ..., dam = ...))</code> fits extra random effects, each a factor over the individuals with its own unstructured trait covariance, next to <code>G</code> and the residual (sommer and asreml engines). The covariances are assembled from the blocks and returned in <code>random</code>, in the units of <code>Y</code>; <code>E</code> has them removed. For maternal effects in cross-fostered designs (birth mother and nurse), litters, cages.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.0" id="indri-070">indri 0.7.0<a class="anchor" aria-label="anchor" href="#indri-070"></a></h2>
+<p>G from founder haplotype effects.</p>
+<ul><li>
+<code><a href="../reference/indri_locus_G.html">indri_locus_G()</a></code> takes multi-allelic loci: founder effects (an array, loci by founders by traits, or an <code><a href="../reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> scan) with the founder dosages (<code>haplotypes</code>) or frequencies (<code>p</code>, loci by founders). A locus contributes <code>beta' Cov(h) beta</code>, `2 sum_f p_f (beta_f - beta.)(beta_f
+<ul><li>beta.)‘<code>under Hardy-Weinberg, which reduces to</code>2 p q alpha alpha’` for two alleles; LD between loci comes from the cross-covariances of the dosages.</li>
+</ul></li>
+<li>
+<code><a href="../reference/indri_locus_G.html">indri_locus_G()</a></code> also returns the genic and LD parts of <code>G</code> (<code>genic</code>, <code>ld</code>) and each locus’s contribution (<code>contributions</code>, traits by traits by loci), and selects loci by name with <code>loci</code>.</li>
+<li>Before, passing an <code><a href="../reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> scan used the spread of the founder effects as if it were a biallelic effect; it now uses the founder effects.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.6.0" id="indri-060">indri 0.6.0<a class="anchor" aria-label="anchor" href="#indri-060"></a></h2>
+<p>Founder haplotype scans.</p>
+<ul><li><p><code><a href="../reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> tests the founder dosages of multi-parent crosses (advanced intercrosses, Diversity Outbred, MAGIC, heterogeneous stocks) at each position jointly, in the multi-trait or single-trait LMM of <code><a href="../reference/indri_gwas.html">indri_gwas()</a></code>: same rotation, REML variance ratio and fixed <code>G</code> and <code>E</code>, with <code>F - 1</code> degrees of freedom per trait for <code>F</code> founders. It returns an <code>indri_gwas</code> scan with the founder effects (centred on the mean founder) and their spread per trait, so <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> work on it. Checked against dense GLS references.</p></li>
+<li><p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of a scan uses the degrees of freedom of its test for the genomic inflation factor.</p></li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.0" id="indri-050">indri 0.5.0<a class="anchor" aria-label="anchor" href="#indri-050"></a></h2>
+<p>GEMMA from R.</p>
+<ul><li><p><code><a href="../reference/indri_gemma.html">indri_gemma()</a></code> runs GEMMA’s linear mixed model association tests from R: multi-trait (one joint test per SNP) or per trait, with the Wald, likelihood ratio or score test, and optionally with leave-one-chromosome-out (LOCO) relationship matrices. Each run writes its own files, so runs in parallel cannot read each other’s results. The scan is returned as an <code>indri_gwas</code> object, so <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and <code><a href="../reference/indri_locus_G.html">indri_locus_G()</a></code> work on it, with GEMMA’s null-model REML <code>Vg</code> and <code>Ve</code> for each run. Point indri at the program with <code>options(indri.gemma = &lt;path&gt;)</code>, <code>gemma = &lt;path&gt;</code> or the PATH. It replaces the GEMMA wrappers of the AtchleyMice package.</p></li>
+<li><p><code><a href="../reference/indri_gemma_kinship.html">indri_gemma_kinship()</a></code> gives GEMMA’s centred genomic relationship matrix (<code>-gk 1</code>) and the exact LOCO matrices, computed once from per-chromosome parts.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.0" id="indri-040">indri 0.4.0<a class="anchor" aria-label="anchor" href="#indri-040"></a></h2>
 <p>Genotype-by-environment scans, environment-specific genetic covariance (experimental), a WOMBAT engine, four vignettes on the LG/SM F3 mice.</p>

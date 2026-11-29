@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,6 +40,8 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
+<li class="nav-item"><a class="nav-link" href="../articles/indri-G.html">Get started</a></li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
@@ -53,7 +55,6 @@
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
   </ul>
 </li>
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -179,9 +180,9 @@ its trait, next to the trait’s own variance in each sex.
 brings them back) mix the eighteen states freely, so most blocks hold a
 trait in one sex only. The few cross-sex entries are then outnumbered in
 the assembly, and the projection onto a positive semi-definite
-<code>G</code> pulls them towards zero. In simulations (STATUS.md) the
-usual subsets gave cross-sex correlations of 0.67-0.77 where the truth
-was 1, the paired ones 0.84-0.85. Here the two designs give:</p>
+<code>G</code> pulls them towards zero. In simulations (DEVELOPMENT.md)
+the usual subsets gave cross-sex correlations of 0.67-0.77 where the
+truth was 1, the paired ones 0.84-0.85. Here the two designs give:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_usual_subsets</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G_env.html">fit_G_env</a></span><span class="op">(</span><span class="va">Y</span>, env <span class="op">=</span> <span class="va">d</span><span class="op">$</span><span class="va">SEX</span>, X <span class="op">=</span> <span class="va">X_env</span>, A <span class="op">=</span> <span class="va">A</span>,</span>
 <span>                               min_cooccurrence <span class="op">=</span> <span class="fl">1L</span>, cores <span class="op">=</span> <span class="va">cores</span>,</span>
@@ -226,15 +227,15 @@ interaction at all; the lowest ones are the most suggestive.</p>
 between the sexes. If the polygenic background has genotype-by-sex
 interaction and the scan’s covariance ignores it, markers that track the
 relatedness of the mice pick some of it up, and the interaction test
-reports too many hits. In simulations (STATUS.md) a cross-sex genetic
-correlation of 0.5 raised the genomic inflation of the interaction test
-to about 1.14; scanning with the environment-specific covariance from
-<code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> brought it to 0.96-0.99 (10 and 30 traits).
-Where the background had no interaction, the environment-specific scan
-had inflation 0.91-0.95: conservative, because <code><a href="../reference/fit_G_env.html">fit_G_env()</a></code>
-still underestimates cross-sex covariances a little and, with many
-traits, because a large estimated <code>G</code> is noisy. Scans with
-the true covariance were calibrated.</p>
+reports too many hits. In simulations (DEVELOPMENT.md) a cross-sex
+genetic correlation of 0.5 raised the genomic inflation of the
+interaction test to about 1.14; scanning with the environment-specific
+covariance from <code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> brought it to 0.96-0.99 (10 and
+30 traits). Where the background had no interaction, the
+environment-specific scan had inflation 0.91-0.95: conservative, because
+<code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> still underestimates cross-sex covariances a
+little and, with many traits, because a large estimated <code>G</code>
+is noisy. Scans with the true covariance were calibrated.</p>
 </div>
 <div class="section level2">
 <h2 id="two-scans">Two scans<a class="anchor" aria-label="anchor" href="#two-scans"></a>

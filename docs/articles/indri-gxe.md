@@ -104,9 +104,9 @@ subsets (`min_cooccurrence = 1` brings them back) mix the eighteen
 states freely, so most blocks hold a trait in one sex only. The few
 cross-sex entries are then outnumbered in the assembly, and the
 projection onto a positive semi-definite `G` pulls them towards zero. In
-simulations (STATUS.md) the usual subsets gave cross-sex correlations of
-0.67-0.77 where the truth was 1, the paired ones 0.84-0.85. Here the two
-designs give:
+simulations (DEVELOPMENT.md) the usual subsets gave cross-sex
+correlations of 0.67-0.77 where the truth was 1, the paired ones
+0.84-0.85. Here the two designs give:
 
 ``` r
 
@@ -158,9 +158,10 @@ An interaction scan asks, for each marker, whether its effect differs
 between the sexes. If the polygenic background has genotype-by-sex
 interaction and the scan’s covariance ignores it, markers that track the
 relatedness of the mice pick some of it up, and the interaction test
-reports too many hits. In simulations (STATUS.md) a cross-sex genetic
-correlation of 0.5 raised the genomic inflation of the interaction test
-to about 1.14; scanning with the environment-specific covariance from
+reports too many hits. In simulations (DEVELOPMENT.md) a cross-sex
+genetic correlation of 0.5 raised the genomic inflation of the
+interaction test to about 1.14; scanning with the environment-specific
+covariance from
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
 brought it to 0.96-0.99 (10 and 30 traits). Where the background had no
 interaction, the environment-specific scan had inflation 0.91-0.95:

@@ -1,5 +1,124 @@
 # Changelog
 
+## indri 0.9.1
+
+- The package moved from `package/` to the repository root, so it
+  installs with `remotes::install_github("diogro/indri")`, without
+  `subdir`. No change to any estimator or scan.
+
+## indri 0.9.0
+
+Association scans with extra random effects.
+
+- `indri_gwas(random = , random_cov = )` and
+  `indri_gwas_haplotypes(random = , random_cov = )` scan with a
+  covariance that has random terms next to the polygenic one,
+  `V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I`: a litter,
+  nurse, cage or batch, with its own trait covariance `C_r` (from
+  `fit$random` of `fit_G(random = )`, or given). Multi- and single-trait
+  modes, SNPs and founder haplotypes; `delta` is fitted by REML under
+  the null as before.
+- The scan keeps the rotation by the eigenvectors of `A` and adds the
+  random terms as a low-rank update through the Woodbury identity, so it
+  never forms the `NP x NP` covariance; a term with `L` levels adds
+  `O(N P L)` per marker column. It reproduces the rotation path exactly
+  when the random covariances are zero, and dense GLS otherwise
+  (`test-gwas-random.R`).
+- Why: entering a shared environment as fixed dummies can discard much
+  of the information. When every level is one family (whole litters
+  fostered, or kept with their mother), the dummies absorb the family
+  means and the scan only uses segregation within families; leaving the
+  term out instead lets it pass for relatedness, and biases `G`.
+  `examples/gwas_random_calibration.R` compares the three.
+- [`indri_gls()`](https://diogro.github.io/indri/reference/indri_gls.md):
+  generalised least squares under the same covariance (with or without
+  `random`), for models with many marker terms at once, such as the
+  founder effects of all QTL estimated jointly; returns the effects,
+  their covariance and the REML `delta`.
+- Not yet with `dominance`, `gxe`, permutations, `fdr` or
+  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md).
+
+## indri 0.8.0
+
+Extra random effects in
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md).
+
+- `fit_G(random = list(nurse = ..., dam = ...))` fits extra random
+  effects, each a factor over the individuals with its own unstructured
+  trait covariance, next to `G` and the residual (sommer and asreml
+  engines). The covariances are assembled from the blocks and returned
+  in `random`, in the units of `Y`; `E` has them removed. For maternal
+  effects in cross-fostered designs (birth mother and nurse), litters,
+  cages.
+
+## indri 0.7.0
+
+G from founder haplotype effects.
+
+- [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md)
+  takes multi-allelic loci: founder effects (an array, loci by founders
+  by traits, or an
+  [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  scan) with the founder dosages (`haplotypes`) or frequencies (`p`,
+  loci by founders). A locus contributes `beta' Cov(h) beta`, \`2 sum_f
+  p_f (beta_f - beta.)(beta_f
+  - beta.)‘`under Hardy-Weinberg, which reduces to`2 p q alpha alpha’\`
+    for two alleles; LD between loci comes from the cross-covariances of
+    the dosages.
+- [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md)
+  also returns the genic and LD parts of `G` (`genic`, `ld`) and each
+  locus’s contribution (`contributions`, traits by traits by loci), and
+  selects loci by name with `loci`.
+- Before, passing an
+  [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  scan used the spread of the founder effects as if it were a biallelic
+  effect; it now uses the founder effects.
+
+## indri 0.6.0
+
+Founder haplotype scans.
+
+- [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  tests the founder dosages of multi-parent crosses (advanced
+  intercrosses, Diversity Outbred, MAGIC, heterogeneous stocks) at each
+  position jointly, in the multi-trait or single-trait LMM of
+  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md):
+  same rotation, REML variance ratio and fixed `G` and `E`, with `F - 1`
+  degrees of freedom per trait for `F` founders. It returns an
+  `indri_gwas` scan with the founder effects (centred on the mean
+  founder) and their spread per trait, so
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) work on
+  it. Checked against dense GLS references.
+
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a scan uses the
+  degrees of freedom of its test for the genomic inflation factor.
+
+## indri 0.5.0
+
+GEMMA from R.
+
+- [`indri_gemma()`](https://diogro.github.io/indri/reference/indri_gemma.md)
+  runs GEMMA’s linear mixed model association tests from R: multi-trait
+  (one joint test per SNP) or per trait, with the Wald, likelihood ratio
+  or score test, and optionally with leave-one-chromosome-out (LOCO)
+  relationship matrices. Each run writes its own files, so runs in
+  parallel cannot read each other’s results. The scan is returned as an
+  `indri_gwas` object, so
+  [`summary()`](https://rdrr.io/r/base/summary.html),
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html),
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) and
+  [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md)
+  work on it, with GEMMA’s null-model REML `Vg` and `Ve` for each run.
+  Point indri at the program with `options(indri.gemma = <path>)`,
+  `gemma = <path>` or the PATH. It replaces the GEMMA wrappers of the
+  AtchleyMice package.
+
+- [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md)
+  gives GEMMA’s centred genomic relationship matrix (`-gk 1`) and the
+  exact LOCO matrices, computed once from per-chromosome parts.
+
 ## indri 0.4.0
 
 Genotype-by-environment scans, environment-specific genetic covariance

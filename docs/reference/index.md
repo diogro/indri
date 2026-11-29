@@ -18,12 +18,20 @@ Split the traits into overlapping subsets, fit each, reassemble.
 
 - [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
   : Genome-wide association scan with the assembled covariances
+- [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
+  : Association scan with founder haplotypes
+- [`indri_gemma()`](https://diogro.github.io/indri/reference/indri_gemma.md)
+  : Association scan with GEMMA
+- [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md)
+  : Genomic relationship matrices as GEMMA computes them
 - [`summary(`*`<indri_gwas>`*`)`](https://diogro.github.io/indri/reference/summary.indri_gwas.md)
   : Summarise an association scan
 - [`plot(`*`<indri_gwas>`*`)`](https://diogro.github.io/indri/reference/plot.indri_gwas.md)
   : Plot an association scan
 - [`indri_effective_tests()`](https://diogro.github.io/indri/reference/indri_effective_tests.md)
   : Effective number of independent traits
+- [`indri_gls()`](https://diogro.github.io/indri/reference/indri_gls.md)
+  : Generalised least squares with the scan covariance
 
 ## Building blocks
 

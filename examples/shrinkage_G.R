@@ -25,7 +25,7 @@
 # against the true genetic correlations: median absolute error, error on the
 # strongest 10% (by |truth|), slope of estimate on truth (1 = no shrinkage),
 # relative Frobenius error, and integration (eigenvalue variance of the
-# correlation matrix over the truth's; STATUS.md: indri understates it).
+# correlation matrix over the truth's; DEVELOPMENT.md: indri understates it).
 #
 # Writes results/shrinkage_G_K<K>[_lkj].csv and its _summary.csv.
 
