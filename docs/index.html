@@ -85,6 +85,8 @@
 <img src="logo.png" class="logo" alt=""><h1 id="indri">indri<a class="anchor" aria-label="anchor" href="#indri"></a>
 </h1>
 </div>
+<!-- badges: start -->
+
 <p>Estimates the <strong>additive genetic covariance matrix G</strong> (traits × traits) for trait sets too large for a single multivariate animal model.</p>
 <p>It follows LiMMBo (<a href="#reference">reference</a>): the traits are split into many small, overlapping subsets, a small animal model is fitted to each, and the estimates are reassembled into one positive semi-definite matrix. The subset fit can use a Bayesian sampler or a REML engine, and every engine gives per-entry uncertainty.</p>
 <p>The assembled <code>G</code>, with the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>), is then used in <strong>genome-wide association scans</strong>: one multi-trait test per SNP across all the traits, or trait-by-trait tests, in a linear mixed model, with optional dominance effects (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>, <a href="#association-scans">below</a>).</p>
@@ -483,7 +485,12 @@
 </ul>
 </div>
 
-
+<div class="dev-status">
+<h2 data-toc-skip>Dev status</h2>
+<ul class="list-unstyled">
+<li><a href="https://github.com/diogro/indri/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/diogro/indri/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a></li>
+</ul>
+</div>
 
   </aside>
 </div>

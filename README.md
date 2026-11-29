@@ -4,6 +4,10 @@
 
 # indri
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/diogro/indri/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/diogro/indri/actions/workflows/R-CMD-check.yaml)
+<!-- badges: end -->
+
 Estimates the **additive genetic covariance matrix G** (traits × traits) for
 trait sets too large for a single multivariate animal model.
 
