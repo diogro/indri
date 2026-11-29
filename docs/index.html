@@ -85,11 +85,11 @@
 <img src="logo.png" class="logo" alt=""><h1 id="indri">indri<a class="anchor" aria-label="anchor" href="#indri"></a>
 </h1>
 </div>
-<p>Estimates the <strong>additive genetic covariance matrix G</strong> (traits × traits) for large trait sets, without fitting one giant multivariate animal model.</p>
-<p>It does this LiMMBo’s way: split the traits into many small, overlapping subsets, fit a small animal model on each, and reassemble the estimates into a single positive semi-definite matrix. The per-subset fit is pluggable, so the same estimator runs on a Bayesian sampler or on a REML engine, and every engine comes with per-entry uncertainty. See the <a href="#reference">LiMMBo paper</a>.</p>
-<p>The assembled <code>G</code>, with the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>), then drives <strong>genome-wide association scans</strong>: one multi-trait test per SNP across all the traits, or trait-by-trait tests, in a linear mixed model, with optional dominance effects (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>, <a href="#association-scans">below</a>).</p>
+<p>Estimates the <strong>additive genetic covariance matrix G</strong> (traits × traits) for trait sets too large for a single multivariate animal model.</p>
+<p>It follows LiMMBo (<a href="#reference">reference</a>): the traits are split into many small, overlapping subsets, a small animal model is fitted to each, and the estimates are reassembled into one positive semi-definite matrix. The subset fit can use a Bayesian sampler or a REML engine, and every engine gives per-entry uncertainty.</p>
+<p>The assembled <code>G</code>, with the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>), is then used in <strong>genome-wide association scans</strong>: one multi-trait test per SNP across all the traits, or trait-by-trait tests, in a linear mixed model, with optional dominance effects (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>, <a href="#association-scans">below</a>).</p>
 <blockquote>
-<p><strong>Status (0.9.1):</strong> working and validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
+<p><strong>Status (0.9.1):</strong> validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
 </blockquote>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
@@ -129,6 +129,12 @@
 <td><code>"asreml"</code></td>
 <td><a href="https://vsni.co.uk/software/asreml-r/" class="external-link">ASReml-R</a></td>
 <td>a licence (one seat per worker)</td>
+<td>REML sampling distribution</td>
+</tr>
+<tr>
+<td><code>"wombat"</code></td>
+<td></td>
+<td>the WOMBAT program (Linux or Windows)</td>
 <td>REML sampling distribution</td>
 </tr>
 </tbody>
@@ -232,7 +238,7 @@
 <div class="section level2">
 <h2 id="association-scans">Association scans<a class="anchor" aria-label="anchor" href="#association-scans"></a>
 </h2>
-<p><code><a href="reference/indri_gwas.html">indri_gwas()</a></code> tests SNPs against the traits. The multi-trait test is the reason to estimate <code>G</code> and <code>E</code> for many traits at once: it tests each SNP against all of them jointly, in a mixed model whose covariance is <code>G</code> and <code>E</code> with the relationship matrix <code>A</code>.</p>
+<p><code><a href="reference/indri_gwas.html">indri_gwas()</a></code> tests SNPs against the traits. The multi-trait test takes each SNP against all the traits jointly, in a mixed model whose covariance is built from <code>G</code>, <code>E</code> and the relationship matrix <code>A</code>.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span><span class="op">)</span>                  <span class="co"># G and E, once</span></span>
 <span><span class="va">scan</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">genotypes</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>,</span>
@@ -315,7 +321,7 @@
 <p>Every test is a likelihood ratio with the overall scale profiled. The covariance is diagonalised once, so a scan costs one <code>N × N</code> rotation of the genotypes plus <code>O(N P)</code> per SNP: thousands of SNPs take seconds.</p>
 <ul>
 <li>
-<strong><code>delta</code>.</strong> <code>G</code> and <code>E</code> set the shape of the covariance; the ratio <code>δ</code> between them is re-fitted once under the null (no SNP) and held fixed for every SNP. With a <code>G</code> and <code>E</code> from the same data it comes out near 1, and it is returned (<code>scan$delta</code>) so that you can check. A value far from 1 says the covariances do not describe the data being scanned; the test stays calibrated either way. Pass <code>delta =</code> to fix it instead.</li>
+<strong><code>delta</code>.</strong> <code>G</code> and <code>E</code> set the shape of the covariance; the ratio <code>δ</code> between them is re-fitted once under the null (no SNP) and held fixed for every SNP. With a <code>G</code> and <code>E</code> from the same data it is near 1, and it is returned as <code>scan$delta</code>. A value far from 1 means the covariances do not describe the data being scanned; the test stays calibrated in both cases. Pass <code>delta =</code> to fix it instead.</li>
 <li>
 <strong>Extra random effects.</strong> <code>random = list(litter = litter)</code> adds terms to the covariance, <code>G ⊗ A + Σ C_r ⊗ Z_r Z_r' + δ E ⊗ I</code>, with <code>C_r</code> from <code>fit_G(random = )</code> (<code>fit$random</code>) or <code>random_cov</code>. They enter as a low-rank update of the rotation, so a term with <code>L</code> levels adds about <code>O(N P L)</code> per SNP. Use it rather than fixed dummies when a level groups relatives: when each litter is one family, litter dummies absorb the family means and leave a within-family test, and leaving the litter out lets it pass for relatedness and biases <code>G</code> (<code>examples/gwas_random_calibration.R</code>). Works with <code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> too; not yet with <code>dominance</code>, <code>gxe</code> or permutations.</li>
 <li>
@@ -389,15 +395,15 @@
 <p><a href="https://github.com/diogro/indri/blob/main/examples/gwas.R" class="external-link"><code>examples/gwas.R</code></a> runs the whole pipeline on simulated sibs in under a minute, with four planted SNPs showing where each test is strongest, permutations, and the plots.</p>
 </div>
 <div class="section level2">
-<h2 id="caveats-worth-knowing">Caveats worth knowing<a class="anchor" aria-label="anchor" href="#caveats-worth-knowing"></a>
+<h2 id="caveats">Caveats<a class="anchor" aria-label="anchor" href="#caveats"></a>
 </h2>
 <ul>
 <li>
 <strong>Intervals are per entry.</strong> The draws are assembled from dependent blocks: use them for intervals on individual covariances and correlations, not for functions of the whole matrix (eigenvalues, integration). Measured coverage at nominal 95%: 0.96-0.98 for the REML engines, about 0.95 for stanimal.</li>
 <li>
-<strong>Strong correlations are shrunk a little</strong>, so integration is understated rather than overstated: the eigenvalue variance of <code>corrG</code> came out at about 75-85% of the truth’s at 35 traits.</li>
+<strong>Strong correlations are shrunk</strong>, so integration is understated: the eigenvalue variance of <code>corrG</code> came out at about 75-85% of the truth’s at 35 traits.</li>
 <li>
-<strong>Blocks are small by default</strong>: up to four traits each, every pair in three distinct blocks for stanimal (fitted with <code>lkj_prior = 1</code>) and in at least one for the REML engines. Larger blocks shrank stanimal’s correlations and gave the REML engines nothing for their cost.</li>
+<strong>Blocks are small by default</strong>: up to four traits each, every pair in three distinct blocks for stanimal (fitted with <code>lkj_prior = 1</code>) and in at least one for the REML engines. Larger blocks shrank stanimal’s correlations and did not improve the REML engines.</li>
 <li>
 <strong>asreml needs a licence seat per worker.</strong> It runs two workers by default; a standard licence allows two processes on one machine at a time. Use <code>cores = 1</code> with a single seat.</li>
 <li>
@@ -409,7 +415,7 @@
 <div class="section level2">
 <h2 id="vignettes">Vignettes<a class="anchor" aria-label="anchor" href="#vignettes"></a>
 </h2>
-<p>Four worked analyses of the nine weekly weight gains of the LG/SM F3 mice (<code>lgsm_f3</code>), precomputed (the fits take up to half an hour), and online at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>:</p>
+<p>Four analyses of the nine weekly weight gains of the LG/SM F3 mice (<code>lgsm_f3</code>), precomputed (the fits take up to half an hour), and online at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>:</p>
 <ul>
 <li>
 <a href="https://diogro.github.io/indri/articles/indri-G.html"><strong>Estimating G for many traits: engines and priors</strong></a>: sommer, asreml and stanimal on the same data, reading a fit, choosing the LKJ prior, and <code>G</code> against <code>P</code>.</li>
@@ -427,9 +433,9 @@
 </h2>
 <ul>
 <li>
-<a href="AGENTS.html"><code>AGENTS.md</code></a>: the interface guide: what to call, what comes back and how far the measurements say to trust it.</li>
+<a href="AGENTS.html"><code>AGENTS.md</code></a>: the interface guide, with what to call, what comes back and the measured accuracy.</li>
 <li>
-<a href="DEVELOPMENT.html"><code>DEVELOPMENT.md</code></a>: for changing the package: layout, design, engine contract, what has been measured and what is still open.</li>
+<a href="DEVELOPMENT.html"><code>DEVELOPMENT.md</code></a>: layout, design, engine contract, the simulation results and open problems, for changing the package.</li>
 <li>
 <a href="https://github.com/diogro/indri/blob/main/examples/README.md" class="external-link"><code>examples/</code></a>: worked examples, including the genome scan in <code>gwas.R</code>.</li>
 </ul>

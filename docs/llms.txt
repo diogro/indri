@@ -1,26 +1,24 @@
 # indri
 
 Estimates the **additive genetic covariance matrix G** (traits × traits)
-for large trait sets, without fitting one giant multivariate animal
-model.
+for trait sets too large for a single multivariate animal model.
 
-It does this LiMMBo’s way: split the traits into many small, overlapping
-subsets, fit a small animal model on each, and reassemble the estimates
-into a single positive semi-definite matrix. The per-subset fit is
-pluggable, so the same estimator runs on a Bayesian sampler or on a REML
-engine, and every engine comes with per-entry uncertainty. See the
-[LiMMBo paper](#reference).
+It follows LiMMBo ([reference](#reference)): the traits are split into
+many small, overlapping subsets, a small animal model is fitted to each,
+and the estimates are reassembled into one positive semi-definite
+matrix. The subset fit can use a Bayesian sampler or a REML engine, and
+every engine gives per-entry uncertainty.
 
 The assembled `G`, with the residual covariance `E` (the residual
-covariance of `Y` after `X` minus `G`), then drives **genome-wide
+covariance of `Y` after `X` minus `G`), is then used in **genome-wide
 association scans**: one multi-trait test per SNP across all the traits,
 or trait-by-trait tests, in a linear mixed model, with optional
 dominance effects
 ([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
 [below](#association-scans)).
 
-> **Status (0.9.1):** working and validated on simulations of up to 35
-> traits; association scans calibrated at 10 and 30 traits;
+> **Status (0.9.1):** validated on simulations of up to 35 traits;
+> association scans calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) mildly conservative. The
 > assembled `G` is as accurate as the full model where the full model
 > can be fitted; the 95% bands cover the true correlations about 95-97%
@@ -42,6 +40,7 @@ You also need at least one block engine:
 | `"stanimal"` (default) | [`stanimal`](https://github.com/diogro/stanimal) (\>= 0.8.0 recommended) | CmdStan | posterior draws |
 | `"sommer"` | [`sommer`](https://cran.r-project.org/package=sommer) |  | REML sampling distribution |
 | `"asreml"` | [ASReml-R](https://vsni.co.uk/software/asreml-r/) | a licence (one seat per worker) | REML sampling distribution |
+| `"wombat"` |  | the WOMBAT program (Linux or Windows) | REML sampling distribution |
 
 Every engine accepts gaps (`NA`) in `Y` and uses each individual’s
 observed traits. stanimal gives a posterior; the REML engines are much
@@ -112,10 +111,9 @@ progress bar of the block fits shows in interactive sessions
 ## Association scans
 
 [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
-tests SNPs against the traits. The multi-trait test is the reason to
-estimate `G` and `E` for many traits at once: it tests each SNP against
-all of them jointly, in a mixed model whose covariance is `G` and `E`
-with the relationship matrix `A`.
+tests SNPs against the traits. The multi-trait test takes each SNP
+against all the traits jointly, in a mixed model whose covariance is
+built from `G`, `E` and the relationship matrix `A`.
 
 ``` r
 
@@ -164,11 +162,10 @@ the genotypes plus `O(N P)` per SNP: thousands of SNPs take seconds.
 
 - **`delta`.** `G` and `E` set the shape of the covariance; the ratio
   `δ` between them is re-fitted once under the null (no SNP) and held
-  fixed for every SNP. With a `G` and `E` from the same data it comes
-  out near 1, and it is returned (`scan$delta`) so that you can check. A
-  value far from 1 says the covariances do not describe the data being
-  scanned; the test stays calibrated either way. Pass `delta =` to fix
-  it instead.
+  fixed for every SNP. With a `G` and `E` from the same data it is near
+  1, and it is returned as `scan$delta`. A value far from 1 means the
+  covariances do not describe the data being scanned; the test stays
+  calibrated in both cases. Pass `delta =` to fix it instead.
 - **Extra random effects.** `random = list(litter = litter)` adds terms
   to the covariance, `G ⊗ A + Σ C_r ⊗ Z_r Z_r' + δ E ⊗ I`, with `C_r`
   from `fit_G(random = )` (`fit$random`) or `random_cov`. They enter as
@@ -251,20 +248,20 @@ runs the whole pipeline on simulated sibs in under a minute, with four
 planted SNPs showing where each test is strongest, permutations, and the
 plots.
 
-## Caveats worth knowing
+## Caveats
 
 - **Intervals are per entry.** The draws are assembled from dependent
   blocks: use them for intervals on individual covariances and
   correlations, not for functions of the whole matrix (eigenvalues,
   integration). Measured coverage at nominal 95%: 0.96-0.98 for the REML
   engines, about 0.95 for stanimal.
-- **Strong correlations are shrunk a little**, so integration is
-  understated rather than overstated: the eigenvalue variance of `corrG`
-  came out at about 75-85% of the truth’s at 35 traits.
+- **Strong correlations are shrunk**, so integration is understated: the
+  eigenvalue variance of `corrG` came out at about 75-85% of the truth’s
+  at 35 traits.
 - **Blocks are small by default**: up to four traits each, every pair in
   three distinct blocks for stanimal (fitted with `lkj_prior = 1`) and
   in at least one for the REML engines. Larger blocks shrank stanimal’s
-  correlations and gave the REML engines nothing for their cost.
+  correlations and did not improve the REML engines.
 - **asreml needs a licence seat per worker.** It runs two workers by
   default; a standard licence allows two processes on one machine at a
   time. Use `cores = 1` with a single seat.
@@ -277,9 +274,9 @@ plots.
 
 ## Vignettes
 
-Four worked analyses of the nine weekly weight gains of the LG/SM F3
-mice (`lgsm_f3`), precomputed (the fits take up to half an hour), and
-online at <https://diogro.github.io/indri/>:
+Four analyses of the nine weekly weight gains of the LG/SM F3 mice
+(`lgsm_f3`), precomputed (the fits take up to half an hour), and online
+at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and
   priors**](https://diogro.github.io/indri/articles/indri-G.html):
@@ -306,11 +303,10 @@ as its home page: rebuild it with `Rscript pkgdown/build_site.R` after
 ## Repository map
 
 - [`AGENTS.md`](https://diogro.github.io/indri/AGENTS.md): the interface
-  guide: what to call, what comes back and how far the measurements say
-  to trust it.
-- [`DEVELOPMENT.md`](https://diogro.github.io/indri/DEVELOPMENT.md): for
-  changing the package: layout, design, engine contract, what has been
-  measured and what is still open.
+  guide, with what to call, what comes back and the measured accuracy.
+- [`DEVELOPMENT.md`](https://diogro.github.io/indri/DEVELOPMENT.md):
+  layout, design, engine contract, the simulation results and open
+  problems, for changing the package.
 - [`examples/`](https://github.com/diogro/indri/blob/main/examples/README.md):
   worked examples, including the genome scan in `gwas.R`.
 
