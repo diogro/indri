@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,9 @@
     <li><h6 class="dropdown-header" data-toc-skip>Genome scans</h6></li>
     <li><a class="dropdown-item" href="articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Genotype-phenotype maps</h6></li>
+    <li><a class="dropdown-item" href="articles/indri-mgp.html">Multivariate genotype-phenotype mapping</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -107,6 +110,9 @@
 <td>
 <code><a href="reference/indri_gemma.html">indri_gemma()</a></code>: GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as <code>indri_gwas</code>; <code><a href="reference/indri_gemma_kinship.html">indri_gemma_kinship()</a></code>
 </td>
+</tr><tr><td><code>R/mgp.R</code></td>
+<td>
+<code><a href="reference/indri_mgp.html">indri_mgp()</a></code>: multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and Pavlicev 2016), the four SVD approaches with a truncated-PC or ridge inverse, GLS on <code>A</code>, permutations per dimension, k-fold and leave-one-out cross-validation</td>
 </tr><tr><td><code>R/locus_G.R</code></td>
 <td>
 <code><a href="reference/indri_locus_G.html">indri_locus_G()</a></code>: G and D from per-locus effects, frequencies and LD (Melo, Marroig and Wolf 2019), biallelic or founder haplotypes</td>
@@ -123,7 +129,7 @@
 </tr><tr><td><code>results/</code></td>
 <td>study outputs; only the summary tables named in <code>.gitignore</code> are tracked</td>
 </tr></tbody></table><ul><li>
-<code>vignettes/</code> holds four worked analyses of the LG/SM growth data. They are <strong>precomputed</strong>: each <code>*.Rmd.orig</code> is the source, and <code>precompute.R</code> knits it into the <code>*.Rmd</code> that ships, with its output and figures (<code>vignettes/figures/</code>) in place, because the fits take up to half an hour. Edit the <code>.Rmd.orig</code>, never the <code>.Rmd</code>, then rerun <code>(cd vignettes &amp;&amp; Rscript precompute.R &lt;name&gt;)</code> with the current package installed and BLAS capped (rule 9), and commit the <code>.Rmd</code> and figures with it. The vignettes reuse earlier ones’ fits through <code>vignettes/cache/</code> (ignored), so run them in order: <code>indri-G</code>, <code>indri-gwas</code>, <code>indri-locus-G</code>, <code>indri-gxe</code>.</li>
+<code>vignettes/</code> holds four worked analyses of the LG/SM growth data and a reproduction of the paper behind <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (<code>indri-mgp</code>). They are <strong>precomputed</strong>: each <code>*.Rmd.orig</code> is the source, and <code>precompute.R</code> knits it into the <code>*.Rmd</code> that ships, with its output and figures (<code>vignettes/figures/</code>) in place, because the fits take up to half an hour. Edit the <code>.Rmd.orig</code>, never the <code>.Rmd</code>, then rerun <code>(cd vignettes &amp;&amp; Rscript precompute.R &lt;name&gt;)</code> with the current package installed and BLAS capped (rule 9), and commit the <code>.Rmd</code> and figures with it. The vignettes reuse earlier ones’ fits through <code>vignettes/cache/</code> (ignored), so run them in order: <code>indri-G</code>, <code>indri-gwas</code>, <code>indri-locus-G</code>, <code>indri-gxe</code>; <code>indri-mgp</code> stands alone (about 10 minutes on 8 cores, most of it the leave-one-out fits).</li>
 <li>
 <code>docs/</code> is the pkgdown site served by GitHub Pages (from <code>main</code>, <code>/docs</code>). It is generated: configure it in <code>_pkgdown.yml</code> and rebuild with <code>Rscript pkgdown/build_site.R</code> (<code>--lazy</code> for changed pages only). The home page is the repository <code>README.md</code>, copied to the generated <code>pkgdown/index.md</code> without its own copy of the logo and with links to repository files pointed at GitHub, so edit the README, not that file. <code>pkgdown/build_site.R</code> and <code>extra.scss</code> are shared with the sibling packages’ sites; keep the copies identical. A new exported function must be added to the reference index in <code>_pkgdown.yml</code>, or the build stops. Rebuild when the README, the vignettes, the Rd files or the NEWS change, and commit the result.</li>
 </ul></div>
@@ -928,6 +934,51 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <div class="section level3">
 <h3 id="real-data-ratones-ratones_gr-2026-11-07">Real data: ratones (<code>ratones_G.R</code>, 2026-11-07)<a class="anchor" aria-label="anchor" href="#real-data-ratones-ratones_gr-2026-11-07"></a></h3>
 <p>35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000 iterations) agree on the structure (<code>corrG</code> correlation 0.96), with the correlations stronger than P’s (mean |r| 0.385 REML, 0.300 stanimal, 0.238 P) and G more integrated than P. But the data constrain G poorly: <code>corrG</code> has 17 (REML) and 9 (stanimal) zero eigenvalues of 35, 30% of sommer blocks are uncertified and 213 of 599 stanimal blocks had Rhat &gt;= 1.05. <strong>Longer chains do not fix it</strong>: at 3000 iterations 215 of 599 blocks still have Rhat &gt;= 1.05 (max 1.28), with the same 9 zero eigenvalues, so those block posteriors are poorly identified under LKJ 1, not under-sampled. This dataset seems to benefit from LKJ 2’s regularisation. Results in <code>results/ratones_*</code> (tags <code>_sommer</code>, <code>_stanimal_iter3000</code>; untagged is LKJ 1 at 1000 iterations).</p>
+</div>
+<div class="section level3">
+<h3 id="multivariate-genotype-phenotype-mapping-on-lgsm-2026-11-29">Multivariate genotype-phenotype mapping on LG/SM (2026-11-29)<a class="anchor" aria-label="anchor" href="#multivariate-genotype-phenotype-mapping-on-lgsm-2026-11-29"></a></h3>
+<p><code><a href="reference/indri_mgp.html">indri_mgp()</a></code> on the five necropsy weights and week-10 body weight of 1521 F3 mice of <code>lgsm_f3</code> (standardised; sex, cohort and both litter sizes in <code>X</code>; 353 markers, additive and dominance), approach ii; the vignette <em>Multivariate genotype-phenotype mapping</em> has the full analysis.</p>
+<table style="width:100%;" class="table"><colgroup><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"></colgroup><thead><tr><th>components</th>
+<th>genotype variance held</th>
+<th>fraction, dim 1</th>
+<th>r2 dim 1</th>
+<th>r2_cv dims 1 / 2 (10 folds)</th>
+<th>cos b1 with 80</th>
+</tr></thead><tbody><tr><td>20</td>
+<td>39%</td>
+<td>0.75</td>
+<td>0.24</td>
+<td>0.21 / 0.09</td>
+<td>0.990</td>
+</tr><tr><td>40</td>
+<td>56%</td>
+<td>0.68</td>
+<td>0.29</td>
+<td>0.24 / 0.14</td>
+<td>0.998</td>
+</tr><tr><td>80</td>
+<td>75%</td>
+<td>0.67</td>
+<td>0.39</td>
+<td>0.31 / 0.17</td>
+<td>1</td>
+</tr><tr><td>160</td>
+<td>89%</td>
+<td>0.65</td>
+<td>0.45</td>
+<td>0.31 / 0.11</td>
+<td>1</td>
+</tr><tr><td>320</td>
+<td>97%</td>
+<td>0.61</td>
+<td>0.54</td>
+<td>0.25 / -0.01</td>
+<td>0.998</td>
+</tr></tbody></table><ul><li>Dimension 1 is general size (every trait positive, body weight largest). Its <code>b</code> does not move with the components; its <code>a</code> does (correlation 0.41-1 with the 80-component one). Past 80-160 components <code>r2</code> keeps rising while <code>r2_cv</code> falls: the overfitting the paper’s Appendix B warns about. Leave-one-out <code>r2</code> at 80: 0.32 / 0.16 / 0.05 / 0.10 for dimensions 1-4.</li>
+<li>Approaches i and iv found the same first two <code>b</code> (cosines &gt;= 0.99); iii departed most (0.91), as the paper found.</li>
+<li>GLS on <code>lgsm_A</code> lowered dimension 1’s fraction to 0.56 (<code>A + I</code>: 0.60) and kept the directions (cosines &gt;= 0.97).</li>
+</ul><p><strong>The permutation test.</strong> The paper compares the <code>k</code>-th singular value with the <code>k</code>-th of permuted data. Simulated with one real dimension and noise beyond (600 individuals, 100 markers, 6 traits, 100 replicates, 199 permutations), dimension 2 had p &lt;= 0.05 in 21% of replicates and dimension 3 in 9%; removing the earlier dimensions’ trait directions before permuting (the sequential test, the only one <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> offers) gave 3% and 0%. On the F3 weights every dimension was significant by both tests and within families (p &lt;= 3e-4 with 9999 permutations).</p>
+<p><strong>Why the vignette does not use the paper’s data</strong> (2026-11-29). The paper’s Dryad deposit (<a href="doi:10.5061/dryad.fc55k" class="uri">doi:10.5061/dryad.fc55k</a>: 2060 F2 and F3 mice, 353 SNPs, 11 traits) was built into a data set and then dropped. Its four long bones are aligned with the mice: in the F3, femur length had a cross-validated <code>r2</code> of 0.42 on the markers. Its seven other columns (body and organ weights, tail length) are not: they correlate with each other as expected (body weight with liver 0.67) but not with the markers (<code>r2_cv</code> -0.02 to -0.04) nor with the long bones of the same rows (0.02), while <code>lgsm_f3</code>’s weights of the same F3 mice reach <code>r2_cv</code> 0.17-0.31. No simple reordering (IDs sorted as text, reversed, shifted by up to five rows) realigned them. The traits are residuals plus the mean (no sex or generation differences, a negative fat pad weight). Rerun on the deposit, <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> reproduced the paper’s Table 2 to within 0.1, so the published weight dimension probably comes from the same misaligned columns. Two smaller faults: the chromosome 10 sheet gives seven mice the next ID up (their calls match <code>lgsm_genotypes</code> for that ID), and five marker abbreviations of the map are shared by two chromosomes.</p>
 </div>
 </div>
 <div class="section level2">

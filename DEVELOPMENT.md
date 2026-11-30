@@ -27,13 +27,15 @@ it, read `AGENTS.md` instead.
 | `R/gwas-haplotypes.R` | `indri_gwas_haplotypes()`: founder dosages tested jointly per position, reusing the scan rotation and nested fits of `gwas.R` |
 | `R/gwas-random.R` | scans with extra random effects (`random =` of `indri_gwas()` and `indri_gwas_haplotypes()`) and `indri_gls()`: the rotation plus a low-rank (Woodbury) update for `C_r (x) Z_r Z_r'`, REML `delta`, nested GLS tests |
 | `R/gemma.R` | `indri_gemma()`: GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as `indri_gwas`; `indri_gemma_kinship()` |
+| `R/mgp.R` | `indri_mgp()`: multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and Pavlicev 2016), the four SVD approaches with a truncated-PC or ridge inverse, GLS on `A`, permutations per dimension, k-fold and leave-one-out cross-validation |
 | `R/locus_G.R` | `indri_locus_G()`: G and D from per-locus effects, frequencies and LD (Melo, Marroig and Wolf 2019), biallelic or founder haplotypes |
 | `R/data.R`, `data-raw/lgsm.R` | the LG/SM F3 data sets and the script that builds them from `../mouseGrowthQTLs` |
 | `tests/testthat/` | the spec; `fixtures/limmbo/` holds limmbo's association results on its test data, with the script that made them |
 | `examples/` | studies and worked examples; see `examples/README.md` |
 | `results/` | study outputs; only the summary tables named in `.gitignore` are tracked |
 
-- `vignettes/` holds four worked analyses of the LG/SM growth data. They are
+- `vignettes/` holds four worked analyses of the LG/SM growth data and a
+  reproduction of the paper behind `indri_mgp()` (`indri-mgp`). They are
   **precomputed**: each `*.Rmd.orig` is the source, and `precompute.R` knits
   it into the `*.Rmd` that ships, with its output and figures
   (`vignettes/figures/`) in place, because the fits take up to half an hour.
@@ -42,7 +44,8 @@ it, read `AGENTS.md` instead.
   installed and BLAS capped (rule 9), and commit the `.Rmd` and figures with
   it. The vignettes reuse earlier ones' fits through `vignettes/cache/`
   (ignored), so run them in order: `indri-G`, `indri-gwas`, `indri-locus-G`,
-  `indri-gxe`.
+  `indri-gxe`; `indri-mgp` stands alone (about 10 minutes on 8 cores, most
+  of it the leave-one-out fits).
 - `docs/` is the pkgdown site served by GitHub Pages (from `main`, `/docs`).
   It is generated: configure it in `_pkgdown.yml` and rebuild with
   `Rscript pkgdown/build_site.R` (`--lazy` for changed pages only). The home
@@ -812,6 +815,60 @@ do not fix it**: at 3000 iterations 215 of 599 blocks still have Rhat >= 1.05
 poorly identified under LKJ 1, not under-sampled. This dataset seems to
 benefit from LKJ 2's regularisation. Results in `results/ratones_*` (tags
 `_sommer`, `_stanimal_iter3000`; untagged is LKJ 1 at 1000 iterations).
+
+### Multivariate genotype-phenotype mapping on LG/SM (2026-11-29)
+
+`indri_mgp()` on the five necropsy weights and week-10 body weight of 1521
+F3 mice of `lgsm_f3` (standardised; sex, cohort and both litter sizes in
+`X`; 353 markers, additive and dominance), approach ii; the vignette
+*Multivariate genotype-phenotype mapping* has the full analysis.
+
+| components | genotype variance held | fraction, dim 1 | r2 dim 1 | r2_cv dims 1 / 2 (10 folds) | cos b1 with 80 |
+|---|---|---|---|---|---|
+| 20 | 39% | 0.75 | 0.24 | 0.21 / 0.09 | 0.990 |
+| 40 | 56% | 0.68 | 0.29 | 0.24 / 0.14 | 0.998 |
+| 80 | 75% | 0.67 | 0.39 | 0.31 / 0.17 | 1 |
+| 160 | 89% | 0.65 | 0.45 | 0.31 / 0.11 | 1 |
+| 320 | 97% | 0.61 | 0.54 | 0.25 / -0.01 | 0.998 |
+
+- Dimension 1 is general size (every trait positive, body weight largest).
+  Its `b` does not move with the components; its `a` does (correlation
+  0.41-1 with the 80-component one). Past 80-160 components `r2` keeps
+  rising while `r2_cv` falls: the overfitting the paper's Appendix B warns
+  about. Leave-one-out `r2` at 80: 0.32 / 0.16 / 0.05 / 0.10 for
+  dimensions 1-4.
+- Approaches i and iv found the same first two `b` (cosines >= 0.99);
+  iii departed most (0.91), as the paper found.
+- GLS on `lgsm_A` lowered dimension 1's fraction to 0.56 (`A + I`: 0.60)
+  and kept the directions (cosines >= 0.97).
+
+**The permutation test.** The paper compares the `k`-th singular value with
+the `k`-th of permuted data. Simulated with one real dimension and noise
+beyond (600 individuals, 100 markers, 6 traits, 100 replicates, 199
+permutations), dimension 2 had p <= 0.05 in 21% of replicates and
+dimension 3 in 9%; removing the earlier dimensions' trait directions before
+permuting (the sequential test, the only one `indri_mgp()` offers) gave
+3% and 0%. On the
+F3 weights every dimension was significant by both tests and within
+families (p <= 3e-4 with 9999 permutations).
+
+**Why the vignette does not use the paper's data** (2026-11-29). The
+paper's Dryad deposit (doi:10.5061/dryad.fc55k: 2060 F2 and F3 mice, 353
+SNPs, 11 traits) was built into a data set and then dropped. Its four long
+bones are aligned with the mice: in the F3, femur length had a
+cross-validated `r2` of 0.42 on the markers. Its seven other columns (body
+and organ weights, tail length) are not: they correlate with each other as
+expected (body weight with liver 0.67) but not with the markers (`r2_cv`
+-0.02 to -0.04) nor with the long bones of the same rows (0.02), while
+`lgsm_f3`'s weights of the same F3 mice reach `r2_cv` 0.17-0.31. No simple
+reordering (IDs sorted as text, reversed, shifted by up to five rows)
+realigned them. The traits are residuals plus the mean (no sex or
+generation differences, a negative fat pad weight). Rerun on the deposit,
+`indri_mgp()` reproduced the paper's Table 2 to within 0.1, so the
+published weight dimension probably comes from the same misaligned columns.
+Two smaller faults: the chromosome 10 sheet gives seven mice the next ID up
+(their calls match `lgsm_genotypes` for that ID), and five marker
+abbreviations of the map are shared by two chromosomes.
 
 ## Open
 

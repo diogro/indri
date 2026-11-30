@@ -13,3 +13,8 @@
   effects](https://diogro.github.io/indri/articles/indri-gwas.md):
 - [Genotype-by-environment scans: loci acting differently in each
   sex](https://diogro.github.io/indri/articles/indri-gxe.md):
+
+### Genotype-phenotype maps
+
+- [Multivariate genotype-phenotype
+  mapping](https://diogro.github.io/indri/articles/indri-mgp.md):

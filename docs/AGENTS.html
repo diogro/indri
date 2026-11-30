@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,9 @@
     <li><h6 class="dropdown-header" data-toc-skip>Genome scans</h6></li>
     <li><a class="dropdown-item" href="articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Genotype-phenotype maps</h6></li>
+    <li><a class="dropdown-item" href="articles/indri-mgp.html">Multivariate genotype-phenotype mapping</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -97,6 +100,8 @@
 </tr><tr><td>
 <code>G</code> implied by mapped loci</td>
 <td><code>indri_locus_G(scan, genotypes = genotypes)</code></td>
+</tr><tr><td>The few dimensions of genotype-phenotype association</td>
+<td><code>indri_mgp(Y, genotypes, X = X, n_components = 80, n_permutations = 999, cv = 10)</code></td>
 </tr><tr><td>Build <code>Y</code>, <code>X</code> and <code>A</code> from a formula and a pedigree</td>
 <td><code><a href="https://diogro.github.io/stanimal/reference/animal_design.html" class="external-link">stanimal::animal_design()</a></code></td>
 </tr></tbody></table></div>
@@ -300,6 +305,25 @@
 <li>
 <code><a href="reference/indri_locus_G.html">indri_locus_G()</a></code> turns a scan’s <code>a</code> and <code>d</code> (or founder effects) into the additive and dominance covariance the loci imply, with its genic and linkage-disequilibrium parts and each locus’s contribution.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="multivariate-genotype-phenotype-mapping">Multivariate genotype-phenotype mapping<a class="anchor" aria-label="anchor" href="#multivariate-genotype-phenotype-mapping"></a></h3>
+<p><code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (Mitteroecker, Cheverud and Pavlicev 2016) summarises the association of all markers with all traits by a few pairs of latent variables, <code>Za</code> and <code>Yb</code>, from one singular value decomposition, and tests each pair as a whole by permutation. It is exploratory, like a PCA of the genotype-phenotype map, not a scan: no mixed model, no test per SNP.</p>
+<ul><li>
+<code>approach = "variance"</code> (default; reduced-rank regression) maximises the genetic variance of <code>Yb</code>, and its dimensions decompose <code>G_markers = Y'Z(Z'Z)^-1 Z'Y / df</code>. <code>"effect"</code>, <code>"heritability"</code> (canonical correlation) and <code>"covariance"</code> (PLS) are the other three.</li>
+<li>
+<strong>Choose <code>n_components</code>.</strong> Approaches other than <code>"covariance"</code> invert <code>Z'Z</code>. With 353 markers and dominance on 1521 LG/SM mice, 80 components held 75% of the genotype variation, and <code>r2_cv</code> (10 folds) peaked at 80 to 160 components for dimension 1 and fell to zero for dimension 2 at
+<ol start="320" style="list-style-type: decimal"><li>The first <code>b</code> hardly moved over 20 to 320; the first <code>a</code> did. With every component kept and as many columns as individuals, the fit is perfect and meaningless; the function warns. Report <code>r2_cv</code> next to <code>r2</code>.</li>
+</ol></li>
+<li>
+<code>scale = TRUE</code> for traits in different units: <code>b</code> has unit length.</li>
+<li>
+<code>X</code> is partialled out of both <code>Y</code> and the genotypes; <code>A</code> gives the paper’s GLS variant, with <code>A</code> used as given. <code>A + delta I</code> is the covariance of relatives’ phenotypes; <code>A</code> alone discounts everything sibs share. On the LG/SM organ weights both kept the directions of the dimensions (cosines &gt;= 0.97).</li>
+<li>
+<strong>The test is sequential, not the paper’s.</strong> The paper compared the <code>k</code>-th singular value with the <code>k</code>-th permuted one, which rejects too often after a strong dimension (21% at 0.05 for a null second dimension, 3% sequentially; simulation in <code><a href="reference/indri_mgp.html">?indri_mgp</a></code>). P-values will not match the paper’s.</li>
+<li>The permutations treat individuals as exchangeable; <code>strata = family</code> restricts them to within families, testing segregation among sibs.</li>
+<li>On the six LG/SM organ and body weights (1521 F3, 80 components) all six dimensions were significant by every test, within families included, and <code>r2_cv</code> was positive for the first four: with many heritable traits and large N, expect every dimension to be “real”. Read <code>fraction</code> and <code>r2_cv</code> to decide how many to interpret.</li>
+<li>The vignette <em>Multivariate genotype-phenotype mapping</em> runs the paper’s analyses on those F3 mice. The paper’s own Dryad deposit is not usable: its weight and tail-length columns are not in the order of the mice (<code>DEVELOPMENT.md</code>).</li>
+</ul></div>
 </div>
 <div class="section level2">
 <h2 id="anti-patterns">Anti-patterns<a class="anchor" aria-label="anchor" href="#anti-patterns"></a></h2>
@@ -322,11 +346,11 @@
 <h2 id="where-to-look-next">Where to look next<a class="anchor" aria-label="anchor" href="#where-to-look-next"></a></h2>
 <ul><li>
 <code>README.md</code>: the narrative and runnable examples.</li>
-<li>The vignettes: four analyses of the LG/SM mouse growth data shipped with the package (<code>lgsm_f3</code>, <code>lgsm_genotypes</code>, <code>lgsm_A</code>): G and engines, genome scans, G from locus effects, genotype-by-environment scans.</li>
+<li>The vignettes: four analyses of the LG/SM mouse growth data shipped with the package (<code>lgsm_f3</code>, <code>lgsm_genotypes</code>, <code>lgsm_A</code>): G and engines, genome scans, G from locus effects, genotype-by-environment scans; and the analyses of Mitteroecker, Cheverud and Pavlicev (2016) with <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> on the organ weights.</li>
 <li>
 <code>examples/</code>: the calibration and power studies (<code>examples/README.md</code>).</li>
 <li>
-<code><a href="reference/fit_G.html">?fit_G</a></code>, <code><a href="reference/indri_gwas.html">?indri_gwas</a></code>, <code><a href="reference/fit_G_env.html">?fit_G_env</a></code>, <code><a href="reference/indri_locus_G.html">?indri_locus_G</a></code>: argument-level detail.</li>
+<code><a href="reference/fit_G.html">?fit_G</a></code>, <code><a href="reference/indri_gwas.html">?indri_gwas</a></code>, <code><a href="reference/fit_G_env.html">?fit_G_env</a></code>, <code><a href="reference/indri_locus_G.html">?indri_locus_G</a></code>, <code><a href="reference/indri_mgp.html">?indri_mgp</a></code>: argument-level detail.</li>
 <li>
 <code>DEVELOPMENT.md</code>: <strong>only if you are changing indri itself</strong>, or need the full table behind a number above: layout, commands, the engine contract, the design, the measurements and what is still open.</li>
 </ul></div>

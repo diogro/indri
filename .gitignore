@@ -27,3 +27,5 @@ vignettes/cache/
 !docs/**/*.html
 jzus.2007.B0815.pdf
 WombatManual.pdf
+
+.DS_Store

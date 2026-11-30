@@ -32,6 +32,7 @@ also holds the studies behind every number quoted here.
 | Many marker terms estimated jointly | `indri_gls(Y, X, fit = fit, A = A)` |
 | GEMMA’s tests, with LOCO | `indri_gemma(Y, genotypes, loco = TRUE)` |
 | `G` implied by mapped loci | `indri_locus_G(scan, genotypes = genotypes)` |
+| The few dimensions of genotype-phenotype association | `indri_mgp(Y, genotypes, X = X, n_components = 80, n_permutations = 999, cv = 10)` |
 | Build `Y`, `X` and `A` from a formula and a pedigree | [`stanimal::animal_design()`](https://diogro.github.io/stanimal/reference/animal_design.html) |
 
 ## The interface
@@ -279,6 +280,52 @@ is experimental; say so when reporting it.
   dominance covariance the loci imply, with its genic and
   linkage-disequilibrium parts and each locus’s contribution.
 
+### Multivariate genotype-phenotype mapping
+
+[`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
+(Mitteroecker, Cheverud and Pavlicev 2016) summarises the association of
+all markers with all traits by a few pairs of latent variables, `Za` and
+`Yb`, from one singular value decomposition, and tests each pair as a
+whole by permutation. It is exploratory, like a PCA of the
+genotype-phenotype map, not a scan: no mixed model, no test per SNP.
+
+- `approach = "variance"` (default; reduced-rank regression) maximises
+  the genetic variance of `Yb`, and its dimensions decompose
+  `G_markers = Y'Z(Z'Z)^-1 Z'Y / df`. `"effect"`, `"heritability"`
+  (canonical correlation) and `"covariance"` (PLS) are the other three.
+- **Choose `n_components`.** Approaches other than `"covariance"` invert
+  `Z'Z`. With 353 markers and dominance on 1521 LG/SM mice, 80
+  components held 75% of the genotype variation, and `r2_cv` (10 folds)
+  peaked at 80 to 160 components for dimension 1 and fell to zero for
+  dimension 2 at
+  320. The first `b` hardly moved over 20 to 320; the first `a` did.
+       With every component kept and as many columns as individuals, the
+       fit is perfect and meaningless; the function warns. Report
+       `r2_cv` next to `r2`.
+- `scale = TRUE` for traits in different units: `b` has unit length.
+- `X` is partialled out of both `Y` and the genotypes; `A` gives the
+  paper’s GLS variant, with `A` used as given. `A + delta I` is the
+  covariance of relatives’ phenotypes; `A` alone discounts everything
+  sibs share. On the LG/SM organ weights both kept the directions of the
+  dimensions (cosines \>= 0.97).
+- **The test is sequential, not the paper’s.** The paper compared the
+  `k`-th singular value with the `k`-th permuted one, which rejects too
+  often after a strong dimension (21% at 0.05 for a null second
+  dimension, 3% sequentially; simulation in
+  [`?indri_mgp`](https://diogro.github.io/indri/reference/indri_mgp.md)).
+  P-values will not match the paper’s.
+- The permutations treat individuals as exchangeable; `strata = family`
+  restricts them to within families, testing segregation among sibs.
+- On the six LG/SM organ and body weights (1521 F3, 80 components) all
+  six dimensions were significant by every test, within families
+  included, and `r2_cv` was positive for the first four: with many
+  heritable traits and large N, expect every dimension to be “real”.
+  Read `fraction` and `r2_cv` to decide how many to interpret.
+- The vignette *Multivariate genotype-phenotype mapping* runs the
+  paper’s analyses on those F3 mice. The paper’s own Dryad deposit is
+  not usable: its weight and tail-length columns are not in the order of
+  the mice (`DEVELOPMENT.md`).
+
 ## Anti-patterns
 
 - **Do not compute eigenvalues, integration or a response to selection
@@ -304,12 +351,16 @@ is experimental; say so when reporting it.
 - The vignettes: four analyses of the LG/SM mouse growth data shipped
   with the package (`lgsm_f3`, `lgsm_genotypes`, `lgsm_A`): G and
   engines, genome scans, G from locus effects, genotype-by-environment
-  scans.
+  scans; and the analyses of Mitteroecker, Cheverud and Pavlicev (2016)
+  with
+  [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
+  on the organ weights.
 - `examples/`: the calibration and power studies (`examples/README.md`).
 - [`?fit_G`](https://diogro.github.io/indri/reference/fit_G.md),
   [`?indri_gwas`](https://diogro.github.io/indri/reference/indri_gwas.md),
   [`?fit_G_env`](https://diogro.github.io/indri/reference/fit_G_env.md),
-  [`?indri_locus_G`](https://diogro.github.io/indri/reference/indri_locus_G.md):
+  [`?indri_locus_G`](https://diogro.github.io/indri/reference/indri_locus_G.md),
+  [`?indri_mgp`](https://diogro.github.io/indri/reference/indri_mgp.md):
   argument-level detail.
 - `DEVELOPMENT.md`: **only if you are changing indri itself**, or need
   the full table behind a number above: layout, commands, the engine

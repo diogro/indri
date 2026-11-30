@@ -33,6 +33,15 @@ Split the traits into overlapping subsets, fit each, reassemble.
 - [`indri_gls()`](https://diogro.github.io/indri/reference/indri_gls.md)
   : Generalised least squares with the scan covariance
 
+## Genotype-phenotype maps
+
+The association of all markers with all traits, by dimension.
+
+- [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
+  : Multivariate genotype-phenotype mapping
+- [`plot(`*`<indri_mgp>`*`)`](https://diogro.github.io/indri/reference/plot.indri_mgp.md)
+  : Plot a multivariate genotype-phenotype map
+
 ## Building blocks
 
 The steps fit_G() runs, for custom pipelines.
@@ -53,7 +62,7 @@ The steps fit_G() runs, for custom pipelines.
 
 ## Data
 
-The LG/SM F3 mouse intercross.
+The LG/SM mouse intercross.
 
 - [`lgsm_A`](https://diogro.github.io/indri/reference/lgsm_A.md) : LG/SM
   F3 intercross: relationship matrix

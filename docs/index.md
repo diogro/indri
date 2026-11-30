@@ -17,7 +17,7 @@ dominance effects
 ([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
 [below](#association-scans)).
 
-> **Status (0.9.1):** validated on simulations of up to 35 traits;
+> **Status (0.10.0):** validated on simulations of up to 35 traits;
 > association scans calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) mildly conservative. The
 > assembled `G` is as accurate as the full model where the full model
@@ -231,6 +231,17 @@ the allele frequencies and linkage disequilibrium of the genotypes
 (Melo, Marroig and Wolf 2019): how the mapped loci build up the genetic
 covariance between traits.
 
+`indri_mgp(Y, genotypes)` maps genotypes to phenotypes as a whole
+(Mitteroecker, Cheverud and Pavlicev 2016,
+[doi:10.1534/genetics.115.181339](https://doi.org/10.1534/genetics.115.181339)):
+a singular value decomposition of the markers-by-traits association
+finds the few combinations of traits under the strongest genetic control
+and the combinations of loci behind them, each tested as a whole by
+permutation. Four variants maximise the genetic effect, the genetic
+variance (the default; reduced-rank regression), the heritability
+(canonical correlation) or the covariance (partial least squares); `cv`
+checks for overfitting.
+
 **Data.** The package ships an F3 intercross of the LG/J and SM/J mouse
 strains: `lgsm_f3` (1611 mice; growth (weekly gains), raw weekly weight,
 mandible area and necropsy traits, listed in `lgsm_traits`),
@@ -274,9 +285,9 @@ plots.
 
 ## Vignettes
 
-Four analyses of the nine weekly weight gains of the LG/SM F3 mice
-(`lgsm_f3`), precomputed (the fits take up to half an hour), and online
-at <https://diogro.github.io/indri/>:
+Five analyses of the LG/SM F3 mice (`lgsm_f3`), four of the nine weekly
+weight gains and one of the organ weights, precomputed (the fits take up
+to half an hour), and online at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and
   priors**](https://diogro.github.io/indri/articles/indri-G.html):
@@ -294,6 +305,11 @@ at <https://diogro.github.io/indri/>:
   scans**](https://diogro.github.io/indri/articles/indri-gxe.html):
   genetic covariance within and between the sexes, and interaction scans
   with two backgrounds.
+- [**Multivariate genotype-phenotype
+  mapping**](https://diogro.github.io/indri/articles/indri-mgp.html):
+  [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
+  on the organ weights and body weight, running the analyses of
+  Mitteroecker, Cheverud and Pavlicev (2016) one by one.
 
 `browseVignettes("indri")` lists them once the package is installed with
 its vignettes. The site is a pkgdown site in `docs/`, with this README

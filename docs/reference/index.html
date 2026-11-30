@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,9 @@
     <li><h6 class="dropdown-header" data-toc-skip>Genome scans</h6></li>
     <li><a class="dropdown-item" href="../articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="../articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Genotype-phenotype maps</h6></li>
+    <li><a class="dropdown-item" href="../articles/indri-mgp.html">Multivariate genotype-phenotype mapping</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -157,6 +160,29 @@
         </dt>
         <dd>Generalised least squares with the scan covariance</dd>
       </dl></div><div class="section level2">
+      <h2 id="genotype-phenotype-maps">Genotype-phenotype maps<a class="anchor" aria-label="anchor" href="#genotype-phenotype-maps"></a></h2>
+
+      <div class="section-desc"><p>The association of all markers with all traits, by dimension.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="indri_mgp.html">indri_mgp()</a></code>
+
+        </dt>
+        <dd>Multivariate genotype-phenotype mapping</dd>
+
+        <dt>
+
+          <code><a href="plot.indri_mgp.html">plot(<i>&lt;indri_mgp&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Plot a multivariate genotype-phenotype map</dd>
+      </dl></div><div class="section level2">
       <h2 id="building-blocks">Building blocks<a class="anchor" aria-label="anchor" href="#building-blocks"></a></h2>
 
       <div class="section-desc"><p>The steps fit_G() runs, for custom pipelines.</p></div>
@@ -210,7 +236,7 @@
       </dl></div><div class="section level2">
       <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a></h2>
 
-      <div class="section-desc"><p>The LG/SM F3 mouse intercross.</p></div>
+      <div class="section-desc"><p>The LG/SM mouse intercross.</p></div>
 
       <dl></dl></div><div class="section level2">
 

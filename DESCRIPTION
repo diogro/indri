@@ -1,6 +1,6 @@
 Package: indri
 Title: Scalable Additive Genetic Covariance Estimation
-Version: 0.9.1
+Version: 0.10.0
 Authors@R:
     person(given = "Diogo",
            family = "Melo",
@@ -17,7 +17,9 @@ Description: Estimates the additive genetic covariance matrix of
     effects, permutation p-values and genotype-by-environment tests with an
     environment-specific polygenic background. The same scans can also be
     run with the GEMMA program, and founder haplotypes of multi-parent crosses
-    can be tested in place of SNPs.
+    can be tested in place of SNPs. A multivariate genotype-phenotype
+    mapping summarises the association of all markers with all traits by a
+    few pairs of latent variables, tested by permutation.
 License: GPL (>= 3)
 URL: https://diogro.github.io/indri/, https://github.com/diogro/indri
 BugReports: https://github.com/diogro/indri/issues

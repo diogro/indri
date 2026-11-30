@@ -1,5 +1,44 @@
 # Changelog
 
+## indri 0.10.0
+
+Multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and
+Pavlicev 2016, Genetics 202, 1345-1363).
+
+- `indri_mgp(Y, genotypes)` finds pairs of latent variables, a
+  combination of genotype scores and a combination of traits, with
+  maximal association, by a singular value decomposition of the
+  markers-by-traits association matrix. `approach` picks what is
+  maximised: the genetic effect, the genetic variance (default;
+  reduced-rank regression), the heritability (canonical correlation) or
+  the covariance (partial least squares).
+- Covariates in `X` are partialled out of traits and genotypes;
+  `dominance = TRUE` adds heterozygote columns; `n_components` or
+  `ridge` regularise `(Z'Z)^-1` when markers are collinear or outnumber
+  the individuals (Appendix B), and `A` gives the generalised
+  least-squares variant.
+- Each dimension is tested as a whole by permuting the traits
+  (`n_permutations`, optionally within `strata`), sequentially: the
+  earlier dimensions are removed before permuting. The paper’s test (the
+  `k`-th permuted singular value) rejected a null second dimension in
+  21% of simulations at 0.05, the sequential one in 3%; it is not
+  offered. `cv` (folds or `"loo"`) gives the out-of-sample share of each
+  phenotypic latent variable explained. `G_markers` is the
+  marker-implied genetic covariance (Eq. B2).
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) (scree,
+  phenotypic and genetic coefficients) work on the result.
+- Tested against the paper’s matrices, its Figure S1, the invariance of
+  Appendix B and
+  [`stats::cancor()`](https://rdrr.io/r/stats/cancor.html)
+  (`test-mgp.R`).
+- New vignette, *Multivariate genotype-phenotype mapping*: the paper’s
+  analyses, one by one, on the organ weights and body weight of the
+  LG/SM F3 (`lgsm_f3`), with permutations within families. The paper’s
+  own Dryad deposit is not used: its weight and tail-length columns are
+  not in the order of the mice (see `DEVELOPMENT.md`).
+
 ## indri 0.9.1
 
 - The package moved from `package/` to the repository root, so it

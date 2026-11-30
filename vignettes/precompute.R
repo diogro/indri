@@ -6,7 +6,7 @@
 # Vignettes reuse earlier ones' fits through cache/, so run them in order.
 names <- commandArgs(trailingOnly = TRUE)
 if (!length(names)) names <- c("indri-G", "indri-gwas", "indri-locus-G",
-                               "indri-gxe")
+                               "indri-gxe", "indri-mgp")
 for (name in names) {
   message("== ", name)
   started <- Sys.time()

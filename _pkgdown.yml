@@ -48,6 +48,11 @@ reference:
   - plot.indri_gwas
   - indri_effective_tests
   - indri_gls
+- title: Genotype-phenotype maps
+  desc: The association of all markers with all traits, by dimension.
+  contents:
+  - indri_mgp
+  - plot.indri_mgp
 - title: Building blocks
   desc: The steps fit_G() runs, for custom pipelines.
   contents:
@@ -58,7 +63,7 @@ reference:
   - indri_assemble_draws
   - indri_project_psd
 - title: Data
-  desc: The LG/SM F3 mouse intercross.
+  desc: The LG/SM mouse intercross.
   contents:
   - starts_with("lgsm_")
 - title: Package
@@ -76,6 +81,10 @@ articles:
   contents:
   - indri-gwas
   - indri-gxe
+- title: Genotype-phenotype maps
+  navbar: Genotype-phenotype maps
+  contents:
+  - indri-mgp
 
 # The vignettes used to be served at the top of the site.
 redirects:
