@@ -5,7 +5,9 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Plot a multivariate genotype-phenotype map — plot.indri_mgp"><meta name="description" content="Plot a multivariate genotype-phenotype map"><meta property="og:description" content="Plot a multivariate genotype-phenotype map"><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Plot a multivariate genotype-phenotype map — plot.indri_mgp"><meta name="description" content="Draws the dimensions of an indri_mgp() fit with ggplot2 and returns a
+ggplot object to print, save or extend."><meta property="og:description" content="Draws the dimensions of an indri_mgp() fit with ggplot2 and returns a
+ggplot object to print, save or extend."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -60,7 +62,8 @@
     </div>
 
     <div class="ref-description section level2">
-    <p>Plot a multivariate genotype-phenotype map</p>
+    <p>Draws the dimensions of an <code><a href="indri_mgp.html">indri_mgp()</a></code> fit with ggplot2 and returns a
+<code>ggplot</code> object to print, save or extend.</p>
     </div>
 
     <div class="section level2">
@@ -84,10 +87,9 @@
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
 <dd><p><code>"scree"</code> (the fraction of the association per dimension),
-<code>"phenotypic"</code> (the trait coefficients <code>b</code> of each dimension in <code>dims</code>)
-or <code>"genetic"</code> (the SNP coefficients along the genome, additive in blue
-and dominance in red, with chromosome boundaries when <code>snp_info</code> has a
-<code>chrom</code> column).</p></dd>
+<code>"phenotypic"</code> (the trait coefficients <code>b</code>, one panel per dimension in
+<code>dims</code>) or <code>"genetic"</code> (the SNP coefficients along the genome, additive
+and, with dominance, dominance, one panel per dimension).</p></dd>
 
 
 <dt id="arg-dims">dims<a class="anchor" aria-label="anchor" href="#arg-dims"></a></dt>
@@ -95,12 +97,18 @@ and dominance in red, with chromosome boundaries when <code>snp_info</code> has 
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Passed to the base graphics call.</p></dd>
+<dd><p>Unused.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p><code>x</code>, invisibly.</p>
+    <p>A <code>ggplot</code> object.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>The genetic plot places SNPs by <code>chrom</code> and a position from
+<code>snp_info</code> (<code>pos</code>, else <code>cM</code>, else <code>bp</code>, else the order within the
+chromosome), chromosomes end to end; without <code>chrom</code>, in column order.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

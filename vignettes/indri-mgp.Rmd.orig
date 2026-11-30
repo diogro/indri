@@ -10,7 +10,9 @@ vignette: >
 ```{r knitr, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
                       fig.path = "figures/indri-mgp-", fig.width = 7,
-                      fig.height = 4, dpi = 96)
+                      fig.height = 3.5, dpi = 200, out.width = "100%",
+                      cache = TRUE, autodep = TRUE,
+                      cache.path = "cache/indri-mgp/")
 ```
 
 A genome scan of 6 traits on 353 SNPs, with additive and dominance effects,
@@ -51,6 +53,7 @@ litter size at birth and at weaning, cohort):
 
 ```{r data}
 library(indri)
+library(ggplot2)
 cores <- as.integer(Sys.getenv("INDRI_VIGNETTE_CORES", "2"))
 traits <- c("FATPAD", "HEART", "KIDNEY", "SPLEEN", "LIVER", "WEEK10")
 d <- lgsm_f3[lgsm_f3$ID %in% rownames(lgsm_genotypes$A), ]
@@ -123,7 +126,7 @@ plot(fit)
 
 ### The phenotypic latent variables (Figure 3)
 
-```{r phenotypic, fig.height = 7}
+```{r phenotypic, fig.height = 6.5}
 plot(fit, type = "phenotypic", dims = 1:3)
 ```
 
@@ -158,16 +161,30 @@ variance, and the angle between two traits their genetic correlation. Over
 all dimensions this is `G_markers`, the genetic covariance the markers imply
 (the paper's Eq. B2):
 
-```{r genetic-space, fig.width = 7, fig.height = 3.6}
+```{r genetic-space, fig.height = 4}
 S <- sweep(fit$b[, 1:3], 2L, sqrt(fit$dims$genetic_variance[1:3]), "*")
-op <- par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
-for (k in 2:3) {
-  plot(S[, c(1, k)] * 1.15, type = "n", xlab = "dimension 1",
-       ylab = paste("dimension", k), asp = 1)
-  arrows(0, 0, S[, 1], S[, k], length = 0.06)
-  text(S[, 1] * 1.12, S[, k] * 1.12, rownames(S), cex = 0.7)
-}
-par(op)
+space <- do.call(rbind, lapply(2:3, function(k)
+  data.frame(trait = rownames(S), x = S[, 1], y = S[, k],
+             panel = paste("dimension 1 against", k))))
+# points along each arrow with empty labels, so the labels avoid the shafts
+shafts <- do.call(rbind, lapply(seq(0, 0.95, by = 0.05), function(t)
+  transform(space, x = x * t, y = y * t, trait = "")))
+ggplot(space, aes(x, y)) +
+  geom_hline(yintercept = 0, colour = "grey85") +
+  geom_vline(xintercept = 0, colour = "grey85") +
+  geom_segment(aes(x = 0, y = 0, xend = x, yend = y),
+               arrow = arrow(length = unit(0.12, "cm"))) +
+  ggrepel::geom_text_repel(aes(label = trait), data = rbind(space, shafts),
+                           size = 3, seed = 1, max.overlaps = Inf,
+                           min.segment.length = Inf, box.padding = 0.3,
+                           point.padding = 0.1) +
+  facet_wrap(~panel) +
+  coord_equal() +
+  scale_x_continuous(expand = expansion(mult = 0.25)) +
+  scale_y_continuous(expand = expansion(mult = 0.25)) +
+  labs(x = "dimension 1", y = "dimension 2 or 3") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
 round(stats::cov2cor(fit$G_markers), 2)
 ```
 
@@ -289,30 +306,44 @@ band <- function(what, k) apply(sapply(boot, function(x) x[[what]][, k]), 1L,
                                 stats::quantile, c(0.05, 0.95))
 ```
 
-```{r figure6, fig.height = 7}
-cM <- info$cM[on6]
-nl <- sum(on6)
-op <- par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
-for (k in 1:2) {
+```{r figure6-phenotypic, fig.height = 3.2}
+ph6 <- do.call(rbind, lapply(1:2, function(k) {
   bb <- band("b", k)
-  x <- seq_along(traits)
-  plot(x, fit6$b[, k], pch = 19, ylim = range(bb, 0), xaxt = "n", xlab = "",
-       ylab = "phenotypic coefficient", main = paste("dimension", k))
-  segments(x, bb[1, ], x, bb[2, ])
-  abline(h = 0, col = "grey60")
-  axis(1, at = x, labels = traits, las = 2, cex.axis = 0.7)
+  data.frame(dim = paste("dimension", k),
+             trait = factor(traits, levels = traits), value = fit6$b[, k],
+             lower = bb[1, ], upper = bb[2, ])
+}))
+ggplot(ph6, aes(trait, value)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_pointrange(aes(ymin = lower, ymax = upper), size = 0.3) +
+  facet_wrap(~dim) +
+  labs(x = NULL, y = "phenotypic coefficient") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank(),
+        panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r figure6-genetic, fig.height = 5}
+nl <- sum(on6)
+ge6 <- do.call(rbind, lapply(1:2, function(k) {
   ab <- band("a", k)
-  plot(cM, fit6$a[1:nl, k], type = "n", ylim = range(ab), xlab = "cM",
-       ylab = "genetic coefficient", main = paste("dimension", k))
-  for (part in list(list(1:nl, "#3b6fb6"), list(nl + 1:nl, "#c0392b"))) {
-    i <- part[[1]]
-    polygon(c(cM, rev(cM)), c(ab[1, i], rev(ab[2, i])),
-            col = adjustcolor(part[[2]], 0.2), border = NA)
-    lines(cM, fit6$a[i, k], type = "b", pch = 19, cex = 0.5, col = part[[2]])
-  }
-  abline(h = 0, col = "grey60")
-}
-par(op)
+  data.frame(dim = paste("dimension", k), cM = rep(info$cM[on6], 2),
+             effect = rep(c("additive", "dominance"), each = nl),
+             value = fit6$a[, k], lower = ab[1, ], upper = ab[2, ])
+}))
+colours <- c(additive = "#3b6fb6", dominance = "#c0392b")
+ggplot(ge6, aes(cM, value, colour = effect, fill = effect)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
+  geom_line() +
+  geom_point(size = 1) +
+  scale_colour_manual(values = colours, name = NULL) +
+  scale_fill_manual(values = colours, name = NULL) +
+  facet_wrap(~dim, ncol = 1, scales = "free_y") +
+  labs(x = "chromosome 6 (cM)", y = "genetic coefficient") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank(), legend.position = "top")
 ```
 
 The additive effects on dimension 1 (blue) rise towards the distal end of

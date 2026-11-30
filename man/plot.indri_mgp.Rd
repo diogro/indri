@@ -15,18 +15,23 @@
 \item{x}{An \code{indri_mgp} from \code{\link[=indri_mgp]{indri_mgp()}}.}
 
 \item{type}{\code{"scree"} (the fraction of the association per dimension),
-\code{"phenotypic"} (the trait coefficients \code{b} of each dimension in \code{dims})
-or \code{"genetic"} (the SNP coefficients along the genome, additive in blue
-and dominance in red, with chromosome boundaries when \code{snp_info} has a
-\code{chrom} column).}
+\code{"phenotypic"} (the trait coefficients \code{b}, one panel per dimension in
+\code{dims}) or \code{"genetic"} (the SNP coefficients along the genome, additive
+and, with dominance, dominance, one panel per dimension).}
 
 \item{dims}{Dimensions to show, for \code{"phenotypic"} and \code{"genetic"}.}
 
-\item{...}{Passed to the base graphics call.}
+\item{...}{Unused.}
 }
 \value{
-\code{x}, invisibly.
+A \code{ggplot} object.
 }
 \description{
-Plot a multivariate genotype-phenotype map
+Draws the dimensions of an \code{\link[=indri_mgp]{indri_mgp()}} fit with ggplot2 and returns a
+\code{ggplot} object to print, save or extend.
+}
+\details{
+The genetic plot places SNPs by \code{chrom} and a position from
+\code{snp_info} (\code{pos}, else \code{cM}, else \code{bp}, else the order within the
+chromosome), chromosomes end to end; without \code{chrom}, in column order.
 }

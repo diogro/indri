@@ -609,56 +609,102 @@ summary.indri_mgp <- function(object, ...) {
 
 #' Plot a multivariate genotype-phenotype map
 #'
+#' Draws the dimensions of an [indri_mgp()] fit with ggplot2 and returns a
+#' `ggplot` object to print, save or extend.
+#'
 #' @param x An `indri_mgp` from [indri_mgp()].
 #' @param type `"scree"` (the fraction of the association per dimension),
-#'   `"phenotypic"` (the trait coefficients `b` of each dimension in `dims`)
-#'   or `"genetic"` (the SNP coefficients along the genome, additive in blue
-#'   and dominance in red, with chromosome boundaries when `snp_info` has a
-#'   `chrom` column).
+#'   `"phenotypic"` (the trait coefficients `b`, one panel per dimension in
+#'   `dims`) or `"genetic"` (the SNP coefficients along the genome, additive
+#'   and, with dominance, dominance, one panel per dimension).
 #' @param dims Dimensions to show, for `"phenotypic"` and `"genetic"`.
-#' @param ... Passed to the base graphics call.
-#' @return `x`, invisibly.
+#' @param ... Unused.
+#' @return A `ggplot` object.
+#' @details The genetic plot places SNPs by `chrom` and a position from
+#'   `snp_info` (`pos`, else `cM`, else `bp`, else the order within the
+#'   chromosome), chromosomes end to end; without `chrom`, in column order.
 #' @export
 plot.indri_mgp <- function(x, type = c("scree", "phenotypic", "genetic"),
                            dims = seq_len(min(3L, nrow(x$dims))), ...) {
+  if (!requireNamespace("ggplot2", quietly = TRUE))
+    stop("Plotting an indri_mgp fit needs ggplot2: ",
+         "install.packages(\"ggplot2\").", call. = FALSE)
   type <- match.arg(type)
+  aes <- ggplot2::aes
+  theme <- ggplot2::theme_minimal() +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                   strip.text = ggplot2::element_text(face = "bold", hjust = 0))
   if (type == "scree") {
-    graphics::plot(x$dims$dim, x$dims$fraction, type = "b", pch = 19,
-                   xlab = "dimension", ylab = "fraction of association",
-                   ylim = c(0, max(x$dims$fraction)), ...)
-    return(invisible(x))
+    return(ggplot2::ggplot(x$dims, aes(x = .data$dim, y = .data$fraction)) +
+             ggplot2::geom_line(colour = "grey50") +
+             ggplot2::geom_point(size = 2.2) +
+             ggplot2::scale_x_continuous(breaks = x$dims$dim) +
+             ggplot2::scale_y_continuous(limits = c(0, NA)) +
+             ggplot2::labs(x = "dimension", y = "fraction of the association") +
+             theme)
   }
   dims <- dims[dims <= nrow(x$dims)]
   if (!length(dims)) stop("No such dimension.", call. = FALSE)
-  old <- graphics::par(mfrow = c(length(dims), 1L), mar = c(3, 4, 2, 1))
-  on.exit(graphics::par(old))
-  for (k in dims) {
-    if (type == "phenotypic") {
-      v <- x$b[, k]
-      graphics::plot(seq_along(v), v, type = "h", lwd = 3, xaxt = "n",
-                     xlab = "", ylab = "coefficient",
-                     ylim = range(c(0, v)), main = paste("dimension", k), ...)
-      graphics::abline(h = 0, col = "grey60")
-      graphics::axis(1, at = seq_along(v), labels = names(v), las = 2,
-                     cex.axis = 0.8)
-    } else {
-      v <- x$a[, k]
-      w <- if (is.null(x$d)) NULL else x$d[, k]
-      graphics::plot(seq_along(v), v, type = "l", col = "#3b6fb6", xlab = "",
-                     ylab = "coefficient", xaxt = "n",
-                     ylim = range(c(0, v, w), na.rm = TRUE),
-                     main = paste("dimension", k), ...)
-      if (!is.null(w)) graphics::lines(seq_along(w), w, col = "#c0392b")
-      graphics::abline(h = 0, col = "grey60")
-      chrom <- x$snp_info$chrom
-      if (!is.null(chrom)) {
-        runs <- rle(as.character(chrom))
-        ends <- cumsum(runs$lengths)
-        graphics::abline(v = utils::head(ends, -1L) + 0.5, col = "grey85")
-        graphics::axis(1, at = ends - runs$lengths / 2 + 0.5,
-                       labels = runs$values, tick = FALSE, cex.axis = 0.8)
-      }
-    }
+  panel <- factor(paste("dimension", dims), levels = paste("dimension", dims))
+
+  if (type == "phenotypic") {
+    traits <- rownames(x$b)
+    data <- data.frame(trait = factor(rep(traits, length(dims)), levels = traits),
+                       dim = rep(panel, each = length(traits)),
+                       value = c(x$b[, dims]))
+    return(ggplot2::ggplot(data, aes(x = .data$trait, y = .data$value)) +
+             ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
+             ggplot2::geom_segment(aes(xend = .data$trait, y = 0,
+                                       yend = .data$value), linewidth = 0.9) +
+             ggplot2::geom_point(size = 2.2) +
+             ggplot2::facet_wrap(~dim, ncol = 1, scales = "free_y") +
+             ggplot2::labs(x = NULL, y = "phenotypic coefficient") +
+             theme +
+             ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(),
+                            axis.text.x = ggplot2::element_text(angle = 45,
+                                                                hjust = 1)))
   }
-  invisible(x)
+
+  info <- x$snp_info
+  snps <- rownames(x$a)
+  pos_col <- intersect(c("pos", "cM", "bp"), names(info))
+  where <- if (!is.null(info$chrom)) {
+    pos <- if (length(pos_col)) as.numeric(info[[pos_col[1]]]) else
+      stats::ave(seq_along(snps), info$chrom, FUN = seq_along)
+    .indri_gwas_positions(data.frame(chrom = info$chrom, pos = pos), snps)
+  } else {
+    .indri_gwas_positions(NULL, snps)
+  }
+  parts <- list(additive = x$a)
+  if (!is.null(x$d)) parts$dominance <- x$d
+  data <- do.call(rbind, lapply(names(parts), function(effect)
+    do.call(rbind, lapply(seq_along(dims), function(j)
+      data.frame(where, dim = panel[j], effect = effect,
+                 value = parts[[effect]][, dims[j]])))))
+  data <- data[!is.na(data$value) & !is.na(data$x), , drop = FALSE]
+  data$group <- interaction(data$effect, data$chrom, drop = TRUE)
+  plot <- ggplot2::ggplot(data, aes(x = .data$x, y = .data$value,
+                                    colour = .data$effect,
+                                    group = .data$group)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
+    ggplot2::geom_line(linewidth = 0.5) +
+    ggplot2::scale_colour_manual(values = c(additive = "#3b6fb6",
+                                            dominance = "#c0392b"),
+                                 name = NULL) +
+    ggplot2::facet_wrap(~dim, ncol = 1, scales = "free_y") +
+    ggplot2::labs(x = NULL, y = "genetic coefficient") +
+    theme +
+    ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(),
+                   legend.position = "top")
+  if (!all(is.na(where$chrom))) {
+    ticks <- tapply(where$x, where$chrom, mean)
+    ticks <- ticks[order(suppressWarnings(as.numeric(names(ticks))))]
+    starts <- tapply(where$x, where$chrom, min)
+    plot <- plot +
+      ggplot2::geom_vline(xintercept = sort(unname(starts))[-1],
+                          colour = "grey88") +
+      ggplot2::scale_x_continuous(breaks = unname(ticks),
+                                  labels = names(ticks))
+  }
+  plot
 }

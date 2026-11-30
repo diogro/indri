@@ -48,6 +48,7 @@ litter size at birth and at weaning, cohort):
 
 ``` r
 library(indri)
+library(ggplot2)
 cores <- as.integer(Sys.getenv("INDRI_VIGNETTE_CORES", "2"))
 traits <- c("FATPAD", "HEART", "KIDNEY", "SPLEEN", "LIVER", "WEEK10")
 d <- lgsm_f3[lgsm_f3$ID %in% rownames(lgsm_genotypes$A), ]
@@ -145,7 +146,10 @@ dimension, as in the paper, but it is not otherwise low-dimensional.
 plot(fit)
 ```
 
-![plot of chunk scree](figures/indri-mgp-scree-1.png)
+<div class="figure">
+<img src="figures/indri-mgp-scree-1.png" alt="plot of chunk scree" width="100%" />
+<p class="caption">plot of chunk scree</p>
+</div>
 
 ### The phenotypic latent variables (Figure 3)
 
@@ -154,7 +158,10 @@ plot(fit)
 plot(fit, type = "phenotypic", dims = 1:3)
 ```
 
-![plot of chunk phenotypic](figures/indri-mgp-phenotypic-1.png)
+<div class="figure">
+<img src="figures/indri-mgp-phenotypic-1.png" alt="plot of chunk phenotypic" width="100%" />
+<p class="caption">plot of chunk phenotypic</p>
+</div>
 
 Dimension 1 is general size: every trait positive, body weight the
 largest, the organs following it. Dimension 2 contrasts the spleen with the
@@ -169,7 +176,10 @@ was body and organ weight, the analogue of the first here.
 plot(fit, type = "genetic", dims = 1)
 ```
 
-![plot of chunk genetic](figures/indri-mgp-genetic-1.png)
+<div class="figure">
+<img src="figures/indri-mgp-genetic-1.png" alt="plot of chunk genetic" width="100%" />
+<p class="caption">plot of chunk genetic</p>
+</div>
 
 The additive (blue) and dominance (red) coefficients of the first dimension
 are the partial effects of each locus on it. The chromosomes of the 40
@@ -197,19 +207,36 @@ all dimensions this is `G_markers`, the genetic covariance the markers imply
 
 ``` r
 S <- sweep(fit$b[, 1:3], 2L, sqrt(fit$dims$genetic_variance[1:3]), "*")
-op <- par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
-for (k in 2:3) {
-  plot(S[, c(1, k)] * 1.15, type = "n", xlab = "dimension 1",
-       ylab = paste("dimension", k), asp = 1)
-  arrows(0, 0, S[, 1], S[, k], length = 0.06)
-  text(S[, 1] * 1.12, S[, k] * 1.12, rownames(S), cex = 0.7)
-}
+space <- do.call(rbind, lapply(2:3, function(k)
+  data.frame(trait = rownames(S), x = S[, 1], y = S[, k],
+             panel = paste("dimension 1 against", k))))
+# points along each arrow with empty labels, so the labels avoid the shafts
+shafts <- do.call(rbind, lapply(seq(0, 0.95, by = 0.05), function(t)
+  transform(space, x = x * t, y = y * t, trait = "")))
+ggplot(space, aes(x, y)) +
+  geom_hline(yintercept = 0, colour = "grey85") +
+  geom_vline(xintercept = 0, colour = "grey85") +
+  geom_segment(aes(x = 0, y = 0, xend = x, yend = y),
+               arrow = arrow(length = unit(0.12, "cm"))) +
+  ggrepel::geom_text_repel(aes(label = trait), data = rbind(space, shafts),
+                           size = 3, seed = 1, max.overlaps = Inf,
+                           min.segment.length = Inf, box.padding = 0.3,
+                           point.padding = 0.1) +
+  facet_wrap(~panel) +
+  coord_equal() +
+  scale_x_continuous(expand = expansion(mult = 0.25)) +
+  scale_y_continuous(expand = expansion(mult = 0.25)) +
+  labs(x = "dimension 1", y = "dimension 2 or 3") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
 ```
 
-![plot of chunk genetic-space](figures/indri-mgp-genetic-space-1.png)
+<div class="figure">
+<img src="figures/indri-mgp-genetic-space-1.png" alt="plot of chunk genetic-space" width="100%" />
+<p class="caption">plot of chunk genetic-space</p>
+</div>
 
 ``` r
-par(op)
 round(stats::cov2cor(fit$G_markers), 2)
 #>        FATPAD HEART KIDNEY SPLEEN LIVER WEEK10
 #> FATPAD   1.00  0.46   0.52   0.40  0.58   0.76
@@ -346,7 +373,10 @@ and organ weight, 8%, p = 0.090), with p = 0.04 by the sequential test.
 plot(fit6)
 ```
 
-![plot of chunk scree6](figures/indri-mgp-scree6-1.png)
+<div class="figure">
+<img src="figures/indri-mgp-scree6-1.png" alt="plot of chunk scree6" width="100%" />
+<p class="caption">plot of chunk scree6</p>
+</div>
 
 ### Bootstrap intervals (Figure 6)
 
@@ -373,35 +403,55 @@ band <- function(what, k) apply(sapply(boot, function(x) x[[what]][, k]), 1L,
 
 
 ``` r
-cM <- info$cM[on6]
-nl <- sum(on6)
-op <- par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
-for (k in 1:2) {
+ph6 <- do.call(rbind, lapply(1:2, function(k) {
   bb <- band("b", k)
-  x <- seq_along(traits)
-  plot(x, fit6$b[, k], pch = 19, ylim = range(bb, 0), xaxt = "n", xlab = "",
-       ylab = "phenotypic coefficient", main = paste("dimension", k))
-  segments(x, bb[1, ], x, bb[2, ])
-  abline(h = 0, col = "grey60")
-  axis(1, at = x, labels = traits, las = 2, cex.axis = 0.7)
-  ab <- band("a", k)
-  plot(cM, fit6$a[1:nl, k], type = "n", ylim = range(ab), xlab = "cM",
-       ylab = "genetic coefficient", main = paste("dimension", k))
-  for (part in list(list(1:nl, "#3b6fb6"), list(nl + 1:nl, "#c0392b"))) {
-    i <- part[[1]]
-    polygon(c(cM, rev(cM)), c(ab[1, i], rev(ab[2, i])),
-            col = adjustcolor(part[[2]], 0.2), border = NA)
-    lines(cM, fit6$a[i, k], type = "b", pch = 19, cex = 0.5, col = part[[2]])
-  }
-  abline(h = 0, col = "grey60")
-}
+  data.frame(dim = paste("dimension", k),
+             trait = factor(traits, levels = traits), value = fit6$b[, k],
+             lower = bb[1, ], upper = bb[2, ])
+}))
+ggplot(ph6, aes(trait, value)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_pointrange(aes(ymin = lower, ymax = upper), size = 0.3) +
+  facet_wrap(~dim) +
+  labs(x = NULL, y = "phenotypic coefficient") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank(),
+        panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1))
 ```
 
-![plot of chunk figure6](figures/indri-mgp-figure6-1.png)
+<div class="figure">
+<img src="figures/indri-mgp-figure6-phenotypic-1.png" alt="plot of chunk figure6-phenotypic" width="100%" />
+<p class="caption">plot of chunk figure6-phenotypic</p>
+</div>
+
 
 ``` r
-par(op)
+nl <- sum(on6)
+ge6 <- do.call(rbind, lapply(1:2, function(k) {
+  ab <- band("a", k)
+  data.frame(dim = paste("dimension", k), cM = rep(info$cM[on6], 2),
+             effect = rep(c("additive", "dominance"), each = nl),
+             value = fit6$a[, k], lower = ab[1, ], upper = ab[2, ])
+}))
+colours <- c(additive = "#3b6fb6", dominance = "#c0392b")
+ggplot(ge6, aes(cM, value, colour = effect, fill = effect)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.2, colour = NA) +
+  geom_line() +
+  geom_point(size = 1) +
+  scale_colour_manual(values = colours, name = NULL) +
+  scale_fill_manual(values = colours, name = NULL) +
+  facet_wrap(~dim, ncol = 1, scales = "free_y") +
+  labs(x = "chromosome 6 (cM)", y = "genetic coefficient") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank(), legend.position = "top")
 ```
+
+<div class="figure">
+<img src="figures/indri-mgp-figure6-genetic-1.png" alt="plot of chunk figure6-genetic" width="100%" />
+<p class="caption">plot of chunk figure6-genetic</p>
+</div>
 
 The additive effects on dimension 1 (blue) rise towards the distal end of
 the chromosome, and the second dimension's intervals are much wider than

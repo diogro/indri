@@ -1,6 +1,8 @@
 # Plot a multivariate genotype-phenotype map
 
-Plot a multivariate genotype-phenotype map
+Draws the dimensions of an
+[`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
+fit with ggplot2 and returns a `ggplot` object to print, save or extend.
 
 ## Usage
 
@@ -24,10 +26,9 @@ plot(
 - type:
 
   `"scree"` (the fraction of the association per dimension),
-  `"phenotypic"` (the trait coefficients `b` of each dimension in
+  `"phenotypic"` (the trait coefficients `b`, one panel per dimension in
   `dims`) or `"genetic"` (the SNP coefficients along the genome,
-  additive in blue and dominance in red, with chromosome boundaries when
-  `snp_info` has a `chrom` column).
+  additive and, with dominance, dominance, one panel per dimension).
 
 - dims:
 
@@ -35,8 +36,14 @@ plot(
 
 - ...:
 
-  Passed to the base graphics call.
+  Unused.
 
 ## Value
 
-`x`, invisibly.
+A `ggplot` object.
+
+## Details
+
+The genetic plot places SNPs by `chrom` and a position from `snp_info`
+(`pos`, else `cM`, else `bp`, else the order within the chromosome),
+chromosomes end to end; without `chrom`, in column order.
