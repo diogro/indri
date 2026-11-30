@@ -1,7 +1,6 @@
 # indri 1.0.0
 
-First stable release. Breaking changes to exported functions now come with
-a new major version; the genotype-by-environment scans remain experimental.
+The genotype-by-environment scans remain experimental.
 
 * `plot.indri_mgp()` returns a ggplot2 object (scree, phenotypic
   coefficients faceted by dimension, genetic coefficients along the genome),
