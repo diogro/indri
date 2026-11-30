@@ -1,5 +1,20 @@
 # Changelog
 
+## indri 1.0.0
+
+First stable release. Breaking changes to exported functions now come
+with a new major version; the genotype-by-environment scans remain
+experimental.
+
+- [`plot.indri_mgp()`](https://diogro.github.io/indri/reference/plot.indri_mgp.md)
+  returns a ggplot2 object (scree, phenotypic coefficients faceted by
+  dimension, genetic coefficients along the genome), like
+  [`plot.indri_gwas()`](https://diogro.github.io/indri/reference/plot.indri_gwas.md).
+- The MGP vignette’s figures are drawn with ggplot2 at higher
+  resolution; Figure 6 is split into its phenotypic and genetic panels,
+  and the genetic-space labels are placed with ggrepel (now in
+  Suggests).
+
 ## indri 0.10.0
 
 Multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and
