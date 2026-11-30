@@ -8,15 +8,16 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/diogro/indri/blob/HEAD/DESCRIPTION)
+[`inst/CITATION`](https://github.com/diogro/indri/blob/HEAD/inst/CITATION)
 
 Melo D (2026). *indri: Scalable Additive Genetic Covariance Estimation*.
-R package version 1.0.0, <https://diogro.github.io/indri/>.
+[doi:10.5281/zenodo.24686213](https://doi.org/10.5281/zenodo.24686213).
+R package version 1.0.0.
 
     @Manual{,
       title = {indri: Scalable Additive Genetic Covariance Estimation},
       author = {Diogo Melo},
       year = {2026},
       note = {R package version 1.0.0},
-      url = {https://diogro.github.io/indri/},
+      doi = {10.5281/zenodo.24686213},
     }

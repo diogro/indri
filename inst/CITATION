@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Manual",
+  title = "indri: Scalable Additive Genetic Covariance Estimation",
+  author = person("Diogo", "Melo", comment = c(ORCID = "0000-0002-7603-0092")),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  doi = "10.5281/zenodo.24686213"
+)

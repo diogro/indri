@@ -333,6 +333,14 @@ known relationship matrix `A`, and association scans that use them. Out
 of scope for now: `P` and `h2` reporting, breeding values, imputation,
 model comparison.
 
+## Citation
+
+Cite indri through its Zenodo archive,
+[doi:10.5281/zenodo.24686213](https://doi.org/10.5281/zenodo.24686213).
+That DOI always resolves to the latest release; each release also has
+its own DOI on the Zenodo page. In R, `citation("indri")` gives the
+entry.
+
 ## Reference
 
 Meyer, H. V., Casale, F. P., Stegle, O., and Birney, E. (2018). LiMMBo:
