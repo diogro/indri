@@ -309,7 +309,9 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>
 <strong>Parametrisation:</strong> the search is over the window variance relative to the residual one (<code>tau d / delta</code>, bounded), not over <code>tau</code>. With a trait whose polygenic variance is near zero, <code>delta</code> and <code>tau</code> both run off to infinity while their ratio stays finite; the first version bounded <code>tau</code> and lost the signal on such traits.</li>
 <li>
-<strong>Centring is free:</strong> REML sees <code>V</code> only through error contrasts, so terms with <code>X</code> on either side do not change it. The loadings are projected off <code>X</code> before use; <code>test-gwas-local.R</code> checks the result against a dense REML with the uncentred <code>K_w</code>.</li>
+<strong>Centring is free:</strong> REML sees <code>V</code> only through error contrasts, so terms with <code>X</code> on either side do not change it. The loadings are projected off <code>X</code> before use; <code>test-gwas-local.R</code> checks the result against a dense REML with the uncentred <code>K_w</code>. The projection runs through <code>X</code> in rotated space, <code>Lt - Xs (Xs'Xs)^-1 Xs' Lt</code> (<code>O(N k r)</code>), not through an <code>N x N</code> hat matrix (<code>O(N^2 r)</code> per window).</li>
+<li>
+<strong>Founder windows:</strong> with <code>founders</code> (an individuals x founders x positions array) a window is <code>sum_m w_m D_m D_m'</code> over the positions of the window. The dosages of a chromosome are rotated by <code>Q'</code> once, in one matrix product, and each window takes its weighted columns from the rotated block, as <code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> does; rotating each window’s loadings separately repeats that product window-size times.</li>
 <li>
 <strong>Kernels:</strong> <code>"identical"</code> (a random effect of the distinct haplotypes of the window) and <code>"match"</code> (the proportion of matching alleles, weighted towards the middle; positive semi-definite by construction, rank at most window + 1). Neither is the IBD probability of cLDLA (Meuwissen and Goddard’s, computed by <code>cldla_snp</code>, a closed binary); such matrices enter through <code>windows</code> as loadings.</li>
 <li>
@@ -996,32 +998,27 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </div>
 <div class="section level3">
 <h3 id="window-scans-on-the-atchley-f5f6-growth-data-2026-12-08">Window scans on the Atchley F5/F6 growth data (2026-12-08)<a class="anchor" aria-label="anchor" href="#window-scans-on-the-atchley-f5f6-growth-data-2026-12-08"></a></h3>
-<p>The four 2-week growth gains of 1891 F5/F6 mice, set up as the AntagonisticPleiotropy scans: LOCO GEMMA kinships, the nurse as a random effect, <code>G</code>, <code>E</code> and the nurse covariance from an asreml fit, windows of expected founder-haplotype sharing (six founders) centred on each of 3,680 founder-probability positions (<code>ail/scan_growth_local.R</code> in that repository). Peaks are 20 cM clumps at FDR 5%, family-wise p &lt; 0.05 / 523.</p>
-<table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>scan</th>
+<p>The four 2-week growth gains of 1891 F5/F6 mice, set up as the AntagonisticPleiotropy scans: LOCO GEMMA kinships, the nurse as a random effect, <code>G</code>, <code>E</code> and the nurse covariance from an asreml fit, windows of expected founder-haplotype sharing (six founders, <code>founders</code>, weights 1-2-3-2-1 for five positions) centred on the 3,680 founder-probability positions (3,600 for five positions, which have no centre at the two positions at each end of a chromosome; <code>ail/scan_growth_local.R</code> in that repository). Peaks are 20 cM clumps at FDR 5%, family-wise p &lt; 0.05 / 523.</p>
+<table class="table"><thead><tr><th>scan</th>
 <th>FDR peaks</th>
 <th>family-wise</th>
 <th>founder-scan peaks recovered</th>
-<th>minutes</th>
 </tr></thead><tbody><tr><td>founder scan (<code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>)</td>
 <td>32</td>
 <td>16</td>
 <td></td>
-<td>11</td>
 </tr><tr><td>window LRT, one position</td>
 <td>29</td>
 <td>18</td>
 <td>25 / 32 (15 / 16)</td>
-<td>8</td>
 </tr><tr><td>window LRT, five positions</td>
 <td>28</td>
 <td>18</td>
 <td>24 / 32 (15 / 16)</td>
-<td>10</td>
 </tr><tr><td>window score, five positions</td>
 <td>29</td>
 <td>20</td>
 <td>24 / 32 (15 / 16)</td>
-<td>10</td>
 </tr></tbody></table><p>The window LRT’s -log10 p correlates 0.97 with the founder scan’s along the genome: with six founders the variance-component test and the 5-df fixed test say the same thing. Null traits drawn from the fitted model (<code>G</code> on the genome-wide kinship, nurse, <code>E</code>; no QTL), four draws:</p>
 <table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>kinship in the scan</th>
 <th>test</th>
@@ -1054,6 +1051,24 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>0.26</td>
 <td>13-19</td>
 </tr></tbody></table><p>With the kinship that generated the traits the tests are calibrated (the score test slightly liberal in the far tail). Under LOCO the scanned chromosome’s polygenic variance is signal, and every scan finds it; the window LRT a little more readily than the founder test. The help page says so.</p>
+<p>Timing (one core each, BLAS single-threaded, minutes of scanning after the kinships; the founder dosages passed as <code>founders</code>):</p>
+<table class="table"><thead><tr><th>scan</th>
+<th>chromosomes 1, 10, 19, before</th>
+<th>after</th>
+<th>whole genome, after</th>
+</tr></thead><tbody><tr><td>founder scan (<code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>)</td>
+<td></td>
+<td>1.4</td>
+<td>8.3</td>
+</tr><tr><td>window LRT, one position</td>
+<td>1.7</td>
+<td>1.5</td>
+<td>8.8</td>
+</tr><tr><td>window LRT, five positions</td>
+<td>3.8</td>
+<td>2.2</td>
+<td>14.1 (8.9 on 8 cores)</td>
+</tr></tbody></table><p>“Before” built each window’s loadings and rotated them one by one, and centred them with an <code>N x N</code> hat matrix; “after” rotates a chromosome’s dosages once and centres through <code>X</code>. The statistics agree to 1e-11. With one position per window the scan costs what the founder scan costs; five positions cost about 1.6 times as much. Most of the whole-genome time is per chromosome and serial (the LOCO kinship’s eigendecomposition and the null fit, about 25 s per chromosome at N = 1891, shared with the founder scan): eight cores took the five-position scan from 14.1 to 8.9 minutes.</p>
 </div>
 <div class="section level3">
 <h3 id="real-data-ratones-ratones_gr-2026-11-07">Real data: ratones (<code>ratones_G.R</code>, 2026-11-07)<a class="anchor" aria-label="anchor" href="#real-data-ratones-ratones_gr-2026-11-07"></a></h3>
@@ -1116,7 +1131,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li><p><strong>stanimal blocks that do not mix on the LG/SM growth data.</strong> In the G vignette, six of 33 four-trait blocks (1548 mice, nine gains) have split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not a prior problem. Check longer chains on those blocks, and whether the litter variance the stanimal engine cannot model makes them hard to identify.</p></li>
 <li><p><strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the sommer or asreml engine, and scans with <code>random</code> do not take <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p></li>
 <li><p><strong>A factor (horseshoe) prior for stanimal blocks</strong> changes what G is estimated; not exposed.</p></li>
-<li><p><strong>Window scans (<code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code>) are experimental.</strong> Still to do: agreement with the <code>cldla</code> pipeline on shared data and the same IBD matrices (single trait, <code>"refit"</code>); calibration and power with many founders or an outbred population, at realistic marker density, and with <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code>; a window covariance free of <code>G</code>’s shape; permutation or simulation thresholds (the mixture null is conservative); <code>"refit"</code> with random terms; a null for peak calling under LOCO, where a polygenic background alone gives family-wise peaks (above); ARG-based window relationships (local genealogies); the cost of rotating each window’s loadings (<code>O(N^2 r)</code>) at large N.</p></li>
+<li><p><strong>Window scans (<code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code>) are experimental.</strong> Still to do: agreement with the <code>cldla</code> pipeline on shared data and the same IBD matrices (single trait, <code>"refit"</code>); calibration and power with many founders or an outbred population, at realistic marker density, and with <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code>; a window covariance free of <code>G</code>’s shape; permutation or simulation thresholds (the mixture null is conservative); <code>"refit"</code> with random terms; a null for peak calling under LOCO, where a polygenic background alone gives family-wise peaks (above); ARG-based window relationships (local genealogies); the cost of rotating each window’s loadings from phased haplotypes (<code>O(N^2 r)</code>; founder windows rotate a chromosome once) at large N.</p></li>
 </ol></div>
 <div class="section level2">
 <h2 id="running-studies">Running studies<a class="anchor" aria-label="anchor" href="#running-studies"></a></h2>

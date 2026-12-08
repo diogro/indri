@@ -88,6 +88,8 @@ founders.</p>
 <span>  haplotypes <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  windows <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  window_info <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  founders <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weights <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fit <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  G <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  E <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -135,6 +137,23 @@ is carried into the results.</p></dd>
 <dd><p>See <code>windows</code>.</p></dd>
 
 
+<dt id="arg-founders">founders<a class="anchor" aria-label="anchor" href="#arg-founders"></a></dt>
+<dd><p>Instead of <code>haplotypes</code> or <code>windows</code>, expected founder
+dosages of a multi-parent cross: an array, individuals by founders by
+positions, as for <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>. A window's local
+relationship is the weighted expected sharing of founder haplotypes,
+<code>sum_m w_m D_m D_m'</code> over its positions (<code>D_m</code> the dosages at position
+<code>m</code>); <code>window = 1</code> tests each position alone. The dosages are rotated
+once per chromosome and the windows built from the rotated columns,
+which is much faster than passing the same loadings as <code>windows</code>.</p></dd>
+
+
+<dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
+<dd><p>With <code>founders</code>, the relative weights of the positions of
+a window (length <code>window</code>); by default they rise linearly to the middle
+(1-2-3-2-1 for five positions).</p></dd>
+
+
 <dt id="arg-fit-g-e-a-x">fit, G, E, A, X<a class="anchor" aria-label="anchor" href="#arg-fit-g-e-a-x"></a></dt>
 <dd><p>As for <code><a href="indri_gwas.html">indri_gwas()</a></code>. <code>A</code> is required.</p></dd>
 
@@ -145,7 +164,8 @@ is carried into the results.</p></dd>
 
 
 <dt id="arg-window-step">window, step<a class="anchor" aria-label="anchor" href="#arg-window-step"></a></dt>
-<dd><p>Window width and step, in markers.</p></dd>
+<dd><p>Window width and step, in markers (in positions with
+<code>founders</code>).</p></dd>
 
 
 <dt id="arg-kernel">kernel<a class="anchor" aria-label="anchor" href="#arg-kernel"></a></dt>

@@ -18,6 +18,8 @@ indri_gwas_local(
   haplotypes = NULL,
   windows = NULL,
   window_info = NULL,
+  founders = NULL,
+  weights = NULL,
   fit = NULL,
   G = NULL,
   E = NULL,
@@ -63,6 +65,25 @@ indri_gwas_local(
 
   See `windows`.
 
+- founders:
+
+  Instead of `haplotypes` or `windows`, expected founder dosages of a
+  multi-parent cross: an array, individuals by founders by positions, as
+  for
+  [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md).
+  A window's local relationship is the weighted expected sharing of
+  founder haplotypes, `sum_m w_m D_m D_m'` over its positions (`D_m` the
+  dosages at position `m`); `window = 1` tests each position alone. The
+  dosages are rotated once per chromosome and the windows built from the
+  rotated columns, which is much faster than passing the same loadings
+  as `windows`.
+
+- weights:
+
+  With `founders`, the relative weights of the positions of a window
+  (length `window`); by default they rise linearly to the middle
+  (1-2-3-2-1 for five positions).
+
 - fit, G, E, A, X:
 
   As for
@@ -76,7 +97,7 @@ indri_gwas_local(
 
 - window, step:
 
-  Window width and step, in markers.
+  Window width and step, in markers (in positions with `founders`).
 
 - kernel:
 
