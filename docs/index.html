@@ -34,7 +34,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -94,7 +94,7 @@
 <p>It follows LiMMBo (<a href="#reference">reference</a>): the traits are split into many small, overlapping subsets, a small animal model is fitted to each, and the estimates are reassembled into one positive semi-definite matrix. The subset fit can use a Bayesian sampler or a REML engine, and every engine gives per-entry uncertainty.</p>
 <p>The assembled <code>G</code>, with the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>), is then used in <strong>genome-wide association scans</strong>: one multi-trait test per SNP across all the traits, or trait-by-trait tests, in a linear mixed model, with optional dominance effects (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>, <a href="#association-scans">below</a>).</p>
 <blockquote>
-<p><strong>Status (1.0.0):</strong> validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
+<p><strong>Status (1.1.0):</strong> validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative; window variance-component scans (experimental) slightly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
 </blockquote>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>

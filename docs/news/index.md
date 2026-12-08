@@ -1,6 +1,8 @@
 # Changelog
 
-## indri (development version)
+## indri 1.1.0
+
+Window variance-component scans (experimental).
 
 - [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md)
   (experimental) tests, window by window, whether the local relationship

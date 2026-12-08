@@ -12,12 +12,12 @@ Source:
 
 Melo D (2026). *indri: Scalable Additive Genetic Covariance Estimation*.
 [doi:10.5281/zenodo.24686213](https://doi.org/10.5281/zenodo.24686213).
-R package version 1.0.0.
+R package version 1.1.0.
 
     @Manual{,
       title = {indri: Scalable Additive Genetic Covariance Estimation},
       author = {Diogo Melo},
       year = {2026},
-      note = {R package version 1.0.0},
+      note = {R package version 1.1.0},
       doi = {10.5281/zenodo.24686213},
     }

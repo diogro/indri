@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,7 +59,8 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="indri-development-version">indri (development version)<a class="anchor" aria-label="anchor" href="#indri-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.1.0" id="indri-110">indri 1.1.0<a class="anchor" aria-label="anchor" href="#indri-110"></a></h2>
+<p>Window variance-component scans (experimental).</p>
 <ul><li>
 <code><a href="../reference/indri_gwas_local.html">indri_gwas_local()</a></code> (experimental) tests, window by window, whether the local relationship of the individuals (their sharing of haplotypes in a window of phased markers) explains variance beyond the polygenic background: the test of combined linkage-disequilibrium and linkage analysis (cLDLA), in indri’s linear mixed models, for one trait or all traits at once. The window term has the trait covariance shape of <code>G</code>, so each test has one parameter. A restricted likelihood-ratio test (with <code>delta</code> held at its null value or refitted) or a variance-component score test; windows from phased haplotypes (<code>kernel = "identical"</code> or <code>"match"</code>), from founder dosages of a multi-parent cross (<code>founders</code>, windows of weighted positions, the dosages of each chromosome rotated once), or as loadings from another program (<code>windows</code>). Extra random effects (<code>random</code>, a litter or nurse) are supported with the null <code>delta</code> held fixed. <code>share</code> gives each window’s share of the trait variances; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> have methods for window scans.</li>
 </ul></div>

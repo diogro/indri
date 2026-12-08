@@ -1,4 +1,6 @@
-# indri (development version)
+# indri 1.1.0
+
+Window variance-component scans (experimental).
 
 * `indri_gwas_local()` (experimental) tests, window by window, whether the
   local relationship of the individuals (their sharing of haplotypes in a
