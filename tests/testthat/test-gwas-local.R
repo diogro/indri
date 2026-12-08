@@ -231,3 +231,49 @@ test_that("the variance share, summary and plot describe the window scan", {
   expect_match(p$labels$title, "window scan")
   expect_match(plot(st, trait = "t1")$labels$title, "t1")
 })
+
+test_that("founder windows match the same loadings passed as windows", {
+  s <- sim_local()
+  N <- nrow(s$Y)
+  set.seed(9)
+  Fd <- array(stats::runif(N * 4 * 12), c(N, 4, 12))
+  Fd <- 2 * sweep(Fd, c(1, 3), apply(Fd, c(1, 3), sum), "/")      # dosages sum to 2
+  info <- data.frame(snp = paste0("p", 1:12), chrom = rep(1:2, c(7, 5)), pos = c(1:7, 1:5))
+  nurse <- rep(seq_len(N / 8), each = 8)
+  C <- 0.3 * diag(2); dimnames(C) <- dimnames(s$G)
+  for (rnd in list(NULL, list(nurse = nurse))) {
+    rc <- if (!is.null(rnd)) list(nurse = C)
+    f <- indri_gwas_local(s$Y, founders = Fd, snp_info = info, window = 3, step = 1,
+                          G = s$G, E = s$E, A = s$A, X = s$X, random = rnd, random_cov = rc)
+    # the same windows, built by hand
+    wt <- c(1, 2, 1) / 4
+    L <- lapply(seq_len(nrow(f$snp_info)), function(w) {
+      k <- match(f$snp_info$start[w], info$snp):match(f$snp_info$end[w], info$snp)
+      do.call(cbind, lapply(seq_along(k), function(i) Fd[, , k[i]] * sqrt(wt[i])))
+    })
+    h <- indri_gwas_local(s$Y, windows = L, window_info = f$snp_info, G = s$G, E = s$E,
+                          A = s$A, X = s$X, random = rnd, random_cov = rc)
+    expect_equal(unname(f$stat), unname(h$stat), tolerance = 1e-8)
+    expect_equal(nrow(f$snp_info), (7 - 2) + (5 - 2))
+  }
+  one <- indri_gwas_local(s$Y, founders = Fd, snp_info = info, window = 1, G = s$G,
+                          E = s$E, A = s$A, X = s$X, cores = 2)
+  expect_equal(length(one$pvalues), 12L)
+  expect_equal(one$rank[[1]], 3L)                    # 4 founders, centred: rank 3
+  expect_output(print(one), "founder-dosage positions")
+  expect_error(indri_gwas_local(s$Y, founders = Fd, window = 3, weights = 1:2, G = s$G,
+                                E = s$E, A = s$A), "weights")
+  # the methods take founder windows, multi- and single-trait, with the nurse
+  st <- indri_gwas_local(s$Y, founders = Fd, snp_info = info, window = 3, G = s$G,
+                         E = s$E, A = s$A, X = s$X, mode = "single_trait", test = "score",
+                         random = list(nurse = nurse), random_cov = list(nurse = C))
+  df <- as.data.frame(f)
+  expect_equal(df$snp, f$snp_info$snp)
+  expect_true(all(c("start", "end", "n_markers", paste0("share_", colnames(s$Y))) %in% names(df)))
+  expect_equal(nrow(as.data.frame(st)), nrow(st$snp_info) * ncol(s$Y))
+  expect_output(print(summary(f)), "window")
+  expect_output(print(summary(st)), "single-trait window scan")
+  skip_if_not_installed("ggplot2")
+  expect_s3_class(plot(f), "ggplot")
+  expect_match(plot(st, trait = colnames(s$Y)[2])$labels$title, colnames(s$Y)[2])
+})

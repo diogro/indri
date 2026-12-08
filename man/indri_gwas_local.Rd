@@ -9,6 +9,8 @@ indri_gwas_local(
   haplotypes = NULL,
   windows = NULL,
   window_info = NULL,
+  founders = NULL,
+  weights = NULL,
   fit = NULL,
   G = NULL,
   E = NULL,
@@ -44,12 +46,26 @@ is carried into the results.}
 
 \item{window_info}{See \code{windows}.}
 
+\item{founders}{Instead of \code{haplotypes} or \code{windows}, expected founder
+dosages of a multi-parent cross: an array, individuals by founders by
+positions, as for \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}}. A window's local
+relationship is the weighted expected sharing of founder haplotypes,
+\verb{sum_m w_m D_m D_m'} over its positions (\code{D_m} the dosages at position
+\code{m}); \code{window = 1} tests each position alone. The dosages are rotated
+once per chromosome and the windows built from the rotated columns,
+which is much faster than passing the same loadings as \code{windows}.}
+
+\item{weights}{With \code{founders}, the relative weights of the positions of
+a window (length \code{window}); by default they rise linearly to the middle
+(1-2-3-2-1 for five positions).}
+
 \item{fit, G, E, A, X}{As for \code{\link[=indri_gwas]{indri_gwas()}}. \code{A} is required.}
 
 \item{snp_info}{Data frame with one row per marker of \code{haplotypes}
 (\code{snp}, \code{chrom}, \code{pos}); windows are reported at their middle marker.}
 
-\item{window, step}{Window width and step, in markers.}
+\item{window, step}{Window width and step, in markers (in positions with
+\code{founders}).}
 
 \item{kernel}{How haplotypes are compared within a window:
 \code{"identical"} (two haplotypes share an effect when identical at every

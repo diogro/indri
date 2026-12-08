@@ -382,7 +382,15 @@ full refit per window).
 - **Centring is free:** REML sees `V` only through error contrasts, so terms
   with `X` on either side do not change it. The loadings are projected off
   `X` before use; `test-gwas-local.R` checks the result against a dense REML
-  with the uncentred `K_w`.
+  with the uncentred `K_w`. The projection runs through `X` in rotated
+  space, `Lt - Xs (Xs'Xs)^-1 Xs' Lt` (`O(N k r)`), not through an `N x N`
+  hat matrix (`O(N^2 r)` per window).
+- **Founder windows:** with `founders` (an individuals x founders x
+  positions array) a window is `sum_m w_m D_m D_m'` over the positions of
+  the window. The dosages of a chromosome are rotated by `Q'` once, in one
+  matrix product, and each window takes its weighted columns from the
+  rotated block, as `indri_gwas_haplotypes()` does; rotating each window's
+  loadings separately repeats that product window-size times.
 - **Kernels:** `"identical"` (a random effect of the distinct haplotypes of
   the window) and `"match"` (the proportion of matching alleles, weighted
   towards the middle; positive semi-definite by construction, rank at most
@@ -881,16 +889,18 @@ true `G` and `E`, and thresholds from 100 null scans.
 The four 2-week growth gains of 1891 F5/F6 mice, set up as the
 AntagonisticPleiotropy scans: LOCO GEMMA kinships, the nurse as a random
 effect, `G`, `E` and the nurse covariance from an asreml fit, windows of
-expected founder-haplotype sharing (six founders) centred on each of 3,680
-founder-probability positions (`ail/scan_growth_local.R` in that
-repository). Peaks are 20 cM clumps at FDR 5%, family-wise p < 0.05 / 523.
+expected founder-haplotype sharing (six founders, `founders`, weights 1-2-3-2-1
+for five positions) centred on the 3,680 founder-probability positions (3,600
+for five positions, which have no centre at the two positions at each end of
+a chromosome; `ail/scan_growth_local.R` in that repository). Peaks are 20 cM
+clumps at FDR 5%, family-wise p < 0.05 / 523.
 
-| scan | FDR peaks | family-wise | founder-scan peaks recovered | minutes |
-|---|---|---|---|---|
-| founder scan (`indri_gwas_haplotypes()`) | 32 | 16 | | 11 |
-| window LRT, one position | 29 | 18 | 25 / 32 (15 / 16) | 8 |
-| window LRT, five positions | 28 | 18 | 24 / 32 (15 / 16) | 10 |
-| window score, five positions | 29 | 20 | 24 / 32 (15 / 16) | 10 |
+| scan | FDR peaks | family-wise | founder-scan peaks recovered |
+|---|---|---|---|
+| founder scan (`indri_gwas_haplotypes()`) | 32 | 16 | |
+| window LRT, one position | 29 | 18 | 25 / 32 (15 / 16) |
+| window LRT, five positions | 28 | 18 | 24 / 32 (15 / 16) |
+| window score, five positions | 29 | 20 | 24 / 32 (15 / 16) |
 
 The window LRT's -log10 p correlates 0.97 with the founder scan's along the
 genome: with six founders the variance-component test and the 5-df fixed
@@ -910,6 +920,24 @@ score test slightly liberal in the far tail). Under LOCO the scanned
 chromosome's polygenic variance is signal, and every scan finds it; the
 window LRT a little more readily than the founder test. The help page says
 so.
+
+Timing (one core each, BLAS single-threaded, minutes of scanning after the
+kinships; the founder dosages passed as `founders`):
+
+| scan | chromosomes 1, 10, 19, before | after | whole genome, after |
+|---|---|---|---|
+| founder scan (`indri_gwas_haplotypes()`) | | 1.4 | 8.3 |
+| window LRT, one position | 1.7 | 1.5 | 8.8 |
+| window LRT, five positions | 3.8 | 2.2 | 14.1 (8.9 on 8 cores) |
+
+"Before" built each window's loadings and rotated them one by one, and
+centred them with an `N x N` hat matrix; "after" rotates a chromosome's
+dosages once and centres through `X`. The statistics agree to 1e-11. With
+one position per window the scan costs what the founder scan costs; five
+positions cost about 1.6 times as much. Most of the whole-genome time is
+per chromosome and serial (the LOCO kinship's eigendecomposition and the
+null fit, about 25 s per chromosome at N = 1891, shared with the founder
+scan): eight cores took the five-position scan from 14.1 to 8.9 minutes.
 
 ### Real data: ratones (`ratones_G.R`, 2026-11-07)
 
@@ -1030,7 +1058,8 @@ abbreviations of the map are shared by two chromosomes.
     random terms; a null for peak calling under LOCO, where a polygenic
     background alone gives family-wise peaks (above); ARG-based window
     relationships (local genealogies); the cost of rotating each window's
-    loadings (`O(N^2 r)`) at large N.
+    loadings from phased haplotypes (`O(N^2 r)`; founder windows rotate a
+    chromosome once) at large N.
 
 ## Running studies
 

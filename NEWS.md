@@ -9,7 +9,9 @@
   so each test has one parameter. A restricted likelihood-ratio test (with
   `delta` held at its null value or refitted) or a variance-component score
   test; windows from phased haplotypes (`kernel = "identical"` or
-  `"match"`) or as loadings from another program (`windows`). Extra random
+  `"match"`), from founder dosages of a multi-parent cross (`founders`,
+  windows of weighted positions, the dosages of each chromosome rotated
+  once), or as loadings from another program (`windows`). Extra random
   effects (`random`, a litter or nurse) are supported with the null `delta`
   held fixed. `share` gives each window's share of the trait variances;
   `summary()` and `plot()` have methods for window scans.

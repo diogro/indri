@@ -45,10 +45,22 @@
 #'   another program). `window_info`, a data frame with one row per window,
 #'   is carried into the results.
 #' @param window_info See `windows`.
+#' @param founders Instead of `haplotypes` or `windows`, expected founder
+#'   dosages of a multi-parent cross: an array, individuals by founders by
+#'   positions, as for [indri_gwas_haplotypes()]. A window's local
+#'   relationship is the weighted expected sharing of founder haplotypes,
+#'   `sum_m w_m D_m D_m'` over its positions (`D_m` the dosages at position
+#'   `m`); `window = 1` tests each position alone. The dosages are rotated
+#'   once per chromosome and the windows built from the rotated columns,
+#'   which is much faster than passing the same loadings as `windows`.
+#' @param weights With `founders`, the relative weights of the positions of
+#'   a window (length `window`); by default they rise linearly to the middle
+#'   (1-2-3-2-1 for five positions).
 #' @param fit,G,E,A,X As for [indri_gwas()]. `A` is required.
 #' @param snp_info Data frame with one row per marker of `haplotypes`
 #'   (`snp`, `chrom`, `pos`); windows are reported at their middle marker.
-#' @param window,step Window width and step, in markers.
+#' @param window,step Window width and step, in markers (in positions with
+#'   `founders`).
 #' @param kernel How haplotypes are compared within a window:
 #'   `"identical"` (two haplotypes share an effect when identical at every
 #'   marker of the window, so the window term is a random effect of the
@@ -118,6 +130,7 @@
 #' @seealso [indri_gwas()], [indri_gwas_haplotypes()]
 #' @export
 indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info = NULL,
+                             founders = NULL, weights = NULL,
                              fit = NULL, G = NULL, E = NULL, A, X = NULL,
                              snp_info = NULL, window = 40L, step = 1L,
                              kernel = c("identical", "match"),
@@ -177,9 +190,16 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   }
 
   # ---- windows ----------------------------------------------------------------
-  if (is.null(haplotypes) == is.null(windows))
-    stop("Pass one of `haplotypes` or `windows`.", call. = FALSE)
-  if (!is.null(haplotypes)) {
+  if (sum(!is.null(haplotypes), !is.null(windows), !is.null(founders)) != 1L)
+    stop("Pass one of `haplotypes`, `windows` or `founders`.", call. = FALSE)
+  fw <- NULL
+  if (!is.null(founders)) {
+    fw <- .indri_local_founder_windows(founders, snp_info, window, step, weights, N,
+                                       rownames(Y))
+    info <- fw$info
+    W <- nrow(info)
+    built <- list(n_haplotypes = rep(NA_integer_, W))
+  } else if (!is.null(haplotypes)) {
     built <- .indri_local_windows(haplotypes, snp_info, window, step, kernel, N,
                                   rownames(Y))
     loadings <- built$loadings
@@ -209,12 +229,12 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
     }
     built <- list(n_haplotypes = rep(NA_integer_, length(windows)))
   }
-  W <- length(loadings)
+  if (is.null(fw)) W <- length(loadings)
 
   # ---- whitening, rotation and the null fit -----------------------------------
   rot <- .indri_gwas_rotation(A)
   Xs <- .indri_gwas_rotate(rot$Q, X)
-  hat <- X %*% solve(crossprod(X), t(X))
+  XsXinv <- solve(crossprod(Xs))
   if (!is.null(terms)) {
     groups <- if (mode == "multi_trait") {
       list(.indri_local_random_group(Y, Xs, G, E, terms, rot, delta))
@@ -263,8 +283,10 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   }
 
   # ---- the scan ---------------------------------------------------------------
-  one_window <- function(w) {
-    Lt <- .indri_local_prepare(loadings[[w]], hat, rot$Q)
+  # Each block of windows has a getter for a window's rotated loadings. With
+  # founders, a block is a chromosome whose dosages are rotated in one product.
+  test_window <- function(Lt) {
+    Lt <- .indri_local_prepare(Lt, Xs, XsXinv)
     if (is.null(Lt))
       return(list(stat = rep(NA_real_, length(groups)), tau = rep(NA_real_, length(groups)),
                   delta = rep(NA_real_, length(groups)), rank = 0L))
@@ -274,9 +296,29 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
          tau = vapply(out, `[[`, 0, "tau"), delta = vapply(out, `[[`, 0, "delta"),
          rank = ncol(Lt))
   }
-  res <- if (cores > 1L && .Platform$OS.type != "windows") {
-    parallel::mclapply(seq_len(W), one_window, mc.cores = cores)
-  } else lapply(seq_len(W), one_window)
+  run <- function(ws, get) {
+    one <- function(w) tryCatch(test_window(get(w)), error = function(e)
+      structure(conditionMessage(e), class = "try-error"))
+    if (cores > 1L && .Platform$OS.type != "windows") {
+      parallel::mclapply(ws, one, mc.cores = cores)
+    } else lapply(ws, one)
+  }
+  res <- vector("list", W)
+  if (is.null(fw)) {
+    res <- run(seq_len(W), function(w) .indri_gwas_rotate(rot$Q, loadings[[w]]))
+  } else {
+    Fn <- dim(founders)[2]
+    for (ws in split(seq_len(W), factor(fw$block, levels = unique(fw$block)))) {
+      pos <- min(fw$starts[ws]):max(fw$ends[ws])
+      Ht <- .indri_gwas_rotate(rot$Q, matrix(founders[, , pos], N, Fn * length(pos)))
+      res[ws] <- run(ws, function(w) {
+        k <- fw$starts[w]:fw$ends[w]
+        cols <- as.vector(outer(seq_len(Fn), (k - pos[1]) * Fn, `+`))
+        Ht[, cols, drop = FALSE] * rep(sqrt(fw$wt[[w]]), each = Fn * N)
+      })
+      rm(Ht)
+    }
+  }
   failed <- vapply(res, inherits, NA, "try-error")
   if (any(failed)) stop("Window scan failed: ", as.character(res[[which(failed)[1]]]),
                         call. = FALSE)
@@ -327,10 +369,80 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
                  n_haplotypes = stats::setNames(built$n_haplotypes, wnames),
                  snp_info = info, mode = mode, model = "lmm", test = test,
                  background = background, random_terms = names(terms),
-                 kernel = if (!is.null(haplotypes)) kernel,
-                 window = if (!is.null(haplotypes)) window, step = if (!is.null(haplotypes)) step,
+                 kernel = if (!is.null(haplotypes)) kernel, founders = !is.null(founders),
+                 window = if (is.null(windows)) window, step = if (is.null(windows)) step,
                  traits = traits, n_individuals = N, df = 1L, call = call),
             class = c("indri_gwas_local", "indri_gwas"))
+}
+
+# Windows of `window` consecutive markers moved by `step`, within each
+# chromosome of snp_info$chrom (one window for a chromosome shorter than the
+# window), reported at their middle marker.
+.indri_local_spans <- function(snp_info, M, window, step, what) {
+  chrom <- if (is.null(snp_info$chrom)) rep(1L, M) else snp_info$chrom
+  starts <- list(); ends <- list(); block <- list()
+  for (ch in unique(chrom)) {
+    at <- which(chrom == ch)
+    if (is.unsorted(at) || any(diff(at) != 1L))
+      stop("The markers of each chromosome must be contiguous in `", what, "`.",
+           call. = FALSE)
+    n <- length(at)
+    s <- if (n <= window) at[1] else at[1] - 1L + seq(1L, n - window + 1L, by = step)
+    starts[[length(starts) + 1L]] <- s
+    ends[[length(ends) + 1L]] <- pmin(s + window - 1L, max(at))
+    block[[length(block) + 1L]] <- rep(as.character(ch), length(s))
+  }
+  starts <- unlist(starts); ends <- unlist(ends)
+  mids <- (starts + ends) %/% 2L
+  info <- snp_info[mids, , drop = FALSE]
+  info$start <- as.character(snp_info$snp[starts])
+  info$end <- as.character(snp_info$snp[ends])
+  info$n_markers <- ends - starts + 1L
+  rownames(info) <- NULL
+  list(starts = starts, ends = ends, info = info, block = unlist(block))
+}
+
+# ---- windows from founder dosages ----------------------------------------------
+
+.indri_local_founder_windows <- function(founders, snp_info, window, step, weights, N, ids) {
+  if (!is.array(founders) || length(dim(founders)) != 3L || !is.numeric(founders))
+    stop("`founders` must be a numeric array, individuals by founders by positions.",
+         call. = FALSE)
+  if (dim(founders)[1] != N)
+    stop("`founders` must have one row per row of `Y`.", call. = FALSE)
+  if (!is.null(ids) && !is.null(dimnames(founders)[[1]]) &&
+      !identical(dimnames(founders)[[1]], ids))
+    stop("The individuals of `founders` are not in the order of the rows of `Y`.",
+         call. = FALSE)
+  if (dim(founders)[2] < 2L) stop("`founders` needs at least two founders.", call. = FALSE)
+  if (anyNA(founders) || any(!is.finite(founders)))
+    stop("`founders` has missing or non-finite values.", call. = FALSE)
+  M <- dim(founders)[3]
+  window <- .indri_count(window, "window")
+  step <- .indri_count(step, "step")
+  default <- function(n) { mid <- (n + 1) / 2; mid - abs(seq_len(n) - mid) }
+  if (is.null(weights)) weights <- default(window)
+  if (!is.numeric(weights) || length(weights) != window || any(!is.finite(weights)) ||
+      any(weights < 0) || !any(weights > 0))
+    stop("`weights` must be ", window, " non-negative numbers, one per position of a window.",
+         call. = FALSE)
+  positions <- dimnames(founders)[[3]] %||% paste0("pos", seq_len(M))
+  if (is.null(snp_info)) {
+    snp_info <- data.frame(snp = positions, stringsAsFactors = FALSE)
+  } else {
+    snp_info <- as.data.frame(snp_info)
+    if (nrow(snp_info) != M)
+      stop("`snp_info` must have one row per position (", M, ").", call. = FALSE)
+    if (is.null(snp_info$snp)) snp_info$snp <- positions
+  }
+  sp <- .indri_local_spans(snp_info, M, window, step, "founders")
+  # a window cut short by its chromosome keeps the middle of the weights
+  sp$wt <- lapply(sp$ends - sp$starts + 1L, function(n) {
+    w <- weights[seq_len(n) + (window - n) %/% 2L]
+    if (!any(w > 0)) w <- rep(1, n)
+    w / sum(w)
+  })
+  sp
 }
 
 # ---- windows from phased haplotypes ------------------------------------------
@@ -358,25 +470,8 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
       stop("`snp_info` must have one row per marker (", M, ").", call. = FALSE)
     if (is.null(snp_info$snp)) snp_info$snp <- markers
   }
-  chrom <- if (is.null(snp_info$chrom)) rep(1L, M) else snp_info$chrom
-  starts <- list(); ends <- list()
-  for (ch in unique(chrom)) {
-    at <- which(chrom == ch)
-    if (is.unsorted(at) || any(diff(at) != 1L))
-      stop("The markers of each chromosome must be contiguous in `haplotypes`.",
-           call. = FALSE)
-    n <- length(at)
-    s <- if (n <= window) at[1] else at[1] - 1L + seq(1L, n - window + 1L, by = step)
-    starts[[length(starts) + 1L]] <- s
-    ends[[length(ends) + 1L]] <- pmin(s + window - 1L, max(at))
-  }
-  starts <- unlist(starts); ends <- unlist(ends)
-  mids <- (starts + ends) %/% 2L
-  info <- snp_info[mids, , drop = FALSE]
-  info$start <- as.character(snp_info$snp[starts])
-  info$end <- as.character(snp_info$snp[ends])
-  info$n_markers <- ends - starts + 1L
-  rownames(info) <- NULL
+  sp <- .indri_local_spans(snp_info, M, window, step, "haplotypes")
+  starts <- sp$starts; ends <- sp$ends; info <- sp$info
   nh <- integer(length(starts))
   loadings <- vector("list", length(starts))
   for (w in seq_along(starts)) {
@@ -414,18 +509,18 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   }))
 }
 
-# Centre the loadings on X (REML does not see the part in the span of X),
-# reduce them to their rank, scale K = L L' to a mean diagonal of one, and
-# rotate by Q. NULL for a window with no variation left.
-.indri_local_prepare <- function(L, hat, Q) {
-  L <- L - hat %*% L
-  if (!any(abs(L) > 0)) return(NULL)
-  s <- svd(L, nv = 0L)
+# Centre the rotated loadings on X (REML does not see the part in the span of
+# X; Q is orthogonal, so Q'(I - H_X) L = Lt - Xs (Xs'Xs)^-1 Xs' Lt), reduce them
+# to their rank, and scale K = L L' to a mean diagonal of one (rotation keeps
+# both). NULL for a window with no variation left.
+.indri_local_prepare <- function(Lt, Xs, XsXinv) {
+  Lt <- Lt - Xs %*% (XsXinv %*% crossprod(Xs, Lt))
+  if (!any(abs(Lt) > 0)) return(NULL)
+  s <- svd(Lt, nv = 0L)
   keep <- s$d > 1e-8 * max(s$d)
   if (!any(keep)) return(NULL)
-  L <- s$u[, keep, drop = FALSE] %*% diag(s$d[keep], sum(keep))
-  L <- L / sqrt(sum(L^2) / nrow(L))
-  .indri_gwas_rotate(Q, L)
+  Lt <- s$u[, keep, drop = FALSE] %*% diag(s$d[keep], sum(keep))
+  Lt / sqrt(sum(Lt^2) / nrow(Lt))
 }
 
 # ---- the null model and the per-window tests ---------------------------------
@@ -641,6 +736,8 @@ print.indri_gwas_local <- function(x, ...) {
   if (!is.null(x$kernel))
     cat(sprintf("  windows of %d markers, step %d, kernel \"%s\"\n", x$window,
                 x$step, x$kernel))
+  if (isTRUE(x$founders))
+    cat(sprintf("  windows of %d founder-dosage positions, step %d\n", x$window, x$step))
   if (all(is.na(x$pvalues))) cat("  no window could be tested\n")
   else cat(sprintf("  smallest p-value: %.3g\n", min(x$pvalues, na.rm = TRUE)))
   invisible(x)
