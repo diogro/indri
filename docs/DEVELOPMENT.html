@@ -106,6 +106,9 @@
 </td>
 </tr><tr><td><code>R/gwas-random.R</code></td>
 <td>scans with extra random effects (<code>random =</code> of <code><a href="reference/indri_gwas.html">indri_gwas()</a></code> and <code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>) and <code><a href="reference/indri_gls.html">indri_gls()</a></code>: the rotation plus a low-rank (Woodbury) update for <code>C_r (x) Z_r Z_r'</code>, REML <code>delta</code>, nested GLS tests</td>
+</tr><tr><td><code>R/gwas-local.R</code></td>
+<td>
+<code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code> (experimental): window variance-component scans (cLDLA), window loadings from phased haplotypes, the Woodbury REML per window, the LRT and the score test</td>
 </tr><tr><td><code>R/gemma.R</code></td>
 <td>
 <code><a href="reference/indri_gemma.html">indri_gemma()</a></code>: GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as <code>indri_gwas</code>; <code><a href="reference/indri_gemma_kinship.html">indri_gemma_kinship()</a></code>
@@ -300,6 +303,19 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <strong>Why not a dense whitening:</strong> a full whitening of the NP x NP covariance (one Cholesky per chromosome) was considered and dropped. It costs O((NP)^3) and O((NP)^2) memory: 460 MB at NP = 7572, and slow with R’s reference BLAS.</li>
 <li>
 <strong>The method:</strong> the random terms are a low-rank matrix of width <code>P sum_r L_r</code>. The Woodbury identity keeps the rotation and corrects every quadratic form with one Cholesky factor of that width, so REML for <code>delta</code> stays cheap as well. <code>G</code>, <code>C_r</code> and <code>E</code> come from the null model and are held fixed for every marker; only <code>delta</code> is refitted.</li>
+</ul><p><strong>Window variance-component scans</strong> (<code>R/gwas-local.R</code>, experimental) test a variance, not a fixed effect: the variance explained by local haplotype sharing in a window of markers, beyond the polygenic background, as in combined linkage-disequilibrium and linkage analysis (cLDLA; the Popgen48 <code>cldla</code> Nextflow pipeline runs it with blupf90+ or asreml, one trait and one full refit per window).</p>
+<ul><li>
+<strong>The model:</strong> <code>G (x) A + tau G (x) K_w + delta E (x) I</code>. The window term has the trait covariance shape of <code>G</code>, so every test has one parameter and the whitened traits stay independent: <code>V_c = diag(lambda d_c + delta) + tau d_c Lt Lt'</code>, with <code>K_w = L L'</code> low rank and <code>Lt = Q' L</code>. One <code>r x r</code> eigendecomposition per trait then makes each REML evaluation in <code>tau</code> cost <code>O(P r J^2)</code>. A free window covariance would add <code>P(P+1)/2</code> parameters per window; not tried.</li>
+<li>
+<strong>Parametrisation:</strong> the search is over the window variance relative to the residual one (<code>tau d / delta</code>, bounded), not over <code>tau</code>. With a trait whose polygenic variance is near zero, <code>delta</code> and <code>tau</code> both run off to infinity while their ratio stays finite; the first version bounded <code>tau</code> and lost the signal on such traits.</li>
+<li>
+<strong>Centring is free:</strong> REML sees <code>V</code> only through error contrasts, so terms with <code>X</code> on either side do not change it. The loadings are projected off <code>X</code> before use; <code>test-gwas-local.R</code> checks the result against a dense REML with the uncentred <code>K_w</code>.</li>
+<li>
+<strong>Kernels:</strong> <code>"identical"</code> (a random effect of the distinct haplotypes of the window) and <code>"match"</code> (the proportion of matching alleles, weighted towards the middle; positive semi-definite by construction, rank at most window + 1). Neither is the IBD probability of cLDLA (Meuwissen and Goddard’s, computed by <code>cldla_snp</code>, a closed binary); such matrices enter through <code>windows</code> as loadings.</li>
+<li>
+<strong>Extra random effects:</strong> with a nurse or litter term the null covariance <code>V0 = D + W W'</code> couples the whitened traits, so the window update is applied by a second Woodbury step on <code>V0</code>, through the Cholesky factor of the null fit of <code>gwas-random.R</code>; <code>M = Lw' V0^-1 Lw</code> (<code>Pr x Pr</code>) is decomposed once per window. Fixed background only. Checked against a dense REML with the nurse term in <code>test-gwas-local.R</code>.</li>
+<li>
+<strong>Tests:</strong> a restricted LRT referred to the 50:50 mixture of 0 and chi-square(1), with <code>delta</code> held (<code>"fixed"</code>) or refitted (<code>"refit"</code>, which for one trait is cLDLA’s full refit); and a variance-component score test with Liu, Tang and Zhang’s (2009) moment matching.</li>
 </ul><p>The limmbo parity tests pass LIMIX’s fitted <code>delta</code> (<code>log_delta.csv</code>): LIMIX grid-searches it (refined for the multi-trait test, not for the single-trait one), indri fits it by REML. They check the scan, not the optimiser; <code>test-gwas-dense.R</code> checks indri’s <code>delta</code> against dense REML. LIMIX stays out of user documentation.</p>
 </div>
 </div>
@@ -932,6 +948,114 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </tr></tbody></table><p>The random term is calibrated, has the most power and recovers the genetic correlation. Ignoring the litter keeps the test calibrated here (the litter variance passes into <code>G</code>, whose structure resembles it in families of sibs) but makes <code>G</code> three times too large and its correlation negative. Litter dummies inflate the test (lambda 1.19) and still lose power: the within-family <code>G</code> they leave is poorly estimated (rG 0.14).</p>
 </div>
 <div class="section level3">
+<h3 id="window-variance-component-scans-local_vc_studyr-2026-12-07">Window variance-component scans (<code>local_vc_study.R</code>, 2026-12-07)<a class="anchor" aria-label="anchor" href="#window-variance-component-scans-local_vc_studyr-2026-12-07"></a></h3>
+<p>16 founder haplotypes on two chromosomes of 400 markers, 10 generations of random mating (300 individuals), then 125 full-sib families of 4 (N = 500); three traits; A the genomic relationship of all markers, the true <code>G</code> and <code>E</code> in the scans; windows of 20 markers moved by 5 (154 windows, against 780 SNPs). The QTL is not a marker: each founder haplotype has its own effect (“multi”) or the founders fall into two classes (“bi”); its share of the first trait’s variance is H. 100 seeds per scenario; power is the share of seeds whose smallest p-value near the QTL passes the genome-wide 5% threshold of the null seeds (<code>results/local_vc_study_H*.csv</code>):</p>
+<table style="width:100%;" class="table"><colgroup><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"></colgroup><thead><tr><th>method</th>
+<th>rate 0.05</th>
+<th>rate 0.001</th>
+<th>power H 0.10 multi / bi</th>
+<th>power H 0.20 multi / bi</th>
+<th>s per scan</th>
+</tr></thead><tbody><tr><td>window LRT, identical</td>
+<td>0.039</td>
+<td>0.0004</td>
+<td>0.43 / 0.44</td>
+<td>0.92 / 0.92</td>
+<td>12.5</td>
+</tr><tr><td>window score, identical</td>
+<td>0.041</td>
+<td>0.0006</td>
+<td>0.37 / 0.34</td>
+<td>0.88 / 0.88</td>
+<td>11.6</td>
+</tr><tr><td>window LRT, match</td>
+<td>0.038</td>
+<td>0.0005</td>
+<td>0.39 / 0.36</td>
+<td>0.86 / 0.89</td>
+<td>3.5</td>
+</tr><tr><td>window LRT, match, refit</td>
+<td>0.041</td>
+<td>0.0008</td>
+<td>(H 0.04 only)</td>
+<td></td>
+<td>18.8</td>
+</tr><tr><td>window score, match</td>
+<td>0.045</td>
+<td>0.0006</td>
+<td>0.38 / 0.30</td>
+<td>0.69 / 0.77</td>
+<td>3.0</td>
+</tr><tr><td>SNP scan (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>)</td>
+<td>0.050</td>
+<td>0.0011</td>
+<td>0.20 / 0.19</td>
+<td>0.59 / 0.56</td>
+<td>0.4</td>
+</tr></tbody></table><p>At H = 0.04 no method rose above the null (power 0.02-0.08). The window tests are slightly conservative (the mixture null, and windows that are part of <code>A</code>) and have about twice the SNP scan’s power at matched genome-wide error, for the multi-allelic and the two-class QTL alike: the SNP scan has the smaller p-values at the QTL (median -log10 p 3.2 against 2.7 at H 0.10) but five times as many tests. Refitting <code>delta</code> changed little at H 0.04. The “identical” windows were close to full rank here (recombinant haplotypes are mostly distinct over 20 markers), so the low-rank update buys nothing and they cost four times “match”; a refitted “identical” scan took about five minutes. Caveats: few founders (favourable to haplotype tests), true <code>G</code> and <code>E</code>, and thresholds from 100 null scans.</p>
+</div>
+<div class="section level3">
+<h3 id="window-scans-on-the-atchley-f5f6-growth-data-2026-12-08">Window scans on the Atchley F5/F6 growth data (2026-12-08)<a class="anchor" aria-label="anchor" href="#window-scans-on-the-atchley-f5f6-growth-data-2026-12-08"></a></h3>
+<p>The four 2-week growth gains of 1891 F5/F6 mice, set up as the AntagonisticPleiotropy scans: LOCO GEMMA kinships, the nurse as a random effect, <code>G</code>, <code>E</code> and the nurse covariance from an asreml fit, windows of expected founder-haplotype sharing (six founders) centred on each of 3,680 founder-probability positions (<code>ail/scan_growth_local.R</code> in that repository). Peaks are 20 cM clumps at FDR 5%, family-wise p &lt; 0.05 / 523.</p>
+<table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>scan</th>
+<th>FDR peaks</th>
+<th>family-wise</th>
+<th>founder-scan peaks recovered</th>
+<th>minutes</th>
+</tr></thead><tbody><tr><td>founder scan (<code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>)</td>
+<td>32</td>
+<td>16</td>
+<td></td>
+<td>11</td>
+</tr><tr><td>window LRT, one position</td>
+<td>29</td>
+<td>18</td>
+<td>25 / 32 (15 / 16)</td>
+<td>8</td>
+</tr><tr><td>window LRT, five positions</td>
+<td>28</td>
+<td>18</td>
+<td>24 / 32 (15 / 16)</td>
+<td>10</td>
+</tr><tr><td>window score, five positions</td>
+<td>29</td>
+<td>20</td>
+<td>24 / 32 (15 / 16)</td>
+<td>10</td>
+</tr></tbody></table><p>The window LRT’s -log10 p correlates 0.97 with the founder scan’s along the genome: with six founders the variance-component test and the 5-df fixed test say the same thing. Null traits drawn from the fitted model (<code>G</code> on the genome-wide kinship, nurse, <code>E</code>; no QTL), four draws:</p>
+<table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>kinship in the scan</th>
+<th>test</th>
+<th>rate 0.05</th>
+<th>rate 0.001</th>
+<th>family-wise peaks per draw</th>
+</tr></thead><tbody><tr><td>genome-wide</td>
+<td>founder scan</td>
+<td>0.040</td>
+<td>0.0004</td>
+<td>0</td>
+</tr><tr><td>genome-wide</td>
+<td>window LRT</td>
+<td>0.032</td>
+<td>0.0007</td>
+<td>0</td>
+</tr><tr><td>genome-wide</td>
+<td>window score</td>
+<td>0.043</td>
+<td>0.0019</td>
+<td>0</td>
+</tr><tr><td>LOCO</td>
+<td>founder scan</td>
+<td>0.54</td>
+<td>0.20</td>
+<td>12-20</td>
+</tr><tr><td>LOCO</td>
+<td>window LRT</td>
+<td>0.57</td>
+<td>0.26</td>
+<td>13-19</td>
+</tr></tbody></table><p>With the kinship that generated the traits the tests are calibrated (the score test slightly liberal in the far tail). Under LOCO the scanned chromosome’s polygenic variance is signal, and every scan finds it; the window LRT a little more readily than the founder test. The help page says so.</p>
+</div>
+<div class="section level3">
 <h3 id="real-data-ratones-ratones_gr-2026-11-07">Real data: ratones (<code>ratones_G.R</code>, 2026-11-07)<a class="anchor" aria-label="anchor" href="#real-data-ratones-ratones_gr-2026-11-07"></a></h3>
 <p>35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000 iterations) agree on the structure (<code>corrG</code> correlation 0.96), with the correlations stronger than P’s (mean |r| 0.385 REML, 0.300 stanimal, 0.238 P) and G more integrated than P. But the data constrain G poorly: <code>corrG</code> has 17 (REML) and 9 (stanimal) zero eigenvalues of 35, 30% of sommer blocks are uncertified and 213 of 599 stanimal blocks had Rhat &gt;= 1.05. <strong>Longer chains do not fix it</strong>: at 3000 iterations 215 of 599 blocks still have Rhat &gt;= 1.05 (max 1.28), with the same 9 zero eigenvalues, so those block posteriors are poorly identified under LKJ 1, not under-sampled. This dataset seems to benefit from LKJ 2’s regularisation. Results in <code>results/ratones_*</code> (tags <code>_sommer</code>, <code>_stanimal_iter3000</code>; untagged is LKJ 1 at 1000 iterations).</p>
 </div>
@@ -983,24 +1107,16 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </div>
 <div class="section level2">
 <h2 id="open">Open<a class="anchor" aria-label="anchor" href="#open"></a></h2>
-<ol style="list-style-type: decimal"><li>
-<strong>Missing data across the assembly.</strong> Every engine handles gaps within a block (the REML engines agree exactly on gapped data); still unmeasured: coverage and accuracy of the assembled G when traits have unequal gaps, and stanimal’s imputation against REML on the same gapped data. A trait with many gaps is weakly estimated in every block it enters, and pair coverage does not see it.</li>
-<li>
-<strong>The stanimal <code>lkj_prior</code> default on thin data.</strong> LKJ 1 won on the simulations and lost on ratones (above); a data-size rule may be needed.</li>
-<li>
-<strong>Large-N overhead.</strong> With the decomposition shared, about 12 s per block remains at N = 4000, probably CmdStan reading the N x N <code>Q</code> as JSON per block. Measure before optimising.</li>
-<li>
-<strong>The multi-trait test at K close to N</strong> (100 traits, N = 300) is very conservative with indri’s <code>G</code> (1% of the nominal rate at 1e-2): the assembled <code>G</code> is noise-dominated there. Try a regularised <code>G</code> in the scan (shrunk towards the phenotypic correlations, or a factor <code>G</code>) and score calibration and power; and record when <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code> should be trusted (per-entry draw variance against the spread of the estimate).</li>
-<li>
-<strong>Shrinkage intensity.</strong> The Ledoit-Wolf intensity from the REML draws overshrinks a strong <code>G</code>; a cross-validated or bootstrap intensity, or stanimal’s posterior draws, may do better. Bending (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.</li>
-<li>
-<strong><code><a href="reference/fit_G_env.html">fit_G_env()</a></code> is still conservative.</strong> Trait-paired subsets removed most of the bias in the cross-environment correlations; what remains is a boundary loss within the blocks (about 0.85 of the truth) and, at 30 traits, estimation noise in a 60-state <code>G</code>. The other options considered for polygenic GxE in a scan were a G x E random effect (an extra kernel per environment term, which needs a second variance component) and a genomic-control-style correction of the interaction test by its own lambda.</li>
-<li>
-<strong>stanimal blocks that do not mix on the LG/SM growth data.</strong> In the G vignette, six of 33 four-trait blocks (1548 mice, nine gains) have split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not a prior problem. Check longer chains on those blocks, and whether the litter variance the stanimal engine cannot model makes them hard to identify.</li>
-<li>
-<strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the sommer or asreml engine, and scans with <code>random</code> do not take <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</li>
-<li>
-<strong>A factor (horseshoe) prior for stanimal blocks</strong> changes what G is estimated; not exposed.</li>
+<ol style="list-style-type: decimal"><li><p><strong>Missing data across the assembly.</strong> Every engine handles gaps within a block (the REML engines agree exactly on gapped data); still unmeasured: coverage and accuracy of the assembled G when traits have unequal gaps, and stanimal’s imputation against REML on the same gapped data. A trait with many gaps is weakly estimated in every block it enters, and pair coverage does not see it.</p></li>
+<li><p><strong>The stanimal <code>lkj_prior</code> default on thin data.</strong> LKJ 1 won on the simulations and lost on ratones (above); a data-size rule may be needed.</p></li>
+<li><p><strong>Large-N overhead.</strong> With the decomposition shared, about 12 s per block remains at N = 4000, probably CmdStan reading the N x N <code>Q</code> as JSON per block. Measure before optimising.</p></li>
+<li><p><strong>The multi-trait test at K close to N</strong> (100 traits, N = 300) is very conservative with indri’s <code>G</code> (1% of the nominal rate at 1e-2): the assembled <code>G</code> is noise-dominated there. Try a regularised <code>G</code> in the scan (shrunk towards the phenotypic correlations, or a factor <code>G</code>) and score calibration and power; and record when <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code> should be trusted (per-entry draw variance against the spread of the estimate).</p></li>
+<li><p><strong>Shrinkage intensity.</strong> The Ledoit-Wolf intensity from the REML draws overshrinks a strong <code>G</code>; a cross-validated or bootstrap intensity, or stanimal’s posterior draws, may do better. Bending (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.</p></li>
+<li><p><strong><code><a href="reference/fit_G_env.html">fit_G_env()</a></code> is still conservative.</strong> Trait-paired subsets removed most of the bias in the cross-environment correlations; what remains is a boundary loss within the blocks (about 0.85 of the truth) and, at 30 traits, estimation noise in a 60-state <code>G</code>. The other options considered for polygenic GxE in a scan were a G x E random effect (an extra kernel per environment term, which needs a second variance component) and a genomic-control-style correction of the interaction test by its own lambda.</p></li>
+<li><p><strong>stanimal blocks that do not mix on the LG/SM growth data.</strong> In the G vignette, six of 33 four-trait blocks (1548 mice, nine gains) have split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not a prior problem. Check longer chains on those blocks, and whether the litter variance the stanimal engine cannot model makes them hard to identify.</p></li>
+<li><p><strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the sommer or asreml engine, and scans with <code>random</code> do not take <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p></li>
+<li><p><strong>A factor (horseshoe) prior for stanimal blocks</strong> changes what G is estimated; not exposed.</p></li>
+<li><p><strong>Window scans (<code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code>) are experimental.</strong> Still to do: agreement with the <code>cldla</code> pipeline on shared data and the same IBD matrices (single trait, <code>"refit"</code>); calibration and power with many founders or an outbred population, at realistic marker density, and with <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code>; a window covariance free of <code>G</code>’s shape; permutation or simulation thresholds (the mixture null is conservative); <code>"refit"</code> with random terms; a null for peak calling under LOCO, where a polygenic background alone gives family-wise peaks (above); ARG-based window relationships (local genealogies); the cost of rotating each window’s loadings (<code>O(N^2 r)</code>) at large N.</p></li>
 </ol></div>
 <div class="section level2">
 <h2 id="running-studies">Running studies<a class="anchor" aria-label="anchor" href="#running-studies"></a></h2>

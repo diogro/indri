@@ -42,6 +42,9 @@ reference:
   contents:
   - indri_gwas
   - indri_gwas_haplotypes
+  - indri_gwas_local
+  - summary.indri_gwas_local
+  - plot.indri_gwas_local
   - indri_gemma
   - indri_gemma_kinship
   - summary.indri_gwas

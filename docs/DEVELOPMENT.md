@@ -27,6 +27,7 @@ rather than changing it, read `AGENTS.md` instead.
 | `R/gwas-methods.R` | [`plot()`](https://rdrr.io/r/graphics/plot.default.html) (ggplot2 Manhattan/QQ) and [`summary()`](https://rdrr.io/r/base/summary.html) for scans |
 | `R/gwas-haplotypes.R` | [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md): founder dosages tested jointly per position, reusing the scan rotation and nested fits of `gwas.R` |
 | `R/gwas-random.R` | scans with extra random effects (`random =` of [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md) and [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)) and [`indri_gls()`](https://diogro.github.io/indri/reference/indri_gls.md): the rotation plus a low-rank (Woodbury) update for `C_r (x) Z_r Z_r'`, REML `delta`, nested GLS tests |
+| `R/gwas-local.R` | [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md) (experimental): window variance-component scans (cLDLA), window loadings from phased haplotypes, the Woodbury REML per window, the LRT and the score test |
 | `R/gemma.R` | [`indri_gemma()`](https://diogro.github.io/indri/reference/indri_gemma.md): GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as `indri_gwas`; [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md) |
 | `R/mgp.R` | [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md): multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and Pavlicev 2016), the four SVD approaches with a truncated-PC or ridge inverse, GLS on `A`, permutations per dimension, k-fold and leave-one-out cross-validation |
 | `R/locus_G.R` | [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md): G and D from per-locus effects, frequencies and LD (Melo, Marroig and Wolf 2019), biallelic or founder haplotypes |
@@ -383,6 +384,48 @@ low-rank update of the rotation, with the variance components fixed:
   every quadratic form with one Cholesky factor of that width, so REML
   for `delta` stays cheap as well. `G`, `C_r` and `E` come from the null
   model and are held fixed for every marker; only `delta` is refitted.
+
+**Window variance-component scans** (`R/gwas-local.R`, experimental)
+test a variance, not a fixed effect: the variance explained by local
+haplotype sharing in a window of markers, beyond the polygenic
+background, as in combined linkage-disequilibrium and linkage analysis
+(cLDLA; the Popgen48 `cldla` Nextflow pipeline runs it with blupf90+ or
+asreml, one trait and one full refit per window).
+
+- **The model:** `G (x) A + tau G (x) K_w + delta E (x) I`. The window
+  term has the trait covariance shape of `G`, so every test has one
+  parameter and the whitened traits stay independent:
+  `V_c = diag(lambda d_c + delta) + tau d_c Lt Lt'`, with `K_w = L L'`
+  low rank and `Lt = Q' L`. One `r x r` eigendecomposition per trait
+  then makes each REML evaluation in `tau` cost `O(P r J^2)`. A free
+  window covariance would add `P(P+1)/2` parameters per window; not
+  tried.
+- **Parametrisation:** the search is over the window variance relative
+  to the residual one (`tau d / delta`, bounded), not over `tau`. With a
+  trait whose polygenic variance is near zero, `delta` and `tau` both
+  run off to infinity while their ratio stays finite; the first version
+  bounded `tau` and lost the signal on such traits.
+- **Centring is free:** REML sees `V` only through error contrasts, so
+  terms with `X` on either side do not change it. The loadings are
+  projected off `X` before use; `test-gwas-local.R` checks the result
+  against a dense REML with the uncentred `K_w`.
+- **Kernels:** `"identical"` (a random effect of the distinct haplotypes
+  of the window) and `"match"` (the proportion of matching alleles,
+  weighted towards the middle; positive semi-definite by construction,
+  rank at most window + 1). Neither is the IBD probability of cLDLA
+  (Meuwissen and Goddard’s, computed by `cldla_snp`, a closed binary);
+  such matrices enter through `windows` as loadings.
+- **Extra random effects:** with a nurse or litter term the null
+  covariance `V0 = D + W W'` couples the whitened traits, so the window
+  update is applied by a second Woodbury step on `V0`, through the
+  Cholesky factor of the null fit of `gwas-random.R`; `M = Lw' V0^-1 Lw`
+  (`Pr x Pr`) is decomposed once per window. Fixed background only.
+  Checked against a dense REML with the nurse term in
+  `test-gwas-local.R`.
+- **Tests:** a restricted LRT referred to the 50:50 mixture of 0 and
+  chi-square(1), with `delta` held (`"fixed"`) or refitted (`"refit"`,
+  which for one trait is cLDLA’s full refit); and a variance-component
+  score test with Liu, Tang and Zhang’s (2009) moment matching.
 
 The limmbo parity tests pass LIMIX’s fitted `delta` (`log_delta.csv`):
 LIMIX grid-searches it (refined for the multi-trait test, not for the
@@ -862,6 +905,77 @@ correlation negative. Litter dummies inflate the test (lambda 1.19) and
 still lose power: the within-family `G` they leave is poorly estimated
 (rG 0.14).
 
+### Window variance-component scans (`local_vc_study.R`, 2026-12-07)
+
+16 founder haplotypes on two chromosomes of 400 markers, 10 generations
+of random mating (300 individuals), then 125 full-sib families of 4 (N =
+500); three traits; A the genomic relationship of all markers, the true
+`G` and `E` in the scans; windows of 20 markers moved by 5 (154 windows,
+against 780 SNPs). The QTL is not a marker: each founder haplotype has
+its own effect (“multi”) or the founders fall into two classes (“bi”);
+its share of the first trait’s variance is H. 100 seeds per scenario;
+power is the share of seeds whose smallest p-value near the QTL passes
+the genome-wide 5% threshold of the null seeds
+(`results/local_vc_study_H*.csv`):
+
+| method | rate 0.05 | rate 0.001 | power H 0.10 multi / bi | power H 0.20 multi / bi | s per scan |
+|----|----|----|----|----|----|
+| window LRT, identical | 0.039 | 0.0004 | 0.43 / 0.44 | 0.92 / 0.92 | 12.5 |
+| window score, identical | 0.041 | 0.0006 | 0.37 / 0.34 | 0.88 / 0.88 | 11.6 |
+| window LRT, match | 0.038 | 0.0005 | 0.39 / 0.36 | 0.86 / 0.89 | 3.5 |
+| window LRT, match, refit | 0.041 | 0.0008 | (H 0.04 only) |  | 18.8 |
+| window score, match | 0.045 | 0.0006 | 0.38 / 0.30 | 0.69 / 0.77 | 3.0 |
+| SNP scan ([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)) | 0.050 | 0.0011 | 0.20 / 0.19 | 0.59 / 0.56 | 0.4 |
+
+At H = 0.04 no method rose above the null (power 0.02-0.08). The window
+tests are slightly conservative (the mixture null, and windows that are
+part of `A`) and have about twice the SNP scan’s power at matched
+genome-wide error, for the multi-allelic and the two-class QTL alike:
+the SNP scan has the smaller p-values at the QTL (median -log10 p 3.2
+against 2.7 at H 0.10) but five times as many tests. Refitting `delta`
+changed little at H 0.04. The “identical” windows were close to full
+rank here (recombinant haplotypes are mostly distinct over 20 markers),
+so the low-rank update buys nothing and they cost four times “match”; a
+refitted “identical” scan took about five minutes. Caveats: few founders
+(favourable to haplotype tests), true `G` and `E`, and thresholds from
+100 null scans.
+
+### Window scans on the Atchley F5/F6 growth data (2026-12-08)
+
+The four 2-week growth gains of 1891 F5/F6 mice, set up as the
+AntagonisticPleiotropy scans: LOCO GEMMA kinships, the nurse as a random
+effect, `G`, `E` and the nurse covariance from an asreml fit, windows of
+expected founder-haplotype sharing (six founders) centred on each of
+3,680 founder-probability positions (`ail/scan_growth_local.R` in that
+repository). Peaks are 20 cM clumps at FDR 5%, family-wise p \< 0.05 /
+523.
+
+| scan | FDR peaks | family-wise | founder-scan peaks recovered | minutes |
+|----|----|----|----|----|
+| founder scan ([`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)) | 32 | 16 |  | 11 |
+| window LRT, one position | 29 | 18 | 25 / 32 (15 / 16) | 8 |
+| window LRT, five positions | 28 | 18 | 24 / 32 (15 / 16) | 10 |
+| window score, five positions | 29 | 20 | 24 / 32 (15 / 16) | 10 |
+
+The window LRT’s -log10 p correlates 0.97 with the founder scan’s along
+the genome: with six founders the variance-component test and the 5-df
+fixed test say the same thing. Null traits drawn from the fitted model
+(`G` on the genome-wide kinship, nurse, `E`; no QTL), four draws:
+
+| kinship in the scan | test | rate 0.05 | rate 0.001 | family-wise peaks per draw |
+|----|----|----|----|----|
+| genome-wide | founder scan | 0.040 | 0.0004 | 0 |
+| genome-wide | window LRT | 0.032 | 0.0007 | 0 |
+| genome-wide | window score | 0.043 | 0.0019 | 0 |
+| LOCO | founder scan | 0.54 | 0.20 | 12-20 |
+| LOCO | window LRT | 0.57 | 0.26 | 13-19 |
+
+With the kinship that generated the traits the tests are calibrated (the
+score test slightly liberal in the far tail). Under LOCO the scanned
+chromosome’s polygenic variance is signal, and every scan finds it; the
+window LRT a little more readily than the founder test. The help page
+says so.
+
 ### Real data: ratones (`ratones_G.R`, 2026-11-07)
 
 35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1,
@@ -943,12 +1057,15 @@ of the map are shared by two chromosomes.
     traits have unequal gaps, and stanimal’s imputation against REML on
     the same gapped data. A trait with many gaps is weakly estimated in
     every block it enters, and pair coverage does not see it.
+
 2.  **The stanimal `lkj_prior` default on thin data.** LKJ 1 won on the
     simulations and lost on ratones (above); a data-size rule may be
     needed.
+
 3.  **Large-N overhead.** With the decomposition shared, about 12 s per
     block remains at N = 4000, probably CmdStan reading the N x N `Q` as
     JSON per block. Measure before optimising.
+
 4.  **The multi-trait test at K close to N** (100 traits, N = 300) is
     very conservative with indri’s `G` (1% of the nominal rate at 1e-2):
     the assembled `G` is noise-dominated there. Try a regularised `G` in
@@ -957,11 +1074,13 @@ of the map are shared by two chromosomes.
     [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)’s `G`
     should be trusted (per-entry draw variance against the spread of the
     estimate).
+
 5.  **Shrinkage intensity.** The Ledoit-Wolf intensity from the REML
     draws overshrinks a strong `G`; a cross-validated or bootstrap
     intensity, or stanimal’s posterior draws, may do better. Bending
     (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the
     quantitative-genetics framing.
+
 6.  **[`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
     is still conservative.** Trait-paired subsets removed most of the
     bias in the cross-environment correlations; what remains is a
@@ -971,19 +1090,36 @@ of the map are shared by two chromosomes.
     (an extra kernel per environment term, which needs a second variance
     component) and a genomic-control-style correction of the interaction
     test by its own lambda.
+
 7.  **stanimal blocks that do not mix on the LG/SM growth data.** In the
     G vignette, six of 33 four-trait blocks (1548 mice, nine gains) have
     split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not
     a prior problem. Check longer chains on those blocks, and whether
     the litter variance the stanimal engine cannot model makes them hard
     to identify.
+
 8.  **Extra random effects are partial.** `fit_G(random = )` needs the
     sommer or asreml engine, and scans with `random` do not take
     `dominance`, `gxe`, permutations, `fdr` or a
     [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
     fit.
+
 9.  **A factor (horseshoe) prior for stanimal blocks** changes what G is
     estimated; not exposed.
+
+10. **Window scans
+    ([`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md))
+    are experimental.** Still to do: agreement with the `cldla` pipeline
+    on shared data and the same IBD matrices (single trait, `"refit"`);
+    calibration and power with many founders or an outbred population,
+    at realistic marker density, and with
+    [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)’s
+    `G`; a window covariance free of `G`’s shape; permutation or
+    simulation thresholds (the mixture null is conservative); `"refit"`
+    with random terms; a null for peak calling under LOCO, where a
+    polygenic background alone gives family-wise peaks (above);
+    ARG-based window relationships (local genealogies); the cost of
+    rotating each window’s loadings (`O(N^2 r)`) at large N.
 
 ## Running studies
 

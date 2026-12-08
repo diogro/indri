@@ -25,6 +25,7 @@
 <url><loc>https://diogro.github.io/indri/reference/indri_gls.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_gwas.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_gwas_haplotypes.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/indri_gwas_local.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_inflate.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_locus_G.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/indri_mgp.html</loc></url>
@@ -37,7 +38,9 @@
 <url><loc>https://diogro.github.io/indri/reference/lgsm_pedigree.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/lgsm_traits.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/plot.indri_gwas.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/plot.indri_gwas_local.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/plot.indri_mgp.html</loc></url>
 <url><loc>https://diogro.github.io/indri/reference/summary.indri_gwas.html</loc></url>
+<url><loc>https://diogro.github.io/indri/reference/summary.indri_gwas_local.html</loc></url>
 </urlset>
 
