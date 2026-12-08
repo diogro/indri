@@ -20,6 +20,12 @@ Split the traits into overlapping subsets, fit each, reassemble.
   : Genome-wide association scan with the assembled covariances
 - [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
   : Association scan with founder haplotypes
+- [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md)
+  : Window variance-component scan (experimental)
+- [`summary(`*`<indri_gwas_local>`*`)`](https://diogro.github.io/indri/reference/summary.indri_gwas_local.md)
+  : Summarise a window variance-component scan
+- [`plot(`*`<indri_gwas_local>`*`)`](https://diogro.github.io/indri/reference/plot.indri_gwas_local.md)
+  : Plot a window variance-component scan
 - [`indri_gemma()`](https://diogro.github.io/indri/reference/indri_gemma.md)
   : Association scan with GEMMA
 - [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md)

@@ -73,7 +73,10 @@
 #'   `pvalues` (windows, or windows by traits), `stat` (the likelihood-ratio
 #'   or score statistic), `tau` (the window variance relative to the
 #'   polygenic one, per unit of the window's mean local relationship;
-#'   `NA` for the score test), `delta` (the null `delta`, or per window with
+#'   `NA` for the score test; it grows without bound when a trait has little
+#'   polygenic variance), `share` (windows by traits: the window's share of
+#'   each trait's variance at the estimate, the readable version of `tau`),
+#'   `delta` (the null `delta`, or per window with
 #'   `"refit"`), `rank` and `n_haplotypes` per window, `snp_info` (one row
 #'   per window: middle marker, `start`, `end`), and the scan's settings.
 #'
@@ -92,6 +95,17 @@
 #' weighted chi-square null by the moment matching of Liu, Tang and Zhang
 #' (2009). Both are approximations whose calibration in a given design should
 #' be checked, by permutation or simulation, before trusting small p-values.
+#'
+#' **Relationship matrices.** The window test asks whether the window
+#' explains variance that `A` does not. With a leave-one-chromosome-out `A`
+#' (as from [indri_gemma_kinship()]), the scanned chromosome's own polygenic
+#' variance is not in `A`, so a window test picks it up wherever the window
+#' tags it, as a SNP or founder scan does, and somewhat more readily: in
+#' traits drawn from a fitted polygenic model with no QTL in a mouse
+#' intercross, LOCO scans had about a quarter of the windows at p < 0.001,
+#' and the scans with the genome-wide `A` that generated the traits were
+#' calibrated. Read windows that pass a threshold under LOCO as regions with
+#' genetic variance, not necessarily single QTL.
 #'
 #' Each window costs an SVD of its loadings, their rotation by the
 #' eigenvectors of `A` (`O(N^2 r)` for rank `r`), and, with the fixed
@@ -287,7 +301,27 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   }
   if (test == "score") tau[] <- NA_real_
 
-  structure(list(pvalues = pv, stat = stat, tau = tau, delta = dl,
+  # The window's share of the variance of each trait, in the units of Y: the
+  # window term is tau G_cc per unit of K's mean diagonal (one), next to
+  # G_cc mean(diag(A)), delta E_cc and the random terms C_r,cc. In single-trait
+  # scans without random terms, G = E = 1 and delta is their ratio.
+  a_bar <- mean(diag(A))
+  csum <- if (is.null(terms)) rep(0, P) else Reduce(`+`, lapply(terms, function(tm) diag(tm$C)))
+  share_of <- function(tau, dl, Gd, Ed, Cd) tau * Gd / ((a_bar + tau) * Gd + dl * Ed + Cd)
+  if (mode == "multi_trait") {
+    share <- vapply(seq_len(P), function(c) share_of(tau, dl, G[c, c], E[c, c], csum[c]),
+                    numeric(W))
+    share <- matrix(share, W, P, dimnames = list(wnames, traits))
+  } else {
+    share <- tau
+    for (c in seq_len(P)) {
+      dlc <- if (is.matrix(dl)) dl[, c] else dl[c]
+      share[, c] <- if (is.null(terms)) share_of(tau[, c], dlc, 1, 1, 0)
+                    else share_of(tau[, c], dlc, G[c, c], E[c, c], csum[c])
+    }
+  }
+
+  structure(list(pvalues = pv, stat = stat, tau = tau, share = share, delta = dl,
                  delta_null = delta,
                  rank = stats::setNames(vapply(res, `[[`, 0L, "rank"), wnames),
                  n_haplotypes = stats::setNames(built$n_haplotypes, wnames),
@@ -617,16 +651,86 @@ as.data.frame.indri_gwas_local <- function(x, row.names = NULL, optional = FALSE
   info <- x$snp_info
   extra <- data.frame(rank = unname(x$rank), n_haplotypes = unname(x$n_haplotypes))
   out <- if (x$mode == "multi_trait") {
+    sh <- as.data.frame(unname(x$share))
+    names(sh) <- paste0("share_", x$traits)
     cbind(info, extra, pvalue = unname(x$pvalues), stat = unname(x$stat),
           tau = unname(x$tau),
-          delta = if (length(x$delta) == nrow(info)) unname(x$delta) else x$delta)
+          delta = if (length(x$delta) == nrow(info)) unname(x$delta) else x$delta, sh)
   } else {
     do.call(rbind, lapply(x$traits, function(k)
       cbind(info, extra, trait = k, pvalue = unname(x$pvalues[, k]),
             stat = unname(x$stat[, k]), tau = unname(x$tau[, k]),
             delta = if (is.matrix(x$delta)) unname(x$delta[, k]) else unname(x$delta[k]),
-            stringsAsFactors = FALSE)))
+            share = unname(x$share[, k]), stringsAsFactors = FALSE)))
   }
   rownames(out) <- row.names
   out
+}
+
+.indri_local_label <- function(x, trait = NULL) {
+  test <- if (x$test == "lrt") "likelihood-ratio test" else "score test"
+  scope <- if (x$mode == "multi_trait") {
+    sprintf("multi-trait window scan, %d traits", length(x$traits))
+  } else if (!is.null(trait)) {
+    sprintf("single-trait window scan, %s", trait)
+  } else "single-trait window scan, best trait per window"
+  paste0(scope, ": ", test)
+}
+
+#' Summarise a window variance-component scan
+#'
+#' The windows with the smallest p-values, and for the likelihood-ratio test
+#' the share of tests whose estimate is on the boundary (`tau = 0`; about half
+#' under the null). Genomic inflation (`lambda_gc`) is not reported: the
+#' p-values of a variance on its boundary are not chi-square, and more than
+#' half are exactly one under the null.
+#'
+#' @param object An `indri_gwas_local` scan.
+#' @param n Number of windows to show.
+#' @param ... Unused.
+#' @return An object of class `summary.indri_gwas_local`: `top` (a data
+#'   frame), `n_tested`, `boundary` (share of tests with `tau = 0`, or `NA`
+#'   for the score test) and the scan's description.
+#' @seealso [indri_gwas_local()]
+#' @export
+summary.indri_gwas_local <- function(object, n = 10L, ...) {
+  df <- as.data.frame(object)
+  df <- df[!is.na(df$pvalue), , drop = FALSE]
+  drop <- c("tau", "delta", "rank", "n_haplotypes")
+  top <- utils::head(df[order(df$pvalue), setdiff(names(df), drop), drop = FALSE], n)
+  rownames(top) <- NULL
+  boundary <- if (object$test == "lrt") mean(df$stat <= 0) else NA_real_
+  structure(list(top = top, n_tested = sum(!is.na(as.matrix(object$pvalues)[, 1L])),
+                 boundary = boundary, label = .indri_local_label(object),
+                 background = object$background, random_terms = object$random_terms),
+            class = "summary.indri_gwas_local")
+}
+
+#' @export
+print.summary.indri_gwas_local <- function(x, ...) {
+  cat("indri", x$label, sprintf("(%s background)", x$background), "\n")
+  if (length(x$random_terms))
+    cat("  random terms:", paste(x$random_terms, collapse = ", "), "\n")
+  cat(sprintf("  %d windows tested\n", x$n_tested))
+  if (!is.na(x$boundary))
+    cat(sprintf("  tests with the window variance on its boundary (tau = 0): %.0f%%\n",
+                100 * x$boundary))
+  cat("\nsmallest p-values:\n")
+  print(x$top, row.names = FALSE, digits = 4)
+  invisible(x)
+}
+
+#' Plot a window variance-component scan
+#'
+#' As [plot.indri_gwas()], titled for the window scan.
+#'
+#' @param x An `indri_gwas_local` scan.
+#' @param ... Passed to [plot.indri_gwas()] (`type`, `trait`, `threshold`,
+#'   `highlight`).
+#' @return A `ggplot` object.
+#' @seealso [indri_gwas_local()]
+#' @export
+plot.indri_gwas_local <- function(x, ...) {
+  p <- NextMethod()
+  p + ggplot2::labs(title = .indri_local_label(x, list(...)$trait))
 }

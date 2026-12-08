@@ -204,3 +204,30 @@ test_that("windows with a nurse effect match a dense REML fit", {
                                 random = rnd, random_cov = rc, background = "refit"),
                "background")
 })
+
+test_that("the variance share, summary and plot describe the window scan", {
+  s <- sim_local()
+  w <- indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, X = s$X, window = 10, step = 10)
+  expect_equal(dim(w$share), c(3L, 2L))
+  expect_true(all(w$share >= 0 & w$share < 1))
+  a <- mean(diag(s$A))
+  for (k in colnames(s$Y))
+    expect_equal(unname(w$share[, k]),
+                 unname(w$tau * s$G[k, k] / ((a + w$tau) * s$G[k, k] + w$delta * s$E[k, k])))
+  st <- indri_gwas_local(s$Y, s$H, A = s$A, X = s$X, window = 10, step = 10,
+                         mode = "single_trait")
+  expect_equal(unname(st$share), unname(st$tau / (a + st$tau + rep(st$delta, each = 3))))
+  expect_true(all(st$share < 1))                       # bounded even where tau is not
+  sm <- summary(st)
+  expect_s3_class(sm, "summary.indri_gwas_local")
+  expect_true(sm$boundary >= 0 && sm$boundary <= 1)
+  expect_false("lambda_gc" %in% names(sm))
+  expect_output(print(sm), "single-trait window scan")
+  expect_true(all(c("share", "pvalue") %in% names(sm$top)))
+  expect_true(all(paste0("share_", colnames(s$Y)) %in% names(as.data.frame(w))))
+  skip_if_not_installed("ggplot2")
+  p <- plot(w)
+  expect_s3_class(p, "ggplot")
+  expect_match(p$labels$title, "window scan")
+  expect_match(plot(st, trait = "t1")$labels$title, "t1")
+})

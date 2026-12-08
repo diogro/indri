@@ -11,7 +11,8 @@
   test; windows from phased haplotypes (`kernel = "identical"` or
   `"match"`) or as loadings from another program (`windows`). Extra random
   effects (`random`, a litter or nurse) are supported with the null `delta`
-  held fixed.
+  held fixed. `share` gives each window's share of the trait variances;
+  `summary()` and `plot()` have methods for window scans.
 
 # indri 1.0.0
 

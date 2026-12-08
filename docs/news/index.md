@@ -1,5 +1,24 @@
 # Changelog
 
+## indri (development version)
+
+- [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md)
+  (experimental) tests, window by window, whether the local relationship
+  of the individuals (their sharing of haplotypes in a window of phased
+  markers) explains variance beyond the polygenic background: the test
+  of combined linkage-disequilibrium and linkage analysis (cLDLA), in
+  indri’s linear mixed models, for one trait or all traits at once. The
+  window term has the trait covariance shape of `G`, so each test has
+  one parameter. A restricted likelihood-ratio test (with `delta` held
+  at its null value or refitted) or a variance-component score test;
+  windows from phased haplotypes (`kernel = "identical"` or `"match"`)
+  or as loadings from another program (`windows`). Extra random effects
+  (`random`, a litter or nurse) are supported with the null `delta` held
+  fixed. `share` gives each window’s share of the trait variances;
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) have methods
+  for window scans.
+
 ## indri 1.0.0
 
 The genotype-by-environment scans remain experimental.

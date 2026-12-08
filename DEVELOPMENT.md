@@ -876,6 +876,41 @@ nothing and they cost four times "match"; a refitted "identical" scan took
 about five minutes. Caveats: few founders (favourable to haplotype tests),
 true `G` and `E`, and thresholds from 100 null scans.
 
+### Window scans on the Atchley F5/F6 growth data (2026-12-08)
+
+The four 2-week growth gains of 1891 F5/F6 mice, set up as the
+AntagonisticPleiotropy scans: LOCO GEMMA kinships, the nurse as a random
+effect, `G`, `E` and the nurse covariance from an asreml fit, windows of
+expected founder-haplotype sharing (six founders) centred on each of 3,680
+founder-probability positions (`ail/scan_growth_local.R` in that
+repository). Peaks are 20 cM clumps at FDR 5%, family-wise p < 0.05 / 523.
+
+| scan | FDR peaks | family-wise | founder-scan peaks recovered | minutes |
+|---|---|---|---|---|
+| founder scan (`indri_gwas_haplotypes()`) | 32 | 16 | | 11 |
+| window LRT, one position | 29 | 18 | 25 / 32 (15 / 16) | 8 |
+| window LRT, five positions | 28 | 18 | 24 / 32 (15 / 16) | 10 |
+| window score, five positions | 29 | 20 | 24 / 32 (15 / 16) | 10 |
+
+The window LRT's -log10 p correlates 0.97 with the founder scan's along the
+genome: with six founders the variance-component test and the 5-df fixed
+test say the same thing. Null traits drawn from the fitted model (`G` on the
+genome-wide kinship, nurse, `E`; no QTL), four draws:
+
+| kinship in the scan | test | rate 0.05 | rate 0.001 | family-wise peaks per draw |
+|---|---|---|---|---|
+| genome-wide | founder scan | 0.040 | 0.0004 | 0 |
+| genome-wide | window LRT | 0.032 | 0.0007 | 0 |
+| genome-wide | window score | 0.043 | 0.0019 | 0 |
+| LOCO | founder scan | 0.54 | 0.20 | 12-20 |
+| LOCO | window LRT | 0.57 | 0.26 | 13-19 |
+
+With the kinship that generated the traits the tests are calibrated (the
+score test slightly liberal in the far tail). Under LOCO the scanned
+chromosome's polygenic variance is signal, and every scan finds it; the
+window LRT a little more readily than the founder test. The help page says
+so.
+
 ### Real data: ratones (`ratones_G.R`, 2026-11-07)
 
 35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000
@@ -986,13 +1021,16 @@ abbreviations of the map are shared by two chromosomes.
 9. **A factor (horseshoe) prior for stanimal blocks** changes what G is
    estimated; not exposed.
 
-10. **Window scans (`indri_gwas_local()`) are a prototype.** Still to do:
+10. **Window scans (`indri_gwas_local()`) are experimental.** Still to do:
     agreement with the `cldla` pipeline on shared data and the same IBD
     matrices (single trait, `"refit"`); calibration and power with many
     founders or an outbred population, at realistic marker density, and with
     `fit_G()`'s `G`; a window covariance free of `G`'s shape; permutation or
-    simulation thresholds (the mixture null is conservative); LOCO for `A`;
-    the cost of rotating each window's loadings (`O(N^2 r)`) at large N.
+    simulation thresholds (the mixture null is conservative); `"refit"` with
+    random terms; a null for peak calling under LOCO, where a polygenic
+    background alone gives family-wise peaks (above); ARG-based window
+    relationships (local genealogies); the cost of rotating each window's
+    loadings (`O(N^2 r)`) at large N.
 
 ## Running studies
 

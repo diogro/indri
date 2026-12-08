@@ -81,7 +81,10 @@ An object of class \code{c("indri_gwas_local", "indri_gwas")}:
 \code{pvalues} (windows, or windows by traits), \code{stat} (the likelihood-ratio
 or score statistic), \code{tau} (the window variance relative to the
 polygenic one, per unit of the window's mean local relationship;
-\code{NA} for the score test), \code{delta} (the null \code{delta}, or per window with
+\code{NA} for the score test; it grows without bound when a trait has little
+polygenic variance), \code{share} (windows by traits: the window's share of
+each trait's variance at the estimate, the readable version of \code{tau}),
+\code{delta} (the null \code{delta}, or per window with
 \code{"refit"}), \code{rank} and \code{n_haplotypes} per window, \code{snp_info} (one row
 per window: middle marker, \code{start}, \code{end}), and the scan's settings.
 }
@@ -109,6 +112,17 @@ a variance on its boundary. The score statistic is referred to its
 weighted chi-square null by the moment matching of Liu, Tang and Zhang
 (2009). Both are approximations whose calibration in a given design should
 be checked, by permutation or simulation, before trusting small p-values.
+
+\strong{Relationship matrices.} The window test asks whether the window
+explains variance that \code{A} does not. With a leave-one-chromosome-out \code{A}
+(as from \code{\link[=indri_gemma_kinship]{indri_gemma_kinship()}}), the scanned chromosome's own polygenic
+variance is not in \code{A}, so a window test picks it up wherever the window
+tags it, as a SNP or founder scan does, and somewhat more readily: in
+traits drawn from a fitted polygenic model with no QTL in a mouse
+intercross, LOCO scans had about a quarter of the windows at p < 0.001,
+and the scans with the genome-wide \code{A} that generated the traits were
+calibrated. Read windows that pass a threshold under LOCO as regions with
+genetic variance, not necessarily single QTL.
 
 Each window costs an SVD of its loadings, their rotation by the
 eigenvectors of \code{A} (\verb{O(N^2 r)} for rank \code{r}), and, with the fixed
