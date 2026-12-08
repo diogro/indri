@@ -26,6 +26,7 @@ it, read `AGENTS.md` instead.
 | `R/gwas-methods.R` | `plot()` (ggplot2 Manhattan/QQ) and `summary()` for scans |
 | `R/gwas-haplotypes.R` | `indri_gwas_haplotypes()`: founder dosages tested jointly per position, reusing the scan rotation and nested fits of `gwas.R` |
 | `R/gwas-random.R` | scans with extra random effects (`random =` of `indri_gwas()` and `indri_gwas_haplotypes()`) and `indri_gls()`: the rotation plus a low-rank (Woodbury) update for `C_r (x) Z_r Z_r'`, REML `delta`, nested GLS tests |
+| `R/gwas-local.R` | `indri_gwas_local()` (experimental): window variance-component scans (cLDLA), window loadings from phased haplotypes, the Woodbury REML per window, the LRT and the score test |
 | `R/gemma.R` | `indri_gemma()`: GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as `indri_gwas`; `indri_gemma_kinship()` |
 | `R/mgp.R` | `indri_mgp()`: multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and Pavlicev 2016), the four SVD approaches with a truncated-PC or ridge inverse, GLS on `A`, permutations per dimension, k-fold and leave-one-out cross-validation |
 | `R/locus_G.R` | `indri_locus_G()`: G and D from per-locus effects, frequencies and LD (Melo, Marroig and Wolf 2019), biallelic or founder haplotypes |
@@ -358,6 +359,40 @@ update of the rotation, with the variance components fixed:
   quadratic form with one Cholesky factor of that width, so REML for `delta`
   stays cheap as well. `G`, `C_r` and `E` come from the null model and are
   held fixed for every marker; only `delta` is refitted.
+
+**Window variance-component scans** (`R/gwas-local.R`, experimental) test
+a variance, not a fixed effect: the variance explained by local haplotype
+sharing in a window of markers, beyond the polygenic background, as in
+combined linkage-disequilibrium and linkage analysis (cLDLA; the Popgen48
+`cldla` Nextflow pipeline runs it with blupf90+ or asreml, one trait and one
+full refit per window).
+
+- **The model:** `G (x) A + tau G (x) K_w + delta E (x) I`. The window term
+  has the trait covariance shape of `G`, so every test has one parameter and
+  the whitened traits stay independent: `V_c = diag(lambda d_c + delta) +
+  tau d_c Lt Lt'`, with `K_w = L L'` low rank and `Lt = Q' L`. One `r x r`
+  eigendecomposition per trait then makes each REML evaluation in `tau` cost
+  `O(P r J^2)`. A free window covariance would add `P(P+1)/2` parameters per
+  window; not tried.
+- **Parametrisation:** the search is over the window variance relative to
+  the residual one (`tau d / delta`, bounded), not over `tau`. With a trait
+  whose polygenic variance is near zero, `delta` and `tau` both run off to
+  infinity while their ratio stays finite; the first version bounded `tau`
+  and lost the signal on such traits.
+- **Centring is free:** REML sees `V` only through error contrasts, so terms
+  with `X` on either side do not change it. The loadings are projected off
+  `X` before use; `test-gwas-local.R` checks the result against a dense REML
+  with the uncentred `K_w`.
+- **Kernels:** `"identical"` (a random effect of the distinct haplotypes of
+  the window) and `"match"` (the proportion of matching alleles, weighted
+  towards the middle; positive semi-definite by construction, rank at most
+  window + 1). Neither is the IBD probability of cLDLA (Meuwissen and
+  Goddard's, computed by `cldla_snp`, a closed binary); such matrices enter
+  through `windows` as loadings.
+- **Tests:** a restricted LRT referred to the 50:50 mixture of 0 and
+  chi-square(1), with `delta` held (`"fixed"`) or refitted (`"refit"`, which
+  for one trait is cLDLA's full refit); and a variance-component score test
+  with Liu, Tang and Zhang's (2009) moment matching.
 
 The limmbo parity tests pass LIMIX's fitted `delta` (`log_delta.csv`): LIMIX
 grid-searches it (refined for the multi-trait test, not for the single-trait
@@ -802,6 +837,39 @@ but makes `G` three times too large and its correlation negative. Litter
 dummies inflate the test (lambda 1.19) and still lose power: the
 within-family `G` they leave is poorly estimated (rG 0.14).
 
+### Window variance-component scans (`local_vc_study.R`, 2026-12-07)
+
+16 founder haplotypes on two chromosomes of 400 markers, 10 generations of
+random mating (300 individuals), then 125 full-sib families of 4 (N = 500);
+three traits; A the genomic relationship of all markers, the true `G` and
+`E` in the scans; windows of 20 markers moved by 5 (154 windows, against 780
+SNPs). The QTL is not a marker: each founder haplotype has its own effect
+("multi") or the founders fall into two classes ("bi"); its share of the
+first trait's variance is H. 100 seeds per scenario; power is the share of
+seeds whose smallest p-value near the QTL passes the genome-wide 5%
+threshold of the null seeds (`results/local_vc_study_H*.csv`):
+
+| method | rate 0.05 | rate 0.001 | power H 0.10 multi / bi | power H 0.20 multi / bi | s per scan |
+|---|---|---|---|---|---|
+| window LRT, identical | 0.039 | 0.0004 | 0.43 / 0.44 | 0.92 / 0.92 | 12.5 |
+| window score, identical | 0.041 | 0.0006 | 0.37 / 0.34 | 0.88 / 0.88 | 11.6 |
+| window LRT, match | 0.038 | 0.0005 | 0.39 / 0.36 | 0.86 / 0.89 | 3.5 |
+| window LRT, match, refit | 0.041 | 0.0008 | (H 0.04 only) | | 18.8 |
+| window score, match | 0.045 | 0.0006 | 0.38 / 0.30 | 0.69 / 0.77 | 3.0 |
+| SNP scan (`indri_gwas()`) | 0.050 | 0.0011 | 0.20 / 0.19 | 0.59 / 0.56 | 0.4 |
+
+At H = 0.04 no method rose above the null (power 0.02-0.08). The window
+tests are slightly conservative (the mixture null, and windows that are part
+of `A`) and have about twice the SNP scan's power at matched genome-wide
+error, for the multi-allelic and the two-class QTL alike: the SNP scan has
+the smaller p-values at the QTL (median -log10 p 3.2 against 2.7 at H 0.10)
+but five times as many tests. Refitting `delta` changed little at H 0.04.
+The "identical" windows were close to full rank here (recombinant
+haplotypes are mostly distinct over 20 markers), so the low-rank update buys
+nothing and they cost four times "match"; a refitted "identical" scan took
+about five minutes. Caveats: few founders (favourable to haplotype tests),
+true `G` and `E`, and thresholds from 100 null scans.
+
 ### Real data: ratones (`ratones_G.R`, 2026-11-07)
 
 35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000
@@ -911,6 +979,14 @@ abbreviations of the map are shared by two chromosomes.
    permutations, `fdr` or a `fit_G_env()` fit.
 9. **A factor (horseshoe) prior for stanimal blocks** changes what G is
    estimated; not exposed.
+
+10. **Window scans (`indri_gwas_local()`) are a prototype.** Still to do:
+    agreement with the `cldla` pipeline on shared data and the same IBD
+    matrices (single trait, `"refit"`); calibration and power with many
+    founders or an outbred population, at realistic marker density, and with
+    `fit_G()`'s `G`; a window covariance free of `G`'s shape; permutation or
+    simulation thresholds (the mixture null is conservative); LOCO for `A`;
+    the cost of rotating each window's loadings (`O(N^2 r)`) at large N.
 
 ## Running studies
 

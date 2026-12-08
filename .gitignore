@@ -17,6 +17,7 @@ results/*
 !results/gwas_gxe_calibration_*.csv
 !results/shrinkage_G_*.csv
 !results/gwas_random_calibration.csv
+!results/local_vc_study_*.csv
 *.rds
 # test fixtures are data the suite needs
 !tests/testthat/fixtures/**/*.rds

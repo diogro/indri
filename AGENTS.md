@@ -29,6 +29,7 @@ studies behind every number quoted here.
 | SNP-by-environment interaction | `indri_gwas(..., gxe = "sex")`, with a `fit_G_env()` fit as `fit` |
 | A scan with a litter or nurse effect | `indri_gwas(..., fit = fitr, random = list(litter = litter))` |
 | Founder haplotypes of a multi-parent cross | `indri_gwas_haplotypes(Y, haplotypes, fit = fit, A = A)` |
+| Variance from local haplotype sharing, window by window (cLDLA; experimental) | `indri_gwas_local(Y, haplotypes, fit = fit, A = A, snp_info = info)` |
 | Many marker terms estimated jointly | `indri_gls(Y, X, fit = fit, A = A)` |
 | GEMMA's tests, with LOCO | `indri_gemma(Y, genotypes, loco = TRUE)` |
 | `G` implied by mapped loci | `indri_locus_G(scan, genotypes = genotypes)` |
