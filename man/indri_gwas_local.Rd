@@ -23,6 +23,8 @@ indri_gwas_local(
   background = c("fixed", "refit"),
   single_trait_variance = c("reml", "fit"),
   delta = NULL,
+  random = NULL,
+  random_cov = NULL,
   cores = 1L
 )
 }
@@ -66,6 +68,11 @@ matching alleles, weighted towards the middle of the window).}
 For one trait, \code{"refit"} refits every variance component, as cLDLA does.}
 
 \item{single_trait_variance, delta}{As for \code{\link[=indri_gwas]{indri_gwas()}}.}
+
+\item{random, random_cov}{Extra random effects (a litter, nurse or cage),
+as in \code{\link[=indri_gwas]{indri_gwas()}}: named lists of factors and of their trait
+covariances (or \code{fit$random}). Only with \code{background = "fixed"}. The
+window term is then tested against \verb{V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I}.}
 
 \item{cores}{Number of forked processes over windows (not on Windows).}
 }

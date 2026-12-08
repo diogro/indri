@@ -125,7 +125,7 @@
   q0 <- yy - sum(Xy * beta)
   n <- length(Ys) - P * J
   list(Dinv = Dinv, R = R, Ox = Ox, oy = oy, beta = drop(beta), q0 = q0,
-       XXinv = chol2inv(RX),
+       XXinv = chol2inv(RX), XX = XX, Xy = Xy, yy = yy,
        reml = 0.5 * (sum(log(D)) + 2 * sum(log(diag(R))) +
                        2 * sum(log(diag(RX))) + n * log(q0 / n)))
 }

@@ -149,3 +149,58 @@ test_that("windows follow chromosomes and the interface is checked", {
   expect_error(indri_gwas_local(s$Y, s$H[, 1, , drop = FALSE], G = s$G, E = s$E, A = s$A),
                "individuals by 2 by markers")
 })
+
+test_that("windows with a nurse effect match a dense REML fit", {
+  s <- sim_local(N = 80)
+  N <- nrow(s$Y); P <- ncol(s$Y)
+  nurse <- rep(seq_len(N / 8), each = 8)[sample(N)]
+  Zn <- outer(nurse, sort(unique(nurse)), "==") * 1
+  C <- 0.3 * diag(P) - 0.1 * (1 - diag(P)); dimnames(C) <- dimnames(s$G)
+  rnd <- list(nurse = nurse); rc <- list(nurse = C)
+  lrt <- indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, X = s$X, window = 10,
+                          step = 10, kernel = "match", random = rnd, random_cov = rc)
+  sco <- indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, X = s$X, window = 10,
+                          step = 10, kernel = "match", random = rnd, random_cov = rc,
+                          test = "score")
+  base <- kronecker(C, tcrossprod(Zn))
+  reml <- function(K, tau) {
+    V <- kronecker(s$G, s$A) + base + tau * kronecker(s$G, K) +
+      lrt$delta * kronecker(s$E, diag(N))
+    D <- kronecker(diag(P), s$X)
+    f <- dense_gls(c(s$Y), D, solve(V))
+    n <- N * P - ncol(D)
+    0.5 * (determinant(V)$modulus + determinant(f$A)$modulus + n * log(f$q / n))
+  }
+  V0 <- kronecker(s$G, s$A) + base + lrt$delta * kronecker(s$E, diag(N))
+  Vi <- solve(V0); D <- kronecker(diag(P), s$X)
+  Pm <- Vi - Vi %*% D %*% solve(crossprod(D, Vi %*% D), crossprod(D, Vi))
+  y <- c(s$Y); s2 <- drop(crossprod(y, Pm %*% y)) / (N * P - ncol(D))
+  hat <- s$X %*% solve(crossprod(s$X), t(s$X))
+  for (w in 1:3) {
+    K <- window_K(s$H, (w - 1) * 10 + 1:10, "match")
+    K <- K / mean(diag((diag(N) - hat) %*% K %*% (diag(N) - hat)))
+    dm <- max(eigen(solve(s$E, s$G), only.values = TRUE)$values)
+    o <- stats::optimize(function(lk) reml(K, exp(lk) * lrt$delta / dm), c(-15, 6), tol = 1e-9)
+    expect_equal(unname(lrt$stat[w]), max(0, 2 * (reml(K, 0) - o$objective)),
+                 tolerance = 1e-5)
+    GK <- kronecker(s$G, K)
+    expect_equal(unname(sco$stat[w]),
+                 drop(crossprod(y, Pm %*% GK %*% Pm %*% y)) / s2, tolerance = 1e-6)
+  }
+  # a zero nurse covariance gives the scan without random terms
+  z <- indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, X = s$X, window = 10,
+                        step = 10, kernel = "match", random = rnd,
+                        random_cov = list(nurse = C * 0))
+  plain <- indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, X = s$X, window = 10,
+                            step = 10, kernel = "match")
+  expect_equal(z$delta, plain$delta, tolerance = 1e-6)
+  expect_equal(unname(z$stat), unname(plain$stat), tolerance = 1e-5)
+  # single trait
+  st <- indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, X = s$X, window = 10,
+                         step = 10, kernel = "match", mode = "single_trait",
+                         random = rnd, random_cov = rc)
+  expect_equal(dim(st$pvalues), c(3L, P))
+  expect_error(indri_gwas_local(s$Y, s$H, G = s$G, E = s$E, A = s$A, window = 10,
+                                random = rnd, random_cov = rc, background = "refit"),
+               "background")
+})

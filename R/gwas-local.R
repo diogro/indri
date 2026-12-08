@@ -62,6 +62,11 @@
 #'   `"refit"` fits `delta` again with the window term (with `"lrt"` only).
 #'   For one trait, `"refit"` refits every variance component, as cLDLA does.
 #' @param single_trait_variance,delta As for [indri_gwas()].
+#' @param random,random_cov Extra random effects (a litter, nurse or cage),
+#'   as in [indri_gwas()]: named lists of factors and of their trait
+#'   covariances (or `fit$random`). Only with `background = "fixed"`. The
+#'   window term is then tested against `V = G (x) A + sum_r C_r (x) Z_r Z_r' +
+#'   delta E (x) I`.
 #' @param cores Number of forked processes over windows (not on Windows).
 #'
 #' @return An object of class `c("indri_gwas_local", "indri_gwas")`:
@@ -106,7 +111,8 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
                              test = c("lrt", "score"),
                              background = c("fixed", "refit"),
                              single_trait_variance = c("reml", "fit"),
-                             delta = NULL, cores = 1L) {
+                             delta = NULL, random = NULL, random_cov = NULL,
+                             cores = 1L) {
   call <- match.call()
   kernel <- match.arg(kernel)
   mode <- match.arg(mode)
@@ -146,6 +152,15 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   if (mode == "multi_trait" && (is.null(G) || is.null(E)))
     stop("The multi-trait scan needs `fit`, or `G` and `E`.", call. = FALSE)
   if (!is.null(delta)) delta <- .indri_gwas_delta(delta, mode, traits)
+  terms <- NULL
+  if (!is.null(random)) {
+    if (background == "refit")
+      stop("Extra random effects (`random`) need background = \"fixed\".", call. = FALSE)
+    if (is.null(G) || is.null(E))
+      stop("Extra random effects (`random`) need `G` and `E` (or an indri `fit`), ",
+           "in both modes.", call. = FALSE)
+    terms <- .indri_gwas_random_terms(random, random_cov %||% fit$random, traits, N)
+  }
 
   # ---- windows ----------------------------------------------------------------
   if (is.null(haplotypes) == is.null(windows))
@@ -186,7 +201,18 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   rot <- .indri_gwas_rotation(A)
   Xs <- .indri_gwas_rotate(rot$Q, X)
   hat <- X %*% solve(crossprod(X), t(X))
-  if (mode == "multi_trait") {
+  if (!is.null(terms)) {
+    groups <- if (mode == "multi_trait") {
+      list(.indri_local_random_group(Y, Xs, G, E, terms, rot, delta))
+    } else lapply(seq_len(P), function(c) {
+      one <- lapply(terms, function(tm) list(Z = tm$Z, C = tm$C[c, c, drop = FALSE]))
+      d_c <- if (!is.null(delta)) delta[c] else if (single_trait_variance == "fit") 1 else NULL
+      .indri_local_random_group(Y[, c, drop = FALSE], Xs, G[c, c, drop = FALSE],
+                                E[c, c, drop = FALSE], one, rot, d_c)
+    })
+    delta <- vapply(groups, `[[`, 0, "delta")
+    if (mode == "single_trait") names(delta) <- traits
+  } else if (mode == "multi_trait") {
     Lc <- .indri_gwas_chol(E, "E")
     Gw <- backsolve(Lc, t(backsolve(Lc, G, upper.tri = FALSE)), upper.tri = FALSE)
     eg <- eigen((Gw + t(Gw)) / 2, symmetric = TRUE)
@@ -216,7 +242,7 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
       list(Ys = Ys[, k, drop = FALSE], d = 1, delta = unname(delta[k])))
   }
   n_reml <- function(g) length(g$Ys) - ncol(g$Ys) * ncol(Xs)
-  for (j in seq_along(groups)) {
+  if (is.null(terms)) for (j in seq_along(groups)) {
     groups[[j]]$null <- .indri_local_null(groups[[j]]$Ys, Xs, rot$lambda,
                                           groups[[j]]$d, groups[[j]]$delta)
     groups[[j]]$n <- n_reml(groups[[j]])
@@ -266,7 +292,8 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
                  rank = stats::setNames(vapply(res, `[[`, 0L, "rank"), wnames),
                  n_haplotypes = stats::setNames(built$n_haplotypes, wnames),
                  snp_info = info, mode = mode, model = "lmm", test = test,
-                 background = background, kernel = if (!is.null(haplotypes)) kernel,
+                 background = background, random_terms = names(terms),
+                 kernel = if (!is.null(haplotypes)) kernel,
                  window = if (!is.null(haplotypes)) window, step = if (!is.null(haplotypes)) step,
                  traits = traits, n_individuals = N, df = 1L, call = call),
             class = c("indri_gwas_local", "indri_gwas"))
@@ -421,9 +448,15 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
 }
 
 .indri_local_test <- function(Lt, g, Xs, lambda, test, background) {
-  if (test == "score") return(.indri_local_score(Lt, g, Xs, lambda))
+  if (isTRUE(g$random)) {
+    rp <- .indri_local_random_pieces(Lt, g, Xs)
+    if (test == "score") return(.indri_local_random_score(rp, g))
+    pieces0 <- rp$pieces
+  } else {
+    if (test == "score") return(.indri_local_score(Lt, g, Xs, lambda))
+    pieces0 <- .indri_local_pieces(Lt, g$Ys, Xs, lambda, g$d, g$delta)
+  }
   n <- g$n
-  pieces0 <- .indri_local_pieces(Lt, g$Ys, Xs, lambda, g$d, g$delta)
   crit0 <- .indri_local_reml(pieces0, 0, n)
   # tau = k delta / max(d): k is the largest window variance relative to the
   # residual one over the whitened traits, which stays bounded when the
@@ -488,6 +521,77 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   }
   qx <- (q - c1) / sqrt(2 * c2) * sqrt(2) * a + l + dl
   stats::pchisq(qx, df = l, ncp = dl, lower.tail = FALSE)
+}
+
+# ---- extra random effects ------------------------------------------------------
+# With random terms (a nurse, a litter), the null covariance is
+#   V0 = D + W W'   (D diagonal after the rotation, W the random terms; see
+# gwas-random.R), which couples the whitened traits. The window then adds
+#   tau Lw Lw',  Lw = [e_c (x) sqrt(d_c) Lt]_c   (NP x Pr),
+# and the Woodbury identity is applied a second time, on V0: with
+# M = Lw' V0^-1 Lw = U diag(mu) U', every quadratic form under V0 + tau Lw Lw'
+# is the one under V0 minus a correction through U, as in the diagonal case.
+# V0^-1 acts through the null fit of gwas-random.R (one Cholesky factor R of
+# width P sum_r L_r), so each window costs O(N r P sum_r L_r) on top of the
+# rotation of its loadings.
+
+.indri_local_random_group <- function(Y, Xs, G, E, terms, rot, delta) {
+  L <- .indri_gwas_chol(E, "E")
+  Gw <- backsolve(L, t(backsolve(L, G, upper.tri = FALSE)), upper.tri = FALSE)
+  eg <- eigen((Gw + t(Gw)) / 2, symmetric = TRUE)
+  d <- pmax(eg$values, 0)
+  Tm <- backsolve(t(L), eg$vectors)
+  Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm)
+  Zt <- lapply(terms, function(tm) .indri_gwas_rotate(rot$Q, tm$Z))
+  Lc <- lapply(terms, function(tm) .indri_psd_factor(crossprod(Tm, tm$C %*% Tm)))
+  D_of <- function(dl) outer(rot$lambda, d) + dl
+  if (is.null(delta))
+    delta <- exp(stats::optimize(function(ld) .indri_lr_null(Ys, Xs, D_of(exp(ld)), Zt, Lc)$reml,
+                                 c(-12, 12), tol = 1e-9)$minimum)
+  D <- D_of(delta)
+  nl <- .indri_lr_null(Ys, Xs, D, Zt, Lc)
+  list(random = TRUE, Ys = Ys, d = d, delta = unname(delta), Zt = Zt, Lc = Lc, nl = nl,
+       n = length(Ys) - ncol(Ys) * ncol(Xs),
+       logdet0 = sum(log(D)) + 2 * sum(log(diag(nl$R))))
+}
+
+.indri_local_random_pieces <- function(Lt, g, Xs) {
+  P <- ncol(g$Ys); J <- ncol(Xs); r <- ncol(Lt); nl <- g$nl
+  Om <- do.call(cbind, lapply(seq_len(P), function(c)
+    backsolve(nl$R, .indri_lr_m(Lt * sqrt(g$d[c]), nl$Dinv[, c], c, g$Zt, g$Lc),
+              transpose = TRUE)))                                  # w x Pr
+  M <- -crossprod(Om)
+  Ly <- -drop(crossprod(Om, nl$oy))
+  LX <- -crossprod(Om, nl$Ox)                                      # Pr x PJ
+  for (c in seq_len(P)) {
+    if (g$d[c] <= 0) next
+    i <- (c - 1L) * r + seq_len(r)
+    LD <- Lt * nl$Dinv[, c]
+    M[i, i] <- M[i, i] + g$d[c] * crossprod(Lt, LD)
+    Ly[i] <- Ly[i] + sqrt(g$d[c]) * drop(crossprod(LD, g$Ys[, c]))
+    cols <- (c - 1L) * J + seq_len(J)
+    LX[i, cols] <- LX[i, cols] + sqrt(g$d[c]) * crossprod(LD, Xs)
+  }
+  M <- (M + t(M)) / 2
+  e <- eigen(M, symmetric = TRUE)
+  U <- e$vectors
+  list(pieces = list(list(d = 1, mu = pmax(e$values, 0), logD = g$logdet0,
+                          ay = drop(crossprod(U, Ly)), Ax = crossprod(U, LX),
+                          yy = nl$yy, Xy = nl$Xy, XX = nl$XX)),
+       M = M, Ly = Ly, LX = LX)
+}
+
+# Score test with random terms: Lw' P y = Ly - LX XX^-1 Xy, and the weights
+# are the eigenvalues of Lw' P Lw = M - LX XX^-1 LX'.
+.indri_local_random_score <- function(rp, g) {
+  nl <- g$nl
+  s2 <- nl$q0 / g$n
+  u <- rp$Ly - drop(rp$LX %*% (nl$XXinv %*% nl$Xy))
+  LPL <- rp$M - rp$LX %*% nl$XXinv %*% t(rp$LX)
+  nu <- eigen((LPL + t(LPL)) / 2, symmetric = TRUE, only.values = TRUE)$values
+  nu <- nu[nu > 1e-10 * max(nu)]
+  Q <- sum(u^2) / s2
+  list(stat = Q, p = .indri_liu_pvalue(Q, nu), tau = NA_real_, delta = g$delta)
 }
 
 # ---- methods -------------------------------------------------------------------

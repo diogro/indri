@@ -389,6 +389,12 @@ full refit per window).
   window + 1). Neither is the IBD probability of cLDLA (Meuwissen and
   Goddard's, computed by `cldla_snp`, a closed binary); such matrices enter
   through `windows` as loadings.
+- **Extra random effects:** with a nurse or litter term the null covariance
+  `V0 = D + W W'` couples the whitened traits, so the window update is
+  applied by a second Woodbury step on `V0`, through the Cholesky factor of
+  the null fit of `gwas-random.R`; `M = Lw' V0^-1 Lw` (`Pr x Pr`) is
+  decomposed once per window. Fixed background only. Checked against a dense
+  REML with the nurse term in `test-gwas-local.R`.
 - **Tests:** a restricted LRT referred to the 50:50 mixture of 0 and
   chi-square(1), with `delta` held (`"fixed"`) or refitted (`"refit"`, which
   for one trait is cLDLA's full refit); and a variance-component score test
