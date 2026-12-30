@@ -1,5 +1,28 @@
 # Changelog
 
+## indri 1.3.0
+
+The built-in REML engine is compiled, and
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) is up to
+30 times faster (2 times with 1000 individuals, where decomposing `A`
+takes most of the time).
+
+- The `"reml"` engine is compiled (C++ with Eigen). A four-trait block
+  of 300 individuals takes 0.2 ms instead of 22, one with 30 nurses 6 ms
+  instead of 127, and one with 3% of the values missing 2 ms instead
+  of 72. The estimates are the same. The blocks of a
+  [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) call
+  share one rotation of the data, start from moment estimates, and take
+  Newton steps in the covariances themselves, about three per complete
+  block. Blocks at a singular `G` or `E` are certified as converged more
+  often. Installing indri from source now needs a C++ compiler and the
+  RcppEigen package.
+- [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) is
+  faster around the block fits: the projection of `G`, the correlation
+  draws and the mixing of draws no longer loop over blocks or draws
+  entry by entry. With the default engine on one core, 24 traits take
+  0.4 seconds instead of 13, and 100 traits (2475 blocks) 5.5.
+
 ## indri 1.2.0
 
 A built-in REML engine, now the default of

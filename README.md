@@ -25,7 +25,7 @@ association scans**: one multi-trait test per SNP across all the traits, or
 trait-by-trait tests, in a linear mixed model, with optional dominance
 effects (`indri_gwas()`, [below](#association-scans)).
 
-> **Status (1.2.0):** validated on simulations of up to 35 traits;
+> **Status (1.3.0):** validated on simulations of up to 35 traits;
 > association scans calibrated at 10 and 30 traits; genotype-by-environment
 > scans (experimental) mildly conservative; window variance-component scans
 > (experimental) slightly conservative.

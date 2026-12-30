@@ -18,7 +18,7 @@ dominance effects
 ([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
 [below](#association-scans)).
 
-> **Status (1.2.0):** validated on simulations of up to 35 traits;
+> **Status (1.3.0):** validated on simulations of up to 35 traits;
 > association scans calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) mildly conservative;
 > window variance-component scans (experimental) slightly conservative.
@@ -35,8 +35,10 @@ dominance effects
 remotes::install_github("diogro/indri")
 ```
 
-That is all the default engine needs. The others need their own package
-or program:
+That is all the default engine needs. indri has compiled code, so
+installing it from source takes a C++ compiler (Rtools on Windows, the
+Xcode command line tools on a Mac). The other engines need their own
+package or program:
 
 | Engine | Package | Needs | Uncertainty |
 |----|----|----|----|
@@ -288,9 +290,9 @@ weight gains and one of the organ weights, precomputed (the fits take up
 to half an hour), and online at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and
-  priors**](https://diogro.github.io/indri/articles/indri-G.html):
-  sommer, asreml and stanimal on the same data, reading a fit, choosing
-  the LKJ prior, and `G` against `P`.
+  priors**](https://diogro.github.io/indri/articles/indri-G.html): reml,
+  asreml and stanimal on the same data, reading a fit, choosing the LKJ
+  prior, and `G` against `P`.
 - [**Genome scans for many
   traits**](https://diogro.github.io/indri/articles/indri-gwas.html):
   multi- and single-trait scans, thresholds and permutations, dominance,

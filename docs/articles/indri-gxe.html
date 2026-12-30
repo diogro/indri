@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -127,8 +127,8 @@ miss a few.</p>
 <span><span class="va">cores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"INDRI_VIGNETTE_CORES"</span>, <span class="st">"2"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="st">"cache"</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="st">"cache/fit_sommer.rds"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"cache/fit_sommer.rds"</span><span class="op">)</span> <span class="kw">else</span></span>
-<span>  <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"sommer"</span>, cores <span class="op">=</span> <span class="va">cores</span>, seed <span class="op">=</span> <span class="fl">1L</span>,</span>
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="st">"cache/fit_reml.rds"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"cache/fit_reml.rds"</span><span class="op">)</span> <span class="kw">else</span></span>
+<span>  <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"reml"</span>, cores <span class="op">=</span> <span class="va">cores</span>, seed <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>        progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">SEX</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -150,7 +150,9 @@ trait (a “character state”): <code>growth12:F</code> is observed in
 females, <code>growth12:M</code> in males. Its <code>G</code> holds the
 genetic covariance within each sex and between the sexes. The
 environment’s main effect is in the states’ own means, so the sex column
-of <code>X</code> is left out:</p>
+of <code>X</code> is left out. No mouse is observed in both sexes, a
+case the default <code>"reml"</code> engine does not fit, so
+<code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> uses sommer:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">X_env</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span> <span class="op">!=</span> <span class="st">"SEXM"</span><span class="op">]</span></span>
 <span><span class="va">fit_env</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G_env.html">fit_G_env</a></span><span class="op">(</span><span class="va">Y</span>, env <span class="op">=</span> <span class="va">d</span><span class="op">$</span><span class="va">SEX</span>, X <span class="op">=</span> <span class="va">X_env</span>, A <span class="op">=</span> <span class="va">A</span>, cores <span class="op">=</span> <span class="va">cores</span>,</span>
@@ -263,7 +265,7 @@ by the male indicator.</p>
 <span><span class="co">#&gt; 1                usual              1.560  1.00</span></span>
 <span><span class="co">#&gt; 2 environment-specific              1.284  1.03</span></span>
 <span><span class="va">time_env</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span></span>
-<span><span class="co">#&gt; [1] 28.049</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 24.273</span></span></code></pre></div>
 <p><code>pvalues_gxe</code> tests the interaction given the marker’s
 main effect, with nine degrees of freedom (one per trait);
 <code>pvalues</code> is the joint test of the main effect and the

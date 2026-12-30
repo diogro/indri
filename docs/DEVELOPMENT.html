@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,6 +90,8 @@
 <code>R/engine-stanimal.R</code>, <code>engine-sommer.R</code>, <code>engine-asreml.R</code>, <code>engine-wombat.R</code>, <code>engine-reml.R</code>
 </td>
 <td>the engines</td>
+</tr><tr><td><code>src/reml.cpp</code></td>
+<td>the fit of a <code>reml</code> block: likelihood, derivatives and optimiser (C++, Eigen headers from RcppEigen; <code>init.cpp</code> registers the routines)</td>
 </tr><tr><td><code>R/methods.R</code></td>
 <td>
 <code>print</code>, <code>summary</code>, <code>plot</code> for fits</td>
@@ -208,6 +210,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <span>  <span class="va">converged</span>,     <span class="co"># TRUE/FALSE (REML) or max Rhat (stanimal)</span></span>
 <span>  <span class="va">loglik</span>, <span class="va">time</span>   <span class="co"># where available</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<p>An engine can also have <code>prepare(Y, X, a_forms, control)</code>, for work that all the blocks share, and <code>fit_prepared(shared, cols, control)</code>, which fits the traits <code>cols</code> from what it returned. <code><a href="reference/fit_G.html">fit_G()</a></code> then uses these in place of <code>fit()</code> (the <code>reml</code> engine: the rotation by the eigenvectors of <code>A</code>).</p>
 <p><code>capabilities</code>: <code>draws</code>, <code>se</code>, <code>vcov</code> (logical), <code>a_form</code> (<code>"dense"</code>, <code>"inverse"</code>, <code>"sparse_inverse"</code>, <code>"eigen"</code>), <code>missing</code> (whether it handles gaps in <code>Y</code>), <code>random</code> (extra random effects; reml, sommer and asreml), and optionally <code>default_s</code>, <code>default_cooccurrence</code>, <code>default_cores</code> and <code>default_chains</code>. <strong>Capabilities are decided in the main process</strong>, not in <code>fit()</code>: PSOCK workers load the installed package and may not have new helpers.</p>
 <table style="width:100%;" class="table"><colgroup><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"></colgroup><thead><tr><th>engine</th>
 <th>estimator</th>
@@ -437,6 +440,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <div class="section level3">
 <h3 id="the-built-in-reml-engine-engine_remlr">The built-in REML engine (<code>engine_reml.R</code>)<a class="anchor" aria-label="anchor" href="#the-built-in-reml-engine-engine_remlr"></a></h3>
 <p>Whole <code><a href="reference/fit_G.html">fit_G()</a></code> runs of <code>reml</code> and sommer on the same 12 simulated traits and subsets (32-33 blocks, families of five), one core of an Apple laptop, single-threaded BLAS:</p>
+<p>(The <code>reml</code> timings in this section are of the first, pure R version of the engine; see <em>The compiled engine</em> below.)</p>
 <table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>N, h2</th>
 <th>seed</th>
 <th>seconds (reml / sommer)</th>
@@ -526,6 +530,58 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>5.5 / 1.3</td>
 </tr></tbody></table><p>Covariances agreed to 1e-4. On the Atchley F5/F6 growth traits (2133 mice, four traits, genomic <code>A</code>, 219 nurses, 247 gaps) the full model took 43 s, 15 of them for the eigendecomposition, and matched the asreml fit of the same model (38 minutes) to 1e-5 on <code>G</code>, the nurse covariance and <code>E</code>, and to 3e-6 on the standard errors of <code>G</code>. With the birth mother as a second random term (229 levels, nearly confounded with the nurse) it took 4 minutes.</p>
 <p>The engines share an estimand, so the accuracy and coverage measured for sommer below carry over; they were not measured again. In single blocks with a singular <code>G</code>, one of twelve differed from sommer by 0.04 in a covariance; the <code>reml</code> optimum was 1.0 log-likelihood units above sommer’s estimate (projected onto the positive semi-definite cone).</p>
+<p><strong>The compiled engine.</strong> Milliseconds per block, one core of an Apple M1 Pro, mean of 12 blocks (4 in the last row), genomic <code>A</code> unless noted. The new timings leave out the shared rotation, which the R version repeated per block:</p>
+<table class="table"><thead><tr><th>block</th>
+<th>R version</th>
+<th>compiled</th>
+<th>iterations (R / compiled)</th>
+</tr></thead><tbody><tr><td>4 traits, N 300</td>
+<td>22.5</td>
+<td>0.23</td>
+<td>15.8 / 3.0</td>
+</tr><tr><td>4 traits, N 1500</td>
+<td>45</td>
+<td>0.44</td>
+<td>5.2 / 2.0</td>
+</tr><tr><td>4 traits, N 300, families of ten</td>
+<td>10.8</td>
+<td>0.18</td>
+<td>6.8 / 2.5</td>
+</tr><tr><td>2 traits, N 300</td>
+<td>4.1</td>
+<td>0.10</td>
+<td>8.5 / 2.9</td>
+</tr><tr><td>6 traits, N 300</td>
+<td>121</td>
+<td>0.78</td>
+<td>23.8 / 3.3</td>
+</tr><tr><td>4 traits, N 300, 3% gaps</td>
+<td>72</td>
+<td>1.9</td>
+<td>17.2 / 4.6</td>
+</tr><tr><td>4 traits, N 300, 30 nurses</td>
+<td>127</td>
+<td>6.0</td>
+<td>14.9 / 6.4</td>
+</tr><tr><td>4 traits, N 300, 30 nurses, 5% gaps</td>
+<td>378</td>
+<td>15</td>
+<td>15.0 / 6.6</td>
+</tr><tr><td>4 traits, N 600, 15% gaps</td>
+<td>3686</td>
+<td>121</td>
+<td>7.0 / 5.8</td>
+</tr></tbody></table><p>What made the difference, and should be kept:</p>
+<ul><li>
+<em>Rotate once.</em> <code>engine$prepare()</code> and <code>engine$fit_prepared()</code> are optional parts of the engine contract: work the blocks share, and a fit from it.</li>
+<li>
+<em>Moment starting values</em> (<code>.indri_reml_moments()</code>), a step of Fisher scoring for all traits at once.</li>
+<li>
+<em>Steps in the covariances, not in their Cholesky factors.</em> The likelihood is nearly quadratic in the former, singular or not. The quadratic model is minimised over positive semi-definite matrices without touching the data.</li>
+<li>
+<em>The observed information</em>, exact for complete blocks. With gaps or random terms the average information is corrected by symmetric rank-one updates.</li>
+</ul><p>On 2161 random blocks (1 to 6 traits, 40 to 300 individuals, sibs, clones or genomic <code>A</code>, gaps, one or two random terms, singular <code>G</code> and <code>E</code>) the two versions ended within 1e-6 log-likelihood units of each other in all but 25. The compiled one was better in 17 and worse in 8, all of these 40 clones with gaps or a random term and a vanishing residual variance. It left 7 blocks uncertified, the R version 127.</p>
+<p><code><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">devtools::load_all()</a></code> and <code><a href="https://devtools.r-lib.org/reference/document.html" class="external-link">devtools::document()</a></code> compile without optimisation and leave the object files in <code>src/</code>, where <code>R CMD INSTALL .</code> picks them up. Install with <code>R CMD INSTALL --preclean .</code> after them, or the engine is slow.</p>
 </div>
 <div class="section level3">
 <h3 id="uncertainty-uncertainty_coverager">Uncertainty (<code>uncertainty_coverage.R</code>)<a class="anchor" aria-label="anchor" href="#uncertainty-uncertainty_coverager"></a></h3>

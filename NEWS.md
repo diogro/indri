@@ -1,4 +1,7 @@
-# indri (development version)
+# indri 1.3.0
+
+The built-in REML engine is compiled, and `fit_G()` is up to 30 times faster
+(2 times with 1000 individuals, where decomposing `A` takes most of the time).
 
 * The `"reml"` engine is compiled (C++ with Eigen). A four-trait block of 300
   individuals takes 0.2 ms instead of 22, one with 30 nurses 6 ms instead of

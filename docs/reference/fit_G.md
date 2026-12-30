@@ -246,10 +246,10 @@ colnames(Y) <- paste0("trait", seq_len(K))
 fit <- fit_G(Y, X = X, A = A, seed = 1)
 fit$corrG
 #>             trait1    trait2      trait3     trait4
-#> trait1  1.00000000 0.2808532 -0.01023112 -0.1706022
-#> trait2  0.28085319 1.0000000  0.49095382  0.3467921
-#> trait3 -0.01023112 0.4909538  1.00000000  0.5952414
-#> trait4 -0.17060217 0.3467921  0.59524143  1.0000000
+#> trait1  1.00000000 0.2808532 -0.01023113 -0.1706020
+#> trait2  0.28085321 1.0000000  0.49095356  0.3467919
+#> trait3 -0.01023113 0.4909536  1.00000000  0.5952412
+#> trait4 -0.17060205 0.3467919  0.59524124  1.0000000
 fit$coverage
 #>        trait1 trait2 trait3 trait4
 #> trait1      3      1      1      1
@@ -263,7 +263,7 @@ fit$diagnostics$converged
 G_std <- diag(1 / fit$y_sd) %*% fit$G %*% diag(1 / fit$y_sd)
 fit$sigma_G
 #>    trait1    trait2    trait3    trait4 
-#> 0.8009532 0.7918515 1.0072895 0.7211957 
+#> 0.8009532 0.7918515 1.0072894 0.7211957 
 
 # Pointwise correlation spread, not a joint interval.
 quantile(fit$corrG_draws[1, 2, ], c(0.025, 0.975))

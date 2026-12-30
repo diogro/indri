@@ -38,8 +38,8 @@ dir.create("cache", showWarnings = FALSE)
 
 ``` r
 
-fit <- if (file.exists("cache/fit_sommer.rds")) readRDS("cache/fit_sommer.rds") else
-  fit_G(Y, X = X, A = A, engine = "sommer", cores = cores, seed = 1L,
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
         progress = FALSE)
 table(d$SEX)
 #> 
@@ -61,7 +61,10 @@ treats each trait in each sex as its own trait (a “character state”):
 `growth12:F` is observed in females, `growth12:M` in males. Its `G`
 holds the genetic covariance within each sex and between the sexes. The
 environment’s main effect is in the states’ own means, so the sex column
-of `X` is left out:
+of `X` is left out. No mouse is observed in both sexes, a case the
+default `"reml"` engine does not fit, so
+[`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
+uses sommer:
 
 ``` r
 
@@ -195,7 +198,7 @@ data.frame(background = c("usual", "environment-specific"),
 #> 1                usual              1.560  1.00
 #> 2 environment-specific              1.284  1.03
 time_env[["elapsed"]]
-#> [1] 28.049
+#> [1] 24.273
 ```
 
 `pvalues_gxe` tests the interaction given the marker’s main effect, with

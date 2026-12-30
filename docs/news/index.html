@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,6 +58,13 @@
       <small>Source: <a href="https://github.com/diogro/indri/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.0" id="indri-130">indri 1.3.0<a class="anchor" aria-label="anchor" href="#indri-130"></a></h2>
+<p>The built-in REML engine is compiled, and <code><a href="../reference/fit_G.html">fit_G()</a></code> is up to 30 times faster (2 times with 1000 individuals, where decomposing <code>A</code> takes most of the time).</p>
+<ul><li>The <code>"reml"</code> engine is compiled (C++ with Eigen). A four-trait block of 300 individuals takes 0.2 ms instead of 22, one with 30 nurses 6 ms instead of 127, and one with 3% of the values missing 2 ms instead of 72. The estimates are the same. The blocks of a <code><a href="../reference/fit_G.html">fit_G()</a></code> call share one rotation of the data, start from moment estimates, and take Newton steps in the covariances themselves, about three per complete block. Blocks at a singular <code>G</code> or <code>E</code> are certified as converged more often. Installing indri from source now needs a C++ compiler and the RcppEigen package.</li>
+<li>
+<code><a href="../reference/fit_G.html">fit_G()</a></code> is faster around the block fits: the projection of <code>G</code>, the correlation draws and the mixing of draws no longer loop over blocks or draws entry by entry. With the default engine on one core, 24 traits take 0.4 seconds instead of 13, and 100 traits (2475 blocks) 5.5.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.0" id="indri-120">indri 1.2.0<a class="anchor" aria-label="anchor" href="#indri-120"></a></h2>
 <p>A built-in REML engine, now the default of <code><a href="../reference/fit_G.html">fit_G()</a></code>.</p>

@@ -22,6 +22,7 @@ rather than changing it, read `AGENTS.md` instead.
 | `R/a_forms.R` | forms of `A`: dense, inverse, sparse inverse, eigen |
 | `R/engines.R` | registry, `init` checks, normal draws from `vcov` |
 | `R/engine-stanimal.R`, `engine-sommer.R`, `engine-asreml.R`, `engine-wombat.R`, `engine-reml.R` | the engines |
+| `src/reml.cpp` | the fit of a `reml` block: likelihood, derivatives and optimiser (C++, Eigen headers from RcppEigen; `init.cpp` registers the routines) |
 | `R/methods.R` | `print`, `summary`, `plot` for fits |
 | `R/gwas.R` | [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md): rotation, REML `delta`, dominance, GxE, permutations and q-values; [`indri_effective_tests()`](https://diogro.github.io/indri/reference/indri_effective_tests.md) |
 | `R/gwas-methods.R` | [`plot()`](https://rdrr.io/r/graphics/plot.default.html) (ggplot2 Manhattan/QQ) and [`summary()`](https://rdrr.io/r/base/summary.html) for scans |
@@ -206,6 +207,13 @@ engine$fit(Y, X, a_forms, control) -> list(
   loglik, time   # where available
 )
 ```
+
+An engine can also have `prepare(Y, X, a_forms, control)`, for work that
+all the blocks share, and `fit_prepared(shared, cols, control)`, which
+fits the traits `cols` from what it returned.
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) then uses
+these in place of `fit()` (the `reml` engine: the rotation by the
+eigenvectors of `A`).
 
 `capabilities`: `draws`, `se`, `vcov` (logical), `a_form` (`"dense"`,
 `"inverse"`, `"sparse_inverse"`, `"eigen"`), `missing` (whether it
@@ -610,6 +618,9 @@ runs of `reml` and sommer on the same 12 simulated traits and subsets
 (32-33 blocks, families of five), one core of an Apple laptop,
 single-threaded BLAS:
 
+(The `reml` timings in this section are of the first, pure R version of
+the engine; see *The compiled engine* below.)
+
 | N, h2 | seed | seconds (reml / sommer) | uncertified blocks | largest difference in `corrG` |
 |----|----|----|----|----|
 | 300, 0.4 | 1 | 1.3 / 12.9 | 0 / 8 | 0.002 |
@@ -650,6 +661,52 @@ sommer below carry over; they were not measured again. In single blocks
 with a singular `G`, one of twelve differed from sommer by 0.04 in a
 covariance; the `reml` optimum was 1.0 log-likelihood units above
 sommer’s estimate (projected onto the positive semi-definite cone).
+
+**The compiled engine.** Milliseconds per block, one core of an Apple M1
+Pro, mean of 12 blocks (4 in the last row), genomic `A` unless noted.
+The new timings leave out the shared rotation, which the R version
+repeated per block:
+
+| block | R version | compiled | iterations (R / compiled) |
+|----|----|----|----|
+| 4 traits, N 300 | 22.5 | 0.23 | 15.8 / 3.0 |
+| 4 traits, N 1500 | 45 | 0.44 | 5.2 / 2.0 |
+| 4 traits, N 300, families of ten | 10.8 | 0.18 | 6.8 / 2.5 |
+| 2 traits, N 300 | 4.1 | 0.10 | 8.5 / 2.9 |
+| 6 traits, N 300 | 121 | 0.78 | 23.8 / 3.3 |
+| 4 traits, N 300, 3% gaps | 72 | 1.9 | 17.2 / 4.6 |
+| 4 traits, N 300, 30 nurses | 127 | 6.0 | 14.9 / 6.4 |
+| 4 traits, N 300, 30 nurses, 5% gaps | 378 | 15 | 15.0 / 6.6 |
+| 4 traits, N 600, 15% gaps | 3686 | 121 | 7.0 / 5.8 |
+
+What made the difference, and should be kept:
+
+- *Rotate once.* `engine$prepare()` and `engine$fit_prepared()` are
+  optional parts of the engine contract: work the blocks share, and a
+  fit from it.
+- *Moment starting values* (`.indri_reml_moments()`), a step of Fisher
+  scoring for all traits at once.
+- *Steps in the covariances, not in their Cholesky factors.* The
+  likelihood is nearly quadratic in the former, singular or not. The
+  quadratic model is minimised over positive semi-definite matrices
+  without touching the data.
+- *The observed information*, exact for complete blocks. With gaps or
+  random terms the average information is corrected by symmetric
+  rank-one updates.
+
+On 2161 random blocks (1 to 6 traits, 40 to 300 individuals, sibs,
+clones or genomic `A`, gaps, one or two random terms, singular `G` and
+`E`) the two versions ended within 1e-6 log-likelihood units of each
+other in all but 25. The compiled one was better in 17 and worse in 8,
+all of these 40 clones with gaps or a random term and a vanishing
+residual variance. It left 7 blocks uncertified, the R version 127.
+
+[`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html)
+and
+[`devtools::document()`](https://devtools.r-lib.org/reference/document.html)
+compile without optimisation and leave the object files in `src/`, where
+`R CMD INSTALL .` picks them up. Install with
+`R CMD INSTALL --preclean .` after them, or the engine is slow.
 
 ### Uncertainty (`uncertainty_coverage.R`)
 
