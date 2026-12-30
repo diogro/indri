@@ -37,8 +37,8 @@ dir.create("cache", showWarnings = FALSE)
 
 
 ``` r
-fit <- if (file.exists("cache/fit_sommer.rds")) readRDS("cache/fit_sommer.rds") else
-  fit_G(Y, X = X, A = A, engine = "sommer", cores = cores, seed = 1L,
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
         progress = FALSE)
 c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
 #>    mice  traits markers 
@@ -61,22 +61,22 @@ multi
 #> indri association scan: multi-trait LMM 
 #>   353 SNPs, 9 traits, 1548 individuals
 #>   null variance ratio delta: 0.997
-#>   smallest p-value: 5.16e-20
+#>   smallest p-value: 5.09e-20
 summary(multi, n = 8)
 #> indri association scan: multi-trait LMM 
 #>   353 SNPs tested
-#>   genomic inflation (lambda_gc): 2.318
+#>   genomic inflation (lambda_gc): 2.319
 #> 
 #> smallest p-values:
 #>            snp chrom    cM        bp   pos    pvalue
-#>      rs3683030     7 39.86  92968513 39.86 5.161e-20
-#>     rs13479385     7 38.13  87009942 38.13 6.253e-19
-#>      rs3722157     6 58.30 122444202 58.30 1.963e-18
-#>      rs6199136     6 70.18 140483280 70.18 8.818e-18
-#>     rs13479024     6 62.19 127614936 62.19 3.542e-17
-#>      rs6339546     6 64.45 133981207 64.45 1.653e-16
-#>  gnf07.056.997     7 27.70  56324216 27.70 5.551e-16
-#>    mCV23042866     6 54.62 117194262 54.62 5.887e-16
+#>      rs3683030     7 39.86  92968513 39.86 5.094e-20
+#>     rs13479385     7 38.13  87009942 38.13 6.179e-19
+#>      rs3722157     6 58.30 122444202 58.30 1.938e-18
+#>      rs6199136     6 70.18 140483280 70.18 8.711e-18
+#>     rs13479024     6 62.19 127614936 62.19 3.495e-17
+#>      rs6339546     6 64.45 133981207 64.45 1.634e-16
+#>  gnf07.056.997     7 27.70  56324216 27.70 5.491e-16
+#>    mCV23042866     6 54.62 117194262 54.62 5.820e-16
 ```
 
 `delta` is the ratio between `E` and `G` that the scan re-fits under the
@@ -149,7 +149,7 @@ permutation estimate of the false discovery rate:
 perm <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
                    n_permutations = 999L, fdr = 0.05, seed = 1L, cores = cores)
 perm$fdr_threshold
-#> [1] 0.02619424
+#> [1] 0.02617688
 sum(perm$qvalues_empirical <= 0.05)
 #> [1] 182
 ```

@@ -48,8 +48,8 @@ dir.create("cache", showWarnings = FALSE)
 
 
 ``` r
-fit <- if (file.exists("cache/fit_sommer.rds")) readRDS("cache/fit_sommer.rds") else
-  fit_G(Y, X = X, A = A, engine = "sommer", cores = cores, seed = 1L,
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
         progress = FALSE)
 dom <- if (file.exists("cache/scan_dominance.rds")) readRDS("cache/scan_dominance.rds") else
   indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
@@ -144,7 +144,7 @@ round(rbind(`loci G vs polygenic G` = compare(locus$G, fit$G),
             `loci D vs loci G` = compare(locus$D + diag(1e-8, nrow(locus$D)), locus$G)), 2)
 #>                       random_skewers krzanowski correlation_of_entries
 #> loci G vs polygenic G           0.79       0.75                   0.43
-#> loci D vs loci G                0.55       0.63                   0.34
+#> loci D vs loci G                0.56       0.63                   0.34
 ```
 
 Random skewers compares the responses of the two matrices to the same random

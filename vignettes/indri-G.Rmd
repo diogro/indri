@@ -10,7 +10,7 @@ vignette: >
 
 
 This vignette estimates the additive genetic covariance matrix **G** of nine
-growth traits in mice with each of indri's three engines, shows how to read a
+growth traits in mice with three of indri's engines, shows how to read a
 fit, and gives a rule for choosing the prior of the Bayesian engine. It was
 precomputed: the fits take from seconds (REML) to many minutes (stanimal).
 
@@ -20,13 +20,13 @@ A multivariate animal model on many traits is expensive: the number of
 parameters grows with the square of the number of traits, and fitting all of
 them at once is slow and often unstable. indri, following LiMMBo (Meyer et al.
 2018), fits many small animal models instead, each on a subset of the traits,
-so that every pair of traits is estimated in several subsets. It then averages
-the subset estimates of each covariance and projects the result onto the
+so that every pair of traits is in at least one subset. It then averages the
+subset estimates of each covariance and projects the result onto the
 positive semi-definite matrices, so that the assembled `G` is a covariance
 matrix. The small fit is done by a pluggable **engine**: `"reml"` (the default,
-built in), `"sommer"` and `"asreml"`, which are all REML, or `"stanimal"` (a
-Bayesian sampler). This vignette was computed with sommer, asreml and stanimal;
-`"reml"` gives the same estimates as the other REML engines.
+built in), `"sommer"`, `"asreml"` and `"wombat"`, which are all REML and
+maximise the same likelihood, or `"stanimal"` (a Bayesian sampler). This
+vignette uses reml, asreml and stanimal.
 
 ## The data
 
@@ -70,7 +70,8 @@ round(colMeans(Y), 2)
 ```
 
 One caveat before any fit: the full sibs also share a mother and a litter,
-and indri's models have one random effect, the additive one. Variance shared
+and the model fitted here has one random effect, the additive one (`random`
+adds others, such as a nurse or a litter). Variance shared
 by littermates (maternal effects, a common nest) therefore ends up partly in
 `G`. Some pups were cross-fostered, which separates the litter environment
 from the mother, but the model here does not use it. Read the `G` below as an
@@ -83,14 +84,14 @@ run in seconds:
 
 
 ``` r
-time_sommer <- system.time(
-  fit_sommer <- fit_G(Y, X = X, A = A, engine = "sommer", cores = cores,
-                      seed = 1L, progress = FALSE))
-fit_sommer
+time_reml <- system.time(
+  fit_reml <- fit_G(Y, X = X, A = A, engine = "reml", cores = cores,
+                    seed = 1L, progress = FALSE))
+fit_reml
 #> <indri fit>
 #>   traits:            9
 #>   individuals:       1548
-#>   engine:            sommer
+#>   engine:            reml
 #>   subsets:           16 of up to 4 traits
 #>   assembly:          ls (none weights)
 #>   pair coverage:     1 to 4
@@ -99,7 +100,7 @@ fit_sommer
 #> G (first entries):
 #>          growth12 growth23 growth34 growth45
 #> growth12    0.272    0.027    0.002    0.086
-#> growth23    0.027    0.803    0.234   -0.334
+#> growth23    0.027    0.804    0.234   -0.334
 #> growth34    0.002    0.234    0.648    0.109
 #> growth45    0.086   -0.334    0.109    0.997
 ```
@@ -131,7 +132,7 @@ time_stanimal <- system.time(
                         engine_args = stan_args, cores = cores, seed = 1L,
                         progress = FALSE))
 #> Warning: Several blocks failed to converge: 6 of 33 have rank-normalised
-#> split-Rhat >= 1.05 on G (max 1.15). The likelihood may not identify the genetic
+#> split-Rhat >= 1.05 on G (max 1.16). The likelihood may not identify the genetic
 #> correlations strongly enough with these data. Consider increasing the LKJ prior
 #> parameter, e.g. `engine_args = list(lkj_prior = 2)` (this fit used 1), which
 #> regularises the block correlations; longer chains do not help when block
@@ -140,38 +141,38 @@ time_stanimal <- system.time(
 
 
 ``` r
-fits <- list(sommer = fit_sommer, stanimal = fit_stanimal)
+fits <- list(reml = fit_reml, stanimal = fit_stanimal)
 if (has_asreml) fits <- c(fits[1], list(asreml = fit_asreml), fits[2])
-times <- c(sommer = time_sommer[["elapsed"]],
+times <- c(reml = time_reml[["elapsed"]],
            asreml = if (has_asreml) time_asreml[["elapsed"]],
            stanimal = time_stanimal[["elapsed"]])
 upper <- function(m) m[upper.tri(m)]
-agree <- vapply(fits, function(f) cor(upper(f$corrG), upper(fit_sommer$corrG)),
+agree <- vapply(fits, function(f) cor(upper(f$corrG), upper(fit_reml$corrG)),
                 numeric(1))
 data.frame(
   engine = names(fits),
   seconds = round(times[names(fits)]),
   blocks = vapply(fits, function(f) nrow(f$subsets), integer(1)),
   mean_abs_corrG = vapply(fits, function(f) mean(abs(upper(f$corrG))), numeric(1)),
-  corr_with_sommer = vapply(fits, function(f)
-    cor(upper(f$corrG), upper(fit_sommer$corrG)), numeric(1)),
+  corr_with_reml = vapply(fits, function(f)
+    cor(upper(f$corrG), upper(fit_reml$corrG)), numeric(1)),
   row.names = NULL)
-#>     engine seconds blocks mean_abs_corrG corr_with_sommer
-#> 1   sommer      17     16      0.1844255        1.0000000
-#> 2   asreml      27     16      0.1828312        0.9994066
-#> 3 stanimal    1076     33      0.1762084        0.9900802
+#>     engine seconds blocks mean_abs_corrG corr_with_reml
+#> 1     reml       8     16      0.1844450      1.0000000
+#> 2   asreml      28     16      0.1828312      0.9994078
+#> 3 stanimal    1140     33      0.1761950      0.9904858
 ```
 
 
 ``` r
 library(ggplot2)
 pairs <- do.call(rbind, lapply(names(fits)[-1], function(e)
-  data.frame(engine = e, sommer = upper(fit_sommer$corrG),
+  data.frame(engine = e, reml = upper(fit_reml$corrG),
              other = upper(fits[[e]]$corrG))))
-ggplot(pairs, aes(sommer, other)) +
+ggplot(pairs, aes(reml, other)) +
   geom_abline(linetype = "dashed", colour = "grey50") +
   geom_point() + facet_wrap(~ engine) + coord_equal() +
-  labs(x = "genetic correlation, sommer", y = "genetic correlation, other engine") +
+  labs(x = "genetic correlation, reml", y = "genetic correlation, other engine") +
   theme_minimal()
 ```
 
@@ -181,7 +182,7 @@ The two REML engines fit the same model by the same criterion and agree
 almost exactly (their genetic correlations correlate at
 0.999). stanimal's
 agree closely too (0.99), at
-18 minutes against seconds: it fits each
+19 minutes against seconds: it fits each
 pair in three blocks (33 here, against
 16 for REML) and samples each with four chains.
 Its correlations are a little closer to zero, the pull of the prior,
@@ -215,7 +216,7 @@ uncertainty of `G` is the point.
 
 
 ``` r
-round(fit_sommer$corrG, 2)
+round(fit_reml$corrG, 2)
 #>           growth12 growth23 growth34 growth45 growth56 growth67 growth78
 #> growth12      1.00     0.06     0.01     0.16     0.38     0.07     0.12
 #> growth23      0.06     1.00     0.32    -0.37     0.07    -0.09     0.05
@@ -236,27 +237,27 @@ round(fit_sommer$corrG, 2)
 #> growth78      0.07      0.23
 #> growth89      1.00      0.18
 #> growth910     0.18      1.00
-round(sqrt(diag(fit_sommer$G)), 2)     # genetic standard deviations, in grams
+round(sqrt(diag(fit_reml$G)), 2)     # genetic standard deviations, in grams
 #>  growth12  growth23  growth34  growth45  growth56  growth67  growth78  growth89 
 #>      0.52      0.90      0.81      1.00      0.64      0.61      0.53      0.55 
 #> growth910 
 #>      0.55
-summary(fit_sommer)$min_eigenvalue
-#> [1] 0.1430837
-fit_sommer$diagnostics$n_unconverged
+summary(fit_reml)$min_eigenvalue
+#> [1] 0.1430734
+fit_reml$diagnostics$n_unconverged
 #> [1] 0
 ```
 
 - `G` and `sigma_G` are in the units of the traits (grams, and grams
   squared); `corrG` holds the genetic correlations.
-- Every pair of traits is estimated in several distinct blocks
+- Every pair of traits is estimated in one or more distinct blocks
   (`fit$coverage`); `G_bar` is their plain average, and `G` its projection
   onto the covariance matrices. The difference shows how much the
   projection had to change:
 
 
 ``` r
-round(max(abs(fit_sommer$G - fit_sommer$G_bar)), 3)
+round(max(abs(fit_reml$G - fit_reml$G_bar)), 3)
 #> [1] 0
 ```
 
@@ -266,17 +267,17 @@ round(max(abs(fit_sommer$G - fit_sommer$G_bar)), 3)
 
 
 ``` r
-lo <- apply(fit_sommer$corrG_draws, 1:2, quantile, 0.025)
-hi <- apply(fit_sommer$corrG_draws, 1:2, quantile, 0.975)
+lo <- apply(fit_reml$corrG_draws, 1:2, quantile, 0.025)
+hi <- apply(fit_reml$corrG_draws, 1:2, quantile, 0.975)
 data.frame(pair = c("growth12-growth23", "growth34-growth45", "growth12-growth910"),
-           estimate = round(c(fit_sommer$corrG[1, 2], fit_sommer$corrG[3, 4],
-                              fit_sommer$corrG[1, 9]), 2),
+           estimate = round(c(fit_reml$corrG[1, 2], fit_reml$corrG[3, 4],
+                              fit_reml$corrG[1, 9]), 2),
            lower = round(c(lo[1, 2], lo[3, 4], lo[1, 9]), 2),
            upper = round(c(hi[1, 2], hi[3, 4], hi[1, 9]), 2))
 #>                 pair estimate lower upper
 #> 1  growth12-growth23     0.06 -0.14  0.23
-#> 2  growth34-growth45     0.14 -0.05  0.33
-#> 3 growth12-growth910     0.06 -0.17  0.29
+#> 2  growth34-growth45     0.14 -0.06  0.33
+#> 3 growth12-growth910     0.06 -0.15  0.29
 ```
 
 - `diagnostics` lists the blocks that did not converge: for the REML
@@ -320,19 +321,19 @@ for (eta in c(2, 4)) {
 ``` r
 width <- function(f) mean(upper(apply(f$corrG_draws, 1:2, quantile, 0.975) -
                                   apply(f$corrG_draws, 1:2, quantile, 0.025)))
-slope <- function(f) unname(coef(lm(upper(f$corrG) ~ upper(fit_sommer$corrG)))[2])
+slope <- function(f) unname(coef(lm(upper(f$corrG) ~ upper(fit_reml$corrG)))[2])
 data.frame(
   lkj_prior = names(lkj_fits),
   blocks_not_mixing = vapply(lkj_fits, function(f) f$diagnostics$n_unconverged, numeric(1)),
   max_rhat = round(vapply(lkj_fits, function(f) f$diagnostics$max_rhat, numeric(1)), 3),
   mean_abs_corrG = round(vapply(lkj_fits, function(f) mean(abs(upper(f$corrG))), numeric(1)), 3),
-  slope_on_sommer = round(vapply(lkj_fits, slope, numeric(1)), 2),
+  slope_on_reml = round(vapply(lkj_fits, slope, numeric(1)), 2),
   interval_width = round(vapply(lkj_fits, width, numeric(1)), 2),
   row.names = NULL)
-#>   lkj_prior blocks_not_mixing max_rhat mean_abs_corrG slope_on_sommer
-#> 1         1                 6    1.154          0.176            0.93
-#> 2         2                 6    1.152          0.171            0.90
-#> 3         4                 6    1.145          0.162            0.87
+#>   lkj_prior blocks_not_mixing max_rhat mean_abs_corrG slope_on_reml
+#> 1         1                 6    1.155          0.176          0.92
+#> 2         2                 6    1.151          0.171          0.90
+#> 3         4                 6    1.145          0.162          0.87
 #>   interval_width
 #> 1           0.38
 #> 2           0.37
@@ -342,12 +343,12 @@ data.frame(
 
 ``` r
 lkj_pairs <- do.call(rbind, lapply(names(lkj_fits), function(eta)
-  data.frame(lkj = paste("LKJ", eta), sommer = upper(fit_sommer$corrG),
+  data.frame(lkj = paste("LKJ", eta), reml = upper(fit_reml$corrG),
              stanimal = upper(lkj_fits[[eta]]$corrG))))
-ggplot(lkj_pairs, aes(sommer, stanimal)) +
+ggplot(lkj_pairs, aes(reml, stanimal)) +
   geom_abline(linetype = "dashed", colour = "grey50") +
   geom_point() + facet_wrap(~ lkj) + coord_equal() +
-  labs(x = "genetic correlation, sommer (REML)",
+  labs(x = "genetic correlation, reml",
        y = "genetic correlation, stanimal") +
   theme_minimal()
 ```
@@ -356,21 +357,21 @@ ggplot(lkj_pairs, aes(sommer, stanimal)) +
 
 A slope below 1 against the REML estimates is the prior's shrinkage. With
 1548 mice the data dominate: from LKJ(1) to LKJ(4) the slope drops
-only from 0.93 to
+only from 0.92 to
 0.87 and the intervals barely narrow. As
-many blocks fail to mix under every prior (six of 33); under LKJ(1) they
+many blocks fail to mix under every prior (6 of 33); under LKJ(1) they
 are:
 
 
 ``` r
 fit_stanimal$diagnostics$unconverged
 #>   block                                  traits     rhat divergences
-#> 1     5  growth23, growth34, growth67, growth78 1.056629           0
-#> 2     9 growth23, growth34, growth56, growth910 1.065716           0
-#> 3    11  growth12, growth34, growth45, growth56 1.070626           0
-#> 4    16  growth23, growth45, growth56, growth89 1.154291           0
-#> 5    30  growth45, growth67, growth78, growth89 1.106724           0
-#> 6    33 growth23, growth45, growth67, growth910 1.130273           0
+#> 1     5  growth23, growth34, growth67, growth78 1.054681           0
+#> 2     9 growth23, growth34, growth56, growth910 1.066119           0
+#> 3    11  growth12, growth34, growth45, growth56 1.069225           0
+#> 4    16  growth23, growth45, growth56, growth89 1.155115           0
+#> 5    30  growth45, growth67, growth78, growth89 1.105448           0
+#> 6    33 growth23, growth45, growth67, growth910 1.125964           0
 ```
 
 A stronger prior does not reduce their number, so here the prior is not what
@@ -386,7 +387,7 @@ the 35-trait data above, the prior matters much more. The rule of thumb:
    prior, keep it and report it: the correlations are shrunk towards zero
    accordingly. If nothing changes, as here, the prior is not the problem:
    run longer chains, or rely on REML for those pairs.
-3. **Compare with a REML engine.** sommer takes seconds; a stanimal fit far
+3. **Compare with REML.** The default engine takes seconds; a stanimal fit far
    from it, beyond what the prior's shrinkage explains, is worth a second
    look.
 
@@ -398,7 +399,7 @@ options(rgl.useNULL = TRUE)
 suppressPackageStartupMessages(library(evolqg))
 resid <- lm.fit(X, Y)$residuals
 P <- crossprod(resid) / (nrow(Y) - ncol(X))
-G <- fit_sommer$G
+G <- fit_reml$G
 data.frame(
   comparison = c("random skewers", "Krzanowski (first 4 PCs)", "Mantel (correlations)"),
   similarity = round(c(RandomSkewers(G, P)[[1]],
@@ -411,7 +412,7 @@ data.frame(
 integration <- c(G = CalcEigenVar(cov2cor(G)), P = CalcEigenVar(cov2cor(P)))
 integration
 #>          G          P 
-#> 0.04903135 0.01478441
+#> 0.04903730 0.01478441
 ```
 
 `G` and the phenotypic covariance `P` point the same way (random skewers
@@ -426,7 +427,7 @@ variation alone.
 
 ## Summary
 
-- The three engines estimate the same `G`; sommer and asreml agree closely
+- The three engines estimate the same `G`; reml and asreml agree closely
   and take seconds, stanimal takes much longer and gives posterior draws.
 - Start stanimal at LKJ(1). Raise the prior for blocks that do not mix
   only if that makes them mix; with many individuals, as here, it changes

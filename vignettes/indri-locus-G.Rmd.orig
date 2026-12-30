@@ -34,8 +34,8 @@ the `G` and `D` the loci imply.
 ```
 
 ```{r inputs}
-fit <- if (file.exists("cache/fit_sommer.rds")) readRDS("cache/fit_sommer.rds") else
-  fit_G(Y, X = X, A = A, engine = "sommer", cores = cores, seed = 1L,
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
         progress = FALSE)
 dom <- if (file.exists("cache/scan_dominance.rds")) readRDS("cache/scan_dominance.rds") else
   indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,

@@ -31,8 +31,8 @@ they miss a few.
 ```
 
 ```{r fit}
-fit <- if (file.exists("cache/fit_sommer.rds")) readRDS("cache/fit_sommer.rds") else
-  fit_G(Y, X = X, A = A, engine = "sommer", cores = cores, seed = 1L,
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
         progress = FALSE)
 table(d$SEX)
 table(tapply(d$SEX, d$FAMILY, function(s) length(unique(s))))
@@ -47,7 +47,8 @@ what make the genetic covariance between the sexes estimable.
 state"): `growth12:F` is observed in females, `growth12:M` in males. Its `G`
 holds the genetic covariance within each sex and between the sexes. The
 environment's main effect is in the states' own means, so the sex column of
-`X` is left out:
+`X` is left out. No mouse is observed in both sexes, a case the default
+`"reml"` engine does not fit, so `fit_G_env()` uses sommer:
 
 ```{r fit-env}
 X_env <- X[, colnames(X) != "SEXM"]

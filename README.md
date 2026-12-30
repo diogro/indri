@@ -272,7 +272,7 @@ weight gains and one of the organ weights, precomputed (the fits take up to
 half an hour), and online at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and priors**](https://diogro.github.io/indri/articles/indri-G.html):
-  sommer, asreml and stanimal on the same data, reading a fit, choosing the
+  reml, asreml and stanimal on the same data, reading a fit, choosing the
   LKJ prior, and `G` against `P`.
 - [**Genome scans for many traits**](https://diogro.github.io/indri/articles/indri-gwas.html):
   multi- and single-trait scans, thresholds and permutations, dominance,

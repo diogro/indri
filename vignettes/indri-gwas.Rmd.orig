@@ -23,8 +23,8 @@ dominance. It uses the `G` and `E` estimated in the vignette
 ```
 
 ```{r fit}
-fit <- if (file.exists("cache/fit_sommer.rds")) readRDS("cache/fit_sommer.rds") else
-  fit_G(Y, X = X, A = A, engine = "sommer", cores = cores, seed = 1L,
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
         progress = FALSE)
 c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
 ```
