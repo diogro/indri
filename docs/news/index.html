@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,6 +58,14 @@
       <small>Source: <a href="https://github.com/diogro/indri/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.2.0" id="indri-120">indri 1.2.0<a class="anchor" aria-label="anchor" href="#indri-120"></a></h2>
+<p>A built-in REML engine, now the default of <code><a href="../reference/fit_G.html">fit_G()</a></code>.</p>
+<ul><li>
+<strong><code><a href="../reference/fit_G.html">fit_G()</a></code> uses the new <code>"reml"</code> engine by default</strong>, instead of <code>"stanimal"</code>. The same call now gives REML estimates, with intervals from their sampling distribution in place of posterior draws, and fits each pair of traits in at least one block instead of three. It needs no other package. In simulated scans of 300 individuals it was calibrated and had slightly more power than stanimal (DEVELOPMENT.md). <code>engine = "stanimal"</code> gives the previous behaviour. Traits never observed in the same individual need another engine. <code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> keeps <code>"sommer"</code>. <code><a href="../reference/indri_engine.html">indri_engine()</a></code> without a name returns the <code>"reml"</code> engine too, and <code><a href="../reference/indri_engine.html">indri_engines()</a></code> lists it first.</li>
+<li>
+<code>fit_G(engine = "reml")</code>: a built-in REML engine that needs no other package. It rotates the data by the eigenvectors of <code>A</code>, which makes the individuals independent, and gives the estimates and standard errors of sommer and asreml: whole fits of 12 traits took 1 to 3 seconds against 13 to 29 with sommer. Every block of those fits was certified as converged, singular ones included. Extra random effects (<code>random</code>, a nurse or litter) and gaps in <code>Y</code> are handled exactly. A four-trait model of 2133 mice with a genomic <code>A</code>, 219 nurses and 247 gaps took 43 seconds, and matched asreml’s covariances to 1e-5. <code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> refuses the engine.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.0" id="indri-110">indri 1.1.0<a class="anchor" aria-label="anchor" href="#indri-110"></a></h2>
 <p>Window variance-component scans (experimental).</p>

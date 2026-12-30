@@ -16,7 +16,7 @@ fit_G(
   s = NULL,
   min_cooccurrence = NULL,
   subsets = NULL,
-  engine = "stanimal",
+  engine = "reml",
   engine_args = list(),
   random = NULL,
   assembly = c("ls", "average"),
@@ -64,12 +64,12 @@ fit_G(
 - min_cooccurrence:
 
   Minimum number of distinct subsets every trait pair must appear in.
-  The default depends on the engine: 3 for `"stanimal"`, 1 for the REML
-  engines, where three distinct contexts per pair measured no better
-  than one (same accuracy and interval coverage at half the cost).
-  Identical subsets are never repeated, since a pair estimated twice in
-  the same trait context adds nothing, so the value is capped at what
-  the block width allows (1 for two-trait blocks).
+  The default depends on the engine: 1 for the REML engines and 3 for
+  `"stanimal"`. For REML, three distinct contexts per pair measured no
+  better than one (same accuracy and interval coverage at half the
+  cost). Identical subsets are never repeated, since a pair estimated
+  twice in the same trait context adds nothing, so the value is capped
+  at what the block width allows (1 for two-trait blocks).
 
 - subsets:
 
@@ -78,10 +78,12 @@ fit_G(
 
 - engine:
 
-  Block engine: `"stanimal"` (Bayesian, posterior draws, models gaps in
-  `Y`), `"sommer"`, `"asreml"` or `"wombat"` (REML, with uncertainty
-  from each block's sampling covariance; much faster for large N).
-  `"wombat"` runs the external WOMBAT program; see
+  Block engine. `"reml"` (the default) is built in: REML, with
+  uncertainty from each block's sampling covariance. `"sommer"`,
+  `"asreml"` and `"wombat"` (an external program) maximise the same
+  likelihood with other software. `"stanimal"` is Bayesian and gives
+  posterior draws; it needs CmdStan and takes much longer, and suits
+  small samples or a `G` that is itself the result. See
   [`indri_engine()`](https://diogro.github.io/indri/reference/indri_engine.md).
 
 - engine_args:
@@ -95,7 +97,8 @@ fit_G(
   such as `list(nurse = nurse_id, dam = mother_id)`. Each term gets its
   own unstructured trait covariance, `C_r (x) Z_r Z_r'`, next to
   `G (x) A` and the residual. Missing levels count as unshared (one
-  level per individual). Needs the `"sommer"` or `"asreml"` engine.
+  level per individual). Needs the `"reml"`, `"sommer"` or `"asreml"`
+  engine.
 
 - assembly:
 
@@ -117,10 +120,13 @@ fit_G(
   observed value and lets the engine handle the gaps: stanimal
   integrates them out, and the REML engines use each individual's
   observed traits (a missing value is one missing record, not a missing
-  individual). `"complete_block"` drops incomplete individuals once,
-  before subsetting; it discards information (with 15% of values missing
-  at random, a third of the individuals and about 20% wider standard
-  errors).
+  individual). The time of a `"reml"` block grows with the cube of its
+  number of gaps: with thousands of them, try `"sommer"`. It also
+  refuses traits never observed in the same individual (a trait of each
+  sex, say), which the other engines fit. `"complete_block"` drops
+  incomplete individuals once, before subsetting; it discards
+  information (with 15% of values missing at random, a third of the
+  individuals and about 20% wider standard errors).
 
 - spread:
 
@@ -144,11 +150,11 @@ fit_G(
   seat) the default drops to 1 and the blocks are fitted in-session. Use
   `cores = 1` with a single-seat licence; more workers than free seats
   stop with a licence error. The budget is divided between blocks and
-  chains: a block fit supplies `chains` processes by default (four for
-  `"stanimal"`, its own default), so `cores = 4` with the default engine
-  arguments runs one block at a time with four chains in parallel, while
-  `cores = 4` with `engine_args = list(chains = 1)` runs four blocks at
-  once. `chains` is never changed here; only how many run concurrently.
+  chains: a REML block uses one process, so `cores = 4` fits four blocks
+  at once. A `"stanimal"` block uses one per chain (four by default), so
+  `cores = 4` runs one block at a time with four chains in parallel, or
+  four blocks at once with `engine_args = list(chains = 1)`. `chains` is
+  never changed here; only how many run concurrently.
 
 - n_draws:
 
@@ -222,98 +228,50 @@ genetic association studies. bioRxiv, preprint.
 ## Examples
 
 ``` r
-# \donttest{
-# This example fits six small Stan models and needs stanimal and CmdStan.
-if (requireNamespace("stanimal", quietly = TRUE) &&
-    requireNamespace("cmdstanr", quietly = TRUE) &&
-    !is.na(cmdstanr::cmdstan_version(error_on_NA = FALSE))) {
-  K <- 4L
-  N <- 60L
-  # Twelve families of five full siblings.
-  A <- kronecker(diag(12), matrix(0.5, 5, 5))
-  diag(A) <- 1
-  G_true <- matrix(0.2, K, K)
-  diag(G_true) <- 0.8
-  E_true <- diag(0.6, K)
-  X <- cbind(intercept = 1, group = rep(c(0, 1), length.out = N))
-  genetic <- t(chol(A)) %*% matrix(rnorm(N * K), N, K) %*% chol(G_true)
-  residual <- matrix(rnorm(N * K), N, K) %*% chol(E_true)
-  Y <- genetic + residual + X[, "group"] %o% c(0.2, -0.2, 0.1, 0)
-  colnames(Y) <- paste0("trait", seq_len(K))
+set.seed(1)
+K <- 4L
+N <- 300L
+# Sixty families of five full siblings.
+A <- kronecker(diag(60), matrix(0.5, 5, 5))
+diag(A) <- 1
+G_true <- matrix(0.2, K, K)
+diag(G_true) <- 0.8
+E_true <- diag(0.6, K)
+X <- cbind(intercept = 1, group = rep(c(0, 1), length.out = N))
+genetic <- t(chol(A)) %*% matrix(rnorm(N * K), N, K) %*% chol(G_true)
+residual <- matrix(rnorm(N * K), N, K) %*% chol(E_true)
+Y <- genetic + residual + X[, "group"] %o% c(0.2, -0.2, 0.1, 0)
+colnames(Y) <- paste0("trait", seq_len(K))
 
-  # These short chains are for a quick example, not reliable inference.
-  # For real work, use more chains and iterations and check diagnostics.
-  fit <- fit_G(Y, X = X, A = A, subsets = t(utils::combn(K, 2)),
-               engine = "stanimal", cores = 1,
-               engine_args = list(chains = 2, iter = 400,
-                                  refresh = 0, show_messages = FALSE))
-  fit$corrG
-  fit$coverage
-  fit$diagnostics
+fit <- fit_G(Y, X = X, A = A, seed = 1)
+fit$corrG
+#>             trait1    trait2      trait3     trait4
+#> trait1  1.00000000 0.2808532 -0.01023112 -0.1706022
+#> trait2  0.28085319 1.0000000  0.49095382  0.3467921
+#> trait3 -0.01023112 0.4909538  1.00000000  0.5952414
+#> trait4 -0.17060217 0.3467921  0.59524143  1.0000000
+fit$coverage
+#>        trait1 trait2 trait3 trait4
+#> trait1      3      1      1      1
+#> trait2      1      3      1      1
+#> trait3      1      1      3      1
+#> trait4      1      1      1      3
+fit$diagnostics$converged
+#> [1] TRUE
 
-  # G is in the units of Y; the standardised-scale estimate, if needed:
-  G_std <- diag(1 / fit$y_sd) %*% fit$G %*% diag(1 / fit$y_sd)
-  fit$sigma_G
+# G is in the units of Y; the standardised-scale estimate, if needed:
+G_std <- diag(1 / fit$y_sd) %*% fit$G %*% diag(1 / fit$y_sd)
+fit$sigma_G
+#>    trait1    trait2    trait3    trait4 
+#> 0.8009532 0.7918515 1.0072895 0.7211957 
 
-  # Pointwise correlation spread, not a joint posterior interval.
-  quantile(fit$corrG_draws[1, 2, ], c(0.025, 0.975))
-}
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 209, column 4 to column 45)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
-#> Chain 1 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 1 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 1 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 1 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 1 
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
-#> Chain 1 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 1 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 1 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 1 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 1 
-#> Chain 1 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 1 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 1 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 1 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 1 
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
-#> Chain 1 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 1 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 1 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 1 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 1 
-#> Chain 2 Informational Message: The current Metropolis proposal is about to be rejected because of the following issue:
-#> Chain 2 Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '/var/folders/ph/fmqmjzln2h15bm5bstsgpng80000gn/T/RtmpDmKWl7/model-175bd6da677d7.stan', line 207, column 2 to column 43)
-#> Chain 2 If this warning occurs sporadically, such as for highly constrained variable types like covariance matrices, then the sampler is fine,
-#> Chain 2 but if this warning occurs often then your model may be either severely ill-conditioned or misspecified.
-#> Chain 2 
+# Pointwise correlation spread, not a joint interval.
+quantile(fit$corrG_draws[1, 2, ], c(0.025, 0.975))
 #>       2.5%      97.5% 
-#> -0.6590653  0.9108255 
-# }
+#> -0.2451124  0.7509088 
+
+if (FALSE) { # \dontrun{
+# A posterior instead: needs stanimal and CmdStan, and takes minutes.
+bayes <- fit_G(Y, X = X, A = A, engine = "stanimal", cores = 4, seed = 1)
+} # }
 ```

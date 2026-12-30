@@ -34,7 +34,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,17 +91,17 @@
 <!-- badges: start -->
 
 <p>Estimates the <strong>additive genetic covariance matrix G</strong> (traits × traits) for trait sets too large for a single multivariate animal model.</p>
-<p>It follows LiMMBo (<a href="#reference">reference</a>): the traits are split into many small, overlapping subsets, a small animal model is fitted to each, and the estimates are reassembled into one positive semi-definite matrix. The subset fit can use a Bayesian sampler or a REML engine, and every engine gives per-entry uncertainty.</p>
+<p>It follows LiMMBo (<a href="#reference">reference</a>): the traits are split into many small, overlapping subsets, a small animal model is fitted to each, and the estimates are reassembled into one positive semi-definite matrix. The subset fit uses indri’s own REML engine unless you ask for another one (sommer, ASReml-R, WOMBAT or a Bayesian sampler), and every engine gives per-entry uncertainty.</p>
 <p>The assembled <code>G</code>, with the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>), is then used in <strong>genome-wide association scans</strong>: one multi-trait test per SNP across all the traits, or trait-by-trait tests, in a linear mixed model, with optional dominance effects (<code><a href="reference/indri_gwas.html">indri_gwas()</a></code>, <a href="#association-scans">below</a>).</p>
 <blockquote>
-<p><strong>Status (1.1.0):</strong> validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative; window variance-component scans (experimental) slightly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
+<p><strong>Status (1.2.0):</strong> validated on simulations of up to 35 traits; association scans calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) mildly conservative; window variance-component scans (experimental) slightly conservative. The assembled <code>G</code> is as accurate as the full model where the full model can be fitted; the 95% bands cover the true correlations about 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for the numbers.</p>
 </blockquote>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"diogro/indri"</span><span class="op">)</span></span></code></pre></div>
-<p>You also need at least one block engine:</p>
+<p>That is all the default engine needs. The others need their own package or program:</p>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -118,7 +118,13 @@
 <tbody>
 <tr>
 <td>
-<code>"stanimal"</code> (default)</td>
+<code>"reml"</code> (default)</td>
+<td>built in</td>
+<td></td>
+<td>REML sampling distribution</td>
+</tr>
+<tr>
+<td><code>"stanimal"</code></td>
 <td>
 <a href="https://github.com/diogro/stanimal" class="external-link"><code>stanimal</code></a> (&gt;= 0.8.0 recommended)</td>
 <td>CmdStan</td>
@@ -144,7 +150,7 @@
 </tr>
 </tbody>
 </table>
-<p>Every engine accepts gaps (<code>NA</code>) in <code>Y</code> and uses each individual’s observed traits. stanimal gives a posterior; the REML engines are much faster for large N.</p>
+<p>Every engine accepts gaps (<code>NA</code>) in <code>Y</code> and uses each individual’s observed traits. The REML engines are much faster, <code>"reml"</code> most of all in the cases measured. stanimal gives a posterior; choose it for small samples, or when <code>G</code> is itself the result.</p>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
@@ -154,22 +160,15 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># A known 6-trait genetic covariance on a sibship design.</span></span>
-<span><span class="va">G_true</span> <span class="op">&lt;-</span> <span class="fu">stanimal</span><span class="fu">::</span><span class="fu"><a href="https://diogro.github.io/stanimal/reference/random_covariance.html" class="external-link">random_covariance</a></span><span class="op">(</span></span>
-<span>  n_traits <span class="op">=</span> <span class="fl">6</span>, method <span class="op">=</span> <span class="st">"partial"</span>, min_var <span class="op">=</span> <span class="fl">0.8</span>, max_var <span class="op">=</span> <span class="fl">1.4</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">E_true</span> <span class="op">&lt;-</span> <span class="fu">stanimal</span><span class="fu">::</span><span class="fu"><a href="https://diogro.github.io/stanimal/reference/random_covariance.html" class="external-link">random_covariance</a></span><span class="op">(</span></span>
-<span>  n_traits <span class="op">=</span> <span class="fl">6</span>, method <span class="op">=</span> <span class="st">"lkj"</span>, lkj_prior <span class="op">=</span> <span class="fl">2</span>, min_var <span class="op">=</span> <span class="fl">0.5</span>, max_var <span class="op">=</span> <span class="fl">0.9</span></span>
-<span><span class="op">)</span></span>
+<span><span class="va">G_true</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">12</span>, <span class="fl">0</span>, <span class="fl">0.7</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="va">E_true</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">6</span>, <span class="fl">6</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">6</span><span class="op">)</span></span>
 <span><span class="va">A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/kronecker.html" class="external-link">kronecker</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">8</span>, <span class="fl">8</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fl">1</span></span>
 <span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/chol.html" class="external-link">chol</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span> <span class="op">*</span> <span class="fl">6</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/chol.html" class="external-link">chol</a></span><span class="op">(</span><span class="va">G_true</span><span class="op">)</span> <span class="op">+</span></span>
 <span>     <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span> <span class="op">*</span> <span class="fl">6</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/chol.html" class="external-link">chol</a></span><span class="op">(</span><span class="va">E_true</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"trait"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span></span>
-<span>  <span class="va">Y</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"stanimal"</span>,</span>
-<span>  engine_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>chains <span class="op">=</span> <span class="fl">1</span>, iter <span class="op">=</span> <span class="fl">600</span>, refresh <span class="op">=</span> <span class="fl">0</span>, show_messages <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, A <span class="op">=</span> <span class="va">A</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit</span>                                            <span class="co"># summary print</span></span>
 <span><span class="va">fit</span><span class="op">$</span><span class="va">G</span>                                          <span class="co"># G, in the units of Y</span></span>
@@ -263,7 +262,7 @@
 <span></span>
 <span><span class="co"># with a litter (nurse, cage) as a random effect: G, the litter covariance and</span></span>
 <span><span class="co"># E from the same fit, then the scan with that covariance</span></span>
-<span><span class="va">fitr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"sommer"</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>litter <span class="op">=</span> <span class="va">litter</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">fitr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>litter <span class="op">=</span> <span class="va">litter</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">rscan</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">genotypes</span>, fit <span class="op">=</span> <span class="va">fitr</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>,</span>
 <span>                    random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>litter <span class="op">=</span> <span class="va">litter</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
@@ -409,7 +408,7 @@
 <li>
 <strong>Strong correlations are shrunk</strong>, so integration is understated: the eigenvalue variance of <code>corrG</code> came out at about 75-85% of the truth’s at 35 traits.</li>
 <li>
-<strong>Blocks are small by default</strong>: up to four traits each, every pair in three distinct blocks for stanimal (fitted with <code>lkj_prior = 1</code>) and in at least one for the REML engines. Larger blocks shrank stanimal’s correlations and did not improve the REML engines.</li>
+<strong>Blocks are small by default</strong>: up to four traits each, every pair in at least one block for the REML engines and in three distinct ones for stanimal (fitted with <code>lkj_prior = 1</code>). Larger blocks shrank stanimal’s correlations and did not improve the REML engines.</li>
 <li>
 <strong>asreml needs a licence seat per worker.</strong> It runs two workers by default; a standard licence allows two processes on one machine at a time. Use <code>cores = 1</code> with a single seat.</li>
 <li>

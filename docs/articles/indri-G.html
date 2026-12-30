@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -111,8 +111,11 @@ several subsets. It then averages the subset estimates of each
 covariance and projects the result onto the positive semi-definite
 matrices, so that the assembled <code>G</code> is a covariance matrix.
 The small fit is done by a pluggable <strong>engine</strong>:
-<code>"sommer"</code> and <code>"asreml"</code> (REML) or
-<code>"stanimal"</code> (a Bayesian sampler).</p>
+<code>"reml"</code> (the default, built in), <code>"sommer"</code> and
+<code>"asreml"</code>, which are all REML, or <code>"stanimal"</code> (a
+Bayesian sampler). This vignette was computed with sommer, asreml and
+stanimal; <code>"reml"</code> gives the same estimates as the other REML
+engines.</p>
 </div>
 <div class="section level2">
 <h2 id="the-data">The data<a class="anchor" aria-label="anchor" href="#the-data"></a>

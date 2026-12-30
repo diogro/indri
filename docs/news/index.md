@@ -1,5 +1,37 @@
 # Changelog
 
+## indri 1.2.0
+
+A built-in REML engine, now the default of
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md).
+
+- **[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) uses
+  the new `"reml"` engine by default**, instead of `"stanimal"`. The
+  same call now gives REML estimates, with intervals from their sampling
+  distribution in place of posterior draws, and fits each pair of traits
+  in at least one block instead of three. It needs no other package. In
+  simulated scans of 300 individuals it was calibrated and had slightly
+  more power than stanimal (DEVELOPMENT.md). `engine = "stanimal"` gives
+  the previous behaviour. Traits never observed in the same individual
+  need another engine.
+  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
+  keeps `"sommer"`.
+  [`indri_engine()`](https://diogro.github.io/indri/reference/indri_engine.md)
+  without a name returns the `"reml"` engine too, and
+  [`indri_engines()`](https://diogro.github.io/indri/reference/indri_engine.md)
+  lists it first.
+- `fit_G(engine = "reml")`: a built-in REML engine that needs no other
+  package. It rotates the data by the eigenvectors of `A`, which makes
+  the individuals independent, and gives the estimates and standard
+  errors of sommer and asreml: whole fits of 12 traits took 1 to 3
+  seconds against 13 to 29 with sommer. Every block of those fits was
+  certified as converged, singular ones included. Extra random effects
+  (`random`, a nurse or litter) and gaps in `Y` are handled exactly. A
+  four-trait model of 2133 mice with a genomic `A`, 219 nurses and 247
+  gaps took 43 seconds, and matched asreml’s covariances to 1e-5.
+  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
+  refuses the engine.
+
 ## indri 1.1.0
 
 Window variance-component scans (experimental).

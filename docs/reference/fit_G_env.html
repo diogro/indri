@@ -25,7 +25,7 @@ is not identified at all: it is zero by construction.'><meta property="og:image"
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -108,7 +108,8 @@ column of <code>X</code>.</p></dd>
 <dd><p>Block engine; <code>"sommer"</code> by default (the stanimal engine
 imputes every unobserved character state and is much slower here).
 <code>"wombat"</code> holds the unidentified residual covariances between
-environments at zero instead of estimating them.</p></dd>
+environments at zero instead of estimating them. <code>"reml"</code> needs
+every pair of traits observed together and is refused.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

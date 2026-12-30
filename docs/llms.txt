@@ -6,8 +6,9 @@ for trait sets too large for a single multivariate animal model.
 It follows LiMMBo ([reference](#reference)): the traits are split into
 many small, overlapping subsets, a small animal model is fitted to each,
 and the estimates are reassembled into one positive semi-definite
-matrix. The subset fit can use a Bayesian sampler or a REML engine, and
-every engine gives per-entry uncertainty.
+matrix. The subset fit uses indri’s own REML engine unless you ask for
+another one (sommer, ASReml-R, WOMBAT or a Bayesian sampler), and every
+engine gives per-entry uncertainty.
 
 The assembled `G`, with the residual covariance `E` (the residual
 covariance of `Y` after `X` minus `G`), is then used in **genome-wide
@@ -17,7 +18,7 @@ dominance effects
 ([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
 [below](#association-scans)).
 
-> **Status (1.1.0):** validated on simulations of up to 35 traits;
+> **Status (1.2.0):** validated on simulations of up to 35 traits;
 > association scans calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) mildly conservative;
 > window variance-component scans (experimental) slightly conservative.
@@ -34,18 +35,21 @@ dominance effects
 remotes::install_github("diogro/indri")
 ```
 
-You also need at least one block engine:
+That is all the default engine needs. The others need their own package
+or program:
 
 | Engine | Package | Needs | Uncertainty |
 |----|----|----|----|
-| `"stanimal"` (default) | [`stanimal`](https://github.com/diogro/stanimal) (\>= 0.8.0 recommended) | CmdStan | posterior draws |
+| `"reml"` (default) | built in |  | REML sampling distribution |
+| `"stanimal"` | [`stanimal`](https://github.com/diogro/stanimal) (\>= 0.8.0 recommended) | CmdStan | posterior draws |
 | `"sommer"` | [`sommer`](https://cran.r-project.org/package=sommer) |  | REML sampling distribution |
 | `"asreml"` | [ASReml-R](https://vsni.co.uk/software/asreml-r/) | a licence (one seat per worker) | REML sampling distribution |
 | `"wombat"` |  | the WOMBAT program (Linux or Windows) | REML sampling distribution |
 
 Every engine accepts gaps (`NA`) in `Y` and uses each individual’s
-observed traits. stanimal gives a posterior; the REML engines are much
-faster for large N.
+observed traits. The REML engines are much faster, `"reml"` most of all
+in the cases measured. stanimal gives a posterior; choose it for small
+samples, or when `G` is itself the result.
 
 ## Quick start
 
@@ -55,22 +59,15 @@ library(indri)
 set.seed(1)
 
 # A known 6-trait genetic covariance on a sibship design.
-G_true <- stanimal::random_covariance(
-  n_traits = 6, method = "partial", min_var = 0.8, max_var = 1.4
-)
-E_true <- stanimal::random_covariance(
-  n_traits = 6, method = "lkj", lkj_prior = 2, min_var = 0.5, max_var = 0.9
-)
+G_true <- tcrossprod(matrix(rnorm(12, 0, 0.7), 6)) + diag(0.3, 6)
+E_true <- matrix(0.2, 6, 6) + diag(0.5, 6)
 A <- kronecker(diag(20), matrix(0.5, 8, 8))
 diag(A) <- 1
 Y <- t(chol(A)) %*% matrix(stats::rnorm(nrow(A) * 6), nrow(A), 6) %*% chol(G_true) +
      matrix(stats::rnorm(nrow(A) * 6), nrow(A), 6) %*% chol(E_true)
 colnames(Y) <- paste0("trait", 1:6)
 
-fit <- fit_G(
-  Y, A = A, engine = "stanimal",
-  engine_args = list(chains = 1, iter = 600, refresh = 0, show_messages = FALSE)
-)
+fit <- fit_G(Y, A = A)
 
 fit                                            # summary print
 fit$G                                          # G, in the units of Y
@@ -136,7 +133,7 @@ dom <- indri_gwas(Y, genotypes, fit = fit, A = A, X = X, dominance = TRUE)
 
 # with a litter (nurse, cage) as a random effect: G, the litter covariance and
 # E from the same fit, then the scan with that covariance
-fitr <- fit_G(Y, X = X, A = A, engine = "sommer", random = list(litter = litter))
+fitr <- fit_G(Y, X = X, A = A, random = list(litter = litter))
 rscan <- indri_gwas(Y, genotypes, fit = fitr, A = A, X = X,
                     random = list(litter = litter))
 
@@ -271,9 +268,9 @@ plots.
   eigenvalue variance of `corrG` came out at about 75-85% of the truth’s
   at 35 traits.
 - **Blocks are small by default**: up to four traits each, every pair in
-  three distinct blocks for stanimal (fitted with `lkj_prior = 1`) and
-  in at least one for the REML engines. Larger blocks shrank stanimal’s
-  correlations and did not improve the REML engines.
+  at least one block for the REML engines and in three distinct ones for
+  stanimal (fitted with `lkj_prior = 1`). Larger blocks shrank
+  stanimal’s correlations and did not improve the REML engines.
 - **asreml needs a licence seat per worker.** It runs two workers by
   default; a standard licence allows two processes on one machine at a
   time. Use `cores = 1` with a single seat.

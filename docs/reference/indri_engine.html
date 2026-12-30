@@ -25,7 +25,7 @@ which fit_G() draws."><meta property="og:image" content="https://diogro.github.i
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,7 +83,7 @@ which <code><a href="fit_G.html">fit_G()</a></code> draws.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">indri_engine</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"stanimal"</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">indri_engine</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"reml"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">indri_engines</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -103,23 +103,31 @@ which <code><a href="fit_G.html">fit_G()</a></code> draws.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>LiMMBo delegates its subset fits to limix; indri delegates to stanimal,
-sommer, ASReml-R or the WOMBAT program, because the right engine depends on
-the number of individuals, on whether the data have gaps, on whether a
-licence is available, and on whether the caller wants a posterior or a
-likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
+    <p>LiMMBo delegates its subset fits to limix. indri fits them with its own
+REML code by default, or delegates to stanimal, sommer, ASReml-R or the
+WOMBAT program, because the right engine also depends on the relationship
+matrix and on whether the caller wants a posterior or a likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
 for academic use); the <code>"wombat"</code> engine finds it through
 <code>engine_args = list(wombat = &lt;path&gt;)</code>, <code>options(indri.wombat = &lt;path&gt;)</code> or
 the PATH, <code>engine_args = list(wombat_dir = &lt;dir&gt;)</code> keeps a block's
 WOMBAT files for inspection, and <code>engine_args = list(wombat_rank = q)</code>
 fits G at reduced rank q (the residual stays full rank).</p>
+<p>The <code>"reml"</code> engine, the default, is built in. It rotates the data by the eigenvectors of
+<code>A</code>, which makes the individuals independent, and gives the same estimates
+and standard errors as sommer and asreml in a small fraction of the time.
+Gaps in <code>Y</code> and <code>random</code> terms are handled exactly, as extra columns next to
+the rotated model: a fit costs the cube of the number of gaps in a block
+plus its traits times the levels of the random terms, so it is fast while
+those are well below the number of records. A singular <code>A</code> is accepted. Each
+pair of traits in a block must be observed together in some individual.
+<code>engine_args</code> takes <code>init</code> and <code>max_iter</code> (200).</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Inspect the registry without fitting a model or loading an engine.</span></span></span>
 <span class="r-in"><span><span class="fu">indri_engines</span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "stanimal" "sommer"   "asreml"   "wombat"  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "reml"     "stanimal" "sommer"   "asreml"   "wombat"  </span>
 <span class="r-in"><span><span class="va">engine</span> <span class="op">&lt;-</span> <span class="fu">indri_engine</span><span class="op">(</span><span class="st">"sommer"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">engine</span><span class="op">$</span><span class="va">name</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "sommer"</span>

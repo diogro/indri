@@ -1,4 +1,6 @@
-# indri (development version)
+# indri 1.2.0
+
+A built-in REML engine, now the default of `fit_G()`.
 
 * **`fit_G()` uses the new `"reml"` engine by default**, instead of
   `"stanimal"`. The same call now gives REML estimates, with intervals from

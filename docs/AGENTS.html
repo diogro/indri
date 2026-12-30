@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,12 +69,14 @@
 </tr></thead><tbody><tr><td>
 <code>G</code> for many traits</td>
 <td><code>fit_G(Y, X, A)</code></td>
-</tr><tr><td>The same, fast, at large N</td>
+</tr><tr><td>A posterior of <code>G</code>, or a small sample</td>
 <td>
-<code>fit_G(Y, X, A, engine = "sommer")</code> (or <code>"asreml"</code>, <code>"wombat"</code>)</td>
+<code>fit_G(Y, X, A, engine = "stanimal")</code> (slow; needs CmdStan)</td>
 </tr><tr><td>A litter, nurse or cage effect next to <code>G</code>
 </td>
-<td><code>fit_G(..., engine = "sommer", random = list(litter = litter))</code></td>
+<td><code>fit_G(..., random = list(litter = litter))</code></td>
+</tr><tr><td>One full model of a few traits, no subsets</td>
+<td><code>fit_G(..., subsets = matrix(1:K, 1), assembly = "average")</code></td>
 </tr><tr><td>
 <code>G</code> within and between sexes or other environments</td>
 <td>
@@ -111,7 +113,7 @@
 <h2 id="the-interface">The interface<a class="anchor" aria-label="anchor" href="#the-interface"></a></h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">A</span>, s <span class="op">=</span> <span class="cn">NULL</span>, min_cooccurrence <span class="op">=</span> <span class="cn">NULL</span>, subsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>      engine <span class="op">=</span> <span class="st">"stanimal"</span>, engine_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, random <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>      engine <span class="op">=</span> <span class="st">"reml"</span>, engine_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, random <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>      assembly <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ls"</span>, <span class="st">"average"</span><span class="op">)</span>, weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"inverse_variance"</span><span class="op">)</span>,</span>
 <span>      missing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"complete_block"</span><span class="op">)</span>, spread <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mixture"</span>, <span class="st">"average"</span><span class="op">)</span>,</span>
 <span>      cores <span class="op">=</span> <span class="cn">NULL</span>, n_draws <span class="op">=</span> <span class="fl">1000L</span>, seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -170,27 +172,34 @@
 <th>uncertainty</th>
 <th>notes</th>
 </tr></thead><tbody><tr><td>
-<code>"stanimal"</code> (default)</td>
+<code>"reml"</code> (default)</td>
+<td>REML (built in)</td>
+<td>normal draws from each block’s sampling covariance</td>
+<td>same estimates as sommer and asreml; the fastest unless <code>A</code> has a sparse inverse and there are many gaps or levels; takes gaps and <code>random</code>
+</td>
+</tr><tr><td><code>"stanimal"</code></td>
 <td>posterior mean, <code>lkj_prior = 1</code>
 </td>
 <td>posterior draws</td>
-<td>most accurate overall; slowest; needs CmdStan</td>
+<td>more accurate when the genetic correlations are weak; slowest by far; needs CmdStan</td>
 </tr><tr><td><code>"sommer"</code></td>
 <td>REML</td>
 <td>normal draws from each block’s sampling covariance</td>
-<td>fast; takes <code>random</code>
+<td>fast; takes gaps and <code>random</code>
 </td>
 </tr><tr><td><code>"asreml"</code></td>
 <td>REML</td>
 <td>the same</td>
-<td>fastest; a licence seat per worker; takes <code>random</code>
+<td>fast; a licence seat per worker; takes <code>random</code>
 </td>
 </tr><tr><td><code>"wombat"</code></td>
 <td>REML (the WOMBAT program)</td>
 <td>the same</td>
 <td>Linux and Windows only</td>
 </tr></tbody></table><ul><li>One engine per fit: the estimands differ (a posterior mean under a prior against REML), so blocks are never mixed across engines.</li>
-<li>On simulations at 10 to 30 traits and 300 individuals, the correlation of the estimated genetic correlations with the truth was 0.95-0.97 for stanimal and 0.93-0.94 for the REML engines, which agree with each other to about 0.01. The REML engines are the choice for large N.</li>
+<li>On simulations at 10 to 30 traits and 300 individuals, the correlation of the estimated genetic correlations with the truth was 0.95-0.97 for stanimal and 0.93-0.94 for the REML engines, which agree with each other to about 0.01. In a later comparison at 10 and 30 traits the <code>"reml"</code> and stanimal estimates were equally accurate when the genetic correlations were strong, and stanimal’s error was smaller when they were weak.</li>
+<li>For scans use the default. With 300 individuals and 10 traits, scans with the <code>"reml"</code> estimates were calibrated and had 2 to 3 points more power than with stanimal’s.</li>
+<li>The cost of a <code>"reml"</code> block grows with the cube of its gaps plus its traits times the levels of the random terms. With a genomic <code>A</code> it was 40 to 800 times faster than sommer at 300 and 600 individuals. With a pedigree whose inverse is sparse, sommer was faster once those columns neared half the number of records.</li>
 <li>asreml runs two workers by default, because a standard licence allows two processes on one machine. Use <code>cores = 1</code> with a single seat, and do not load asreml in the session that calls <code><a href="reference/fit_G.html">fit_G()</a></code>: loading takes a seat.</li>
 <li>
 <code>cores</code> is a budget of processes, not a number of workers: a stanimal block uses one core per chain, so <code>cores = 4</code> with four chains runs one block at a time.</li>
@@ -198,7 +207,7 @@
 </ul></div>
 <div class="section level2">
 <h2 id="defaults-and-when-to-change-them">Defaults, and when to change them<a class="anchor" aria-label="anchor" href="#defaults-and-when-to-change-them"></a></h2>
-<p>Blocks hold up to four traits (<code>s = min(floor(sqrt(K)), 3)</code>; a subset holds up to <code>2 (s - 1)</code> traits). Every pair of traits is in three distinct blocks for stanimal and in at least one for the REML engines. Weights are equal, the assembly is a least-squares projection onto positive semi-definite matrices, and draws are assembled as a mixture. Each of these was measured against its alternatives (<code>DEVELOPMENT.md</code>); the ones worth knowing:</p>
+<p>Blocks hold up to four traits (<code>s = min(floor(sqrt(K)), 3)</code>; a subset holds up to <code>2 (s - 1)</code> traits). Every pair of traits is in at least one block for the REML engines and in three distinct ones for stanimal. Weights are equal, the assembly is a least-squares projection onto positive semi-definite matrices, and draws are assembled as a mixture. Each of these was measured against its alternatives (<code>DEVELOPMENT.md</code>); the ones worth knowing:</p>
 <ul><li>
 <strong>Larger blocks do not help.</strong> Six-trait stanimal blocks shrank the correlations and their intervals undercovered; the REML engines gained nothing for two to five times the cost.</li>
 <li>
@@ -290,7 +299,7 @@
 <td>1.19</td>
 <td>0.083</td>
 <td>0.14</td>
-</tr></tbody></table><p>Ignoring the litter kept the test calibrated but made <code>G</code> three times too large; dummies absorbed the family means, inflated the test and lost power. <code>random</code> needs the sommer or asreml engine in <code><a href="reference/fit_G.html">fit_G()</a></code>, and in a scan does not combine with <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p>
+</tr></tbody></table><p>Ignoring the litter kept the test calibrated but made <code>G</code> three times too large; dummies absorbed the family means, inflated the test and lost power. <code>random</code> needs the reml, sommer or asreml engine in <code><a href="reference/fit_G.html">fit_G()</a></code>, and in a scan does not combine with <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p>
 </div>
 <div class="section level3">
 <h3 id="genotype-by-environment">Genotype by environment<a class="anchor" aria-label="anchor" href="#genotype-by-environment"></a></h3>

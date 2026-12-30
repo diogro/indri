@@ -16,8 +16,10 @@ subset of the traits, so that every pair of traits is estimated in
 several subsets. It then averages the subset estimates of each
 covariance and projects the result onto the positive semi-definite
 matrices, so that the assembled `G` is a covariance matrix. The small
-fit is done by a pluggable **engine**: `"sommer"` and `"asreml"` (REML)
-or `"stanimal"` (a Bayesian sampler).
+fit is done by a pluggable **engine**: `"reml"` (the default, built in),
+`"sommer"` and `"asreml"`, which are all REML, or `"stanimal"` (a
+Bayesian sampler). This vignette was computed with sommer, asreml and
+stanimal; `"reml"` gives the same estimates as the other REML engines.
 
 ## The data
 

@@ -176,9 +176,9 @@ between the two).
 \examples{
 set.seed(1)
 K <- 4L
-N <- 100L
-# Twenty families of five full siblings.
-A <- kronecker(diag(20), matrix(0.5, 5, 5))
+N <- 300L
+# Sixty families of five full siblings.
+A <- kronecker(diag(60), matrix(0.5, 5, 5))
 diag(A) <- 1
 G_true <- matrix(0.2, K, K)
 diag(G_true) <- 0.8
@@ -192,7 +192,7 @@ colnames(Y) <- paste0("trait", seq_len(K))
 fit <- fit_G(Y, X = X, A = A, seed = 1)
 fit$corrG
 fit$coverage
-fit$diagnostics
+fit$diagnostics$converged
 
 # G is in the units of Y; the standardised-scale estimate, if needed:
 G_std <- diag(1 / fit$y_sd) \%*\% fit$G \%*\% diag(1 / fit$y_sd)
@@ -201,19 +201,9 @@ fit$sigma_G
 # Pointwise correlation spread, not a joint interval.
 quantile(fit$corrG_draws[1, 2, ], c(0.025, 0.975))
 
-\donttest{
-# A posterior instead, from small Stan models: needs stanimal and CmdStan.
-if (requireNamespace("stanimal", quietly = TRUE) &&
-    requireNamespace("cmdstanr", quietly = TRUE) &&
-    !is.na(cmdstanr::cmdstan_version(error_on_NA = FALSE))) {
-  # These short chains are for a quick example, not reliable inference.
-  # For real work, use more chains and iterations and check diagnostics.
-  bayes <- fit_G(Y, X = X, A = A, subsets = t(utils::combn(K, 2)),
-                 engine = "stanimal", cores = 1,
-                 engine_args = list(chains = 2, iter = 400,
-                                    refresh = 0, show_messages = FALSE))
-  bayes$corrG
-}
+\dontrun{
+# A posterior instead: needs stanimal and CmdStan, and takes minutes.
+bayes <- fit_G(Y, X = X, A = A, engine = "stanimal", cores = 4, seed = 1)
 }
 
 }

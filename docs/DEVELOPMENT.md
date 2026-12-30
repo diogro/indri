@@ -21,7 +21,7 @@ rather than changing it, read `AGENTS.md` instead.
 | `R/project_psd.R` | [`indri_project_psd()`](https://diogro.github.io/indri/reference/indri_project_psd.md): least-squares PSD fit, analytic gradient |
 | `R/a_forms.R` | forms of `A`: dense, inverse, sparse inverse, eigen |
 | `R/engines.R` | registry, `init` checks, normal draws from `vcov` |
-| `R/engine-stanimal.R`, `engine-sommer.R`, `engine-asreml.R`, `engine-wombat.R` | the engines |
+| `R/engine-stanimal.R`, `engine-sommer.R`, `engine-asreml.R`, `engine-wombat.R`, `engine-reml.R` | the engines |
 | `R/methods.R` | `print`, `summary`, `plot` for fits |
 | `R/gwas.R` | [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md): rotation, REML `delta`, dominance, GxE, permutations and q-values; [`indri_effective_tests()`](https://diogro.github.io/indri/reference/indri_effective_tests.md) |
 | `R/gwas-methods.R` | [`plot()`](https://rdrr.io/r/graphics/plot.default.html) (ggplot2 Manhattan/QQ) and [`summary()`](https://rdrr.io/r/base/summary.html) for scans |
@@ -209,7 +209,7 @@ engine$fit(Y, X, a_forms, control) -> list(
 
 `capabilities`: `draws`, `se`, `vcov` (logical), `a_form` (`"dense"`,
 `"inverse"`, `"sparse_inverse"`, `"eigen"`), `missing` (whether it
-handles gaps in `Y`), `random` (extra random effects; sommer and
+handles gaps in `Y`), `random` (extra random effects; reml, sommer and
 asreml), and optionally `default_s`, `default_cooccurrence`,
 `default_cores` and `default_chains`. **Capabilities are decided in the
 main process**, not in `fit()`: PSOCK workers load the installed package
@@ -221,6 +221,7 @@ and may not have new helpers.
 | `sommer` | REML (`mmes`, AI with EM recovery) | `vcov` from its natural-scale parameters | dense `A^-1` | missing records skipped | low |
 | `asreml` | REML (AI) | `vcov` = inverse AI matrix | sparse `A^-1` | partly observed rows kept | lowest; licence seats |
 | `wombat` | REML (PX-EM then AI, WOMBAT program) | `vcov` = inverse AI matrix (`AvInfoCovs`) | sparse `A^-1` (`.gin` file) | missing records skipped; unidentified residual covariances held at zero | low; Linux/Windows binary |
+| `reml` | REML (trust-region Newton, built in) | `vcov` = inverse AI matrix | eigendecomposition (shared) | exact, one column per gap | lowest, rising with gaps and random levels |
 
 Rules:
 
@@ -299,7 +300,33 @@ test file (with trait names that do not sort in column order), and a
   itself, inverted from the sparse inverse), and its log L depends on
   log \|A\| once per component, which is why the GIN header carries the
   true value.
-- **Single-trait blocks** are fitted by both REML engines with formulas
+- **reml** rotates `Y` and `X` by the eigenvectors of `A`, so that
+  record `i` has covariance `lambda_i G + E`, and diagonalises `G`
+  against `E`, which leaves a diagonal covariance `D`. Everything else
+  is a column of a matrix `U` next to it: the fixed effects, one fixed
+  effect per missing cell (the restricted likelihood is then exactly
+  that of the observed records), and for each random term its levels
+  times the traits, with a unit penalty and loadings from the Cholesky
+  factor of its covariance. An evaluation factorises
+  `H = U'D^-1 U + penalty`, and no `N x N` matrix. The parameters are
+  the Cholesky factors of `G`, the random covariances and `E`;
+  [`nlminb()`](https://rdrr.io/r/stats/nlminb.html) gets the exact
+  gradient, and for the Hessian the average information plus the
+  curvature of `L L'`. `E` has a floor of 1e-6 (the traits have unit
+  variance), so a singular estimate can still be factorised. A block is
+  certified when a Newton step would gain less than 1e-6 log-likelihood
+  units and the derivatives with respect to `G` and the random
+  covariances have no direction in which more variance helps. The second
+  condition matters because `L L'` is stationary at a singular `L`
+  whatever the likelihood does; a fit that fails it restarts from a step
+  in that direction. [`nlminb()`](https://rdrr.io/r/stats/nlminb.html)’s
+  own code is ignored: it can report false convergence at a singular
+  covariance. Certified means a stationary point, not the global
+  maximum. A pair of traits never observed together is refused (WOMBAT
+  holds that residual covariance at zero), which rules out
+  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md).
+  `engine_args` takes `init` and `max_iter`.
+- **Single-trait blocks** are fitted by sommer and asreml with formulas
   that drop the `trait` factor; `init = list(G =, E =)` sets starting
   covariances for both.
 
@@ -448,7 +475,7 @@ REML. LIMIX stays out of user documentation.
 
 | setting | default | evidence (below) |
 |----|----|----|
-| engine | `"stanimal"` | it gives a posterior; the REML engines are the fast choice for large N |
+| engine | `"reml"` (was `"stanimal"` up to 1.1.0) | scans with its `G` and `E` were calibrated and had at least the power of stanimal’s, in seconds instead of hours; stanimal had the smaller error only where the genetic correlations are weak |
 | block size `s` | `min(floor(sqrt(K)), 3)`: blocks of up to four traits | at K = 35, 6-trait stanimal blocks shrank correlations and undercovered; REML gained nothing from larger blocks |
 | `min_cooccurrence` | 3 (stanimal), 1 (REML) | for REML, three distinct contexts matched one in accuracy and coverage at twice the blocks |
 | stanimal `lkj_prior` | 1 (stanimal’s own default is 2) | LKJ 2 shrank correlations, undercovered and understated integration more |
@@ -576,6 +603,54 @@ the best overall agreement and the smallest q90 at every K; the REML
 engines match or beat it on the median at 16 and 30 traits, and agree
 with each other.
 
+### The built-in REML engine (`engine_reml.R`)
+
+Whole [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)
+runs of `reml` and sommer on the same 12 simulated traits and subsets
+(32-33 blocks, families of five), one core of an Apple laptop,
+single-threaded BLAS:
+
+| N, h2 | seed | seconds (reml / sommer) | uncertified blocks | largest difference in `corrG` |
+|----|----|----|----|----|
+| 300, 0.4 | 1 | 1.3 / 12.9 | 0 / 8 | 0.002 |
+| 300, 0.4 | 2 | 1.5 / 14.4 | 0 / 9 | 0.0003 |
+| 300, 0.2 | 1 | 1.4 / 24.6 | 0 / 19 | 0.003 |
+| 300, 0.2 | 2 | 1.5 / 29.4 | 0 / 24 | 0.003 |
+| 1000, 0.4 | 1 | 3.4 / 25.3 | 0 / 2 | 0.0001 |
+
+Median errors against the truth agreed to 0.0001 and interval widths to
+1%. **Random terms and gaps.** Single four-trait blocks, one core,
+seconds (reml / sommer). “Genomic” is a dense `A` from simulated
+markers, “families” one of independent sib groups of five, whose inverse
+is sparse:
+
+| N    | levels | gaps                         | genomic   | families   |
+|------|--------|------------------------------|-----------|------------|
+| 300  | 0      | 0                            | 0.09 / 11 | 0.11 / 0.8 |
+| 300  | 30     | 0                            | 0.17 / 13 | 0.20 / 0.9 |
+| 300  | 30     | 60 (genomic), 120 (families) | 0.34 / 13 | 0.82 / 0.9 |
+| 300  | 100    | 120                          |           | 6.2 / 2.0  |
+| 600  | 0      | 0                            | 0.12 / 95 |            |
+| 600  | 60     | 0                            | 0.49 / 94 |            |
+| 600  | 60     | 120                          | 1.5 / 105 |            |
+| 1000 | 100    | 0                            |           | 1.3 / 1.5  |
+| 1000 | 0      | 200                          |           | 1.8 / 0.9  |
+| 1000 | 100    | 200                          |           | 5.5 / 1.3  |
+
+Covariances agreed to 1e-4. On the Atchley F5/F6 growth traits (2133
+mice, four traits, genomic `A`, 219 nurses, 247 gaps) the full model
+took 43 s, 15 of them for the eigendecomposition, and matched the asreml
+fit of the same model (38 minutes) to 1e-5 on `G`, the nurse covariance
+and `E`, and to 3e-6 on the standard errors of `G`. With the birth
+mother as a second random term (229 levels, nearly confounded with the
+nurse) it took 4 minutes.
+
+The engines share an estimand, so the accuracy and coverage measured for
+sommer below carry over; they were not measured again. In single blocks
+with a singular `G`, one of twelve differed from sommer by 0.04 in a
+covariance; the `reml` optimum was 1.0 log-likelihood units above
+sommer’s estimate (projected onto the positive semi-definite cone).
+
 ### Uncertainty (`uncertainty_coverage.R`)
 
 95% coverage of the true correlations, mean band width, slope of
@@ -584,10 +659,10 @@ estimate on truth (1 = no shrinkage) and median error:
 | K, N | method | coverage | width | slope | median err |
 |----|----|----|----|----|----|
 | 35, 300 | sommer, s = 3, c = 1 | 0.964 | 0.719 | 0.933 | 0.102 |
-| 35, 300 | **stanimal, s = 3, LKJ 1 (default)** | **0.959** | 0.574 | 0.848 | **0.096** |
+| 35, 300 | **stanimal, s = 3, LKJ 1 (its default)** | **0.959** | 0.574 | 0.848 | **0.096** |
 | 35, 300 | stanimal, s = 3, LKJ 2 | 0.937 | 0.554 | 0.808 | 0.104 |
 | 35, 300 | stanimal, s = 4, LKJ 1 | 0.935 | 0.549 | 0.809 | 0.101 |
-| 35, 300 | stanimal, s = 4, LKJ 2 (old default) | 0.899 | 0.533 | 0.774 | 0.109 |
+| 35, 300 | stanimal, s = 4, LKJ 2 (its old default) | 0.899 | 0.533 | 0.774 | 0.109 |
 | 30, 1000 | sommer / asreml, s = 3, c = 1 | 0.969 / 0.971 | 0.34 |  | 0.049 |
 | 12, 300 | sommer / asreml, s = 3, c = 3 | 0.970 / 0.977 | 0.69 / 0.74 |  | 0.103 / 0.106 |
 | 12, 300 | sommer / asreml, pairs | 0.957 / 0.960 | 0.69 |  | 0.107 |
@@ -609,14 +684,63 @@ estimate on truth (1 = no shrinkage) and median error:
 - The full 35-trait stanimal model was dropped as a reference: two of
   its six chains were still in warmup after 71 minutes.
 
+### The default engine (`gwas_engines.R`)
+
+`reml` against stanimal, each at its defaults, on the same simulated
+populations of 300 sibs in families of five: 20 populations with 10
+traits and strong genetic correlations (“partial”), 20 with weak ones
+(“lkj”), and 10 with 30 traits (partial). Means over populations:
+
+| traits, G | engine | seconds | cor. with truth | median error | coverage | lambda | type-I at 0.01 | at 0.001 |
+|----|----|----|----|----|----|----|----|----|
+| 10, partial | reml | 2.3 | 0.921 | 0.117 | 0.958 | 0.990 | 0.0077 | 0.0006 |
+|  | stanimal | 5337 | 0.922 | 0.122 | 0.956 | 0.959 | 0.0060 | 0.0005 |
+|  | true G, E |  |  |  |  | 1.010 | 0.0107 | 0.0009 |
+| 10, lkj | reml | 2.1 | 0.781 | 0.143 | 0.946 | 1.007 | 0.0091 | 0.0008 |
+|  | stanimal | 5271 | 0.794 | 0.119 | 0.961 | 0.983 | 0.0076 | 0.0006 |
+|  | true G, E |  |  |  |  | 1.011 | 0.0108 | 0.0010 |
+| 30, partial | reml | 39 | 0.922 | 0.116 | 0.963 | 0.963 | 0.0039 | 0.0003 |
+|  | stanimal | 8307 | 0.922 | 0.124 | 0.954 | 0.916 | 0.0022 | 0.0001 |
+|  | true G, E |  |  |  |  | 1.006 | 0.0117 | 0.0013 |
+
+Correlation, error and coverage are of the genetic correlations; lambda
+and type-I are of the multi-trait test on 5000 null SNPs per population.
+stanimal used one core at 10 traits and eight at 30, `reml` always one,
+on a shared machine.
+
+Power at 1e-5 with 10 traits, over four effect patterns (one trait,
+three, all with one sign, all at random; 800 causal SNPs per cell):
+
+| G       | share of variance | reml  | stanimal | true G, E |
+|---------|-------------------|-------|----------|-----------|
+| partial | 0.005             | 0.472 | 0.427    | 0.468     |
+| partial | 0.01              | 0.880 | 0.863    | 0.866     |
+| lkj     | 0.005             | 0.237 | 0.215    | 0.216     |
+| lkj     | 0.01              | 0.724 | 0.710    | 0.682     |
+
+- **For scans `reml` is no worse, and slightly better:** power 0.031 (se
+  0.004) and 0.018 (se 0.006) higher than with stanimal, and both tests
+  conservative, stanimal’s more so.
+- **For `G` itself it depends on the structure.** With strong
+  correlations the engines are equally accurate; with weak ones
+  stanimal’s median error is smaller (0.119 against 0.143, in 17 of 20
+  populations): the prior pulls towards zero, where the truth is.
+- Every `reml` block was certified. Of stanimal’s, 27%, 13% and 28% did
+  not converge by its Rhat.
+- Not settled: at 30 traits every causal SNP was found with either
+  engine, so power there needs smaller effects; samples below 300 were
+  not run; and `G` and `E` were fitted before the causal SNP was added,
+  as in `gwas_power.R`, which is why an estimate can beat the true
+  values; results in `results/gwas_engines_P*.csv`.
+
 ### Integration (K = 35)
 
 Eigenvalue variance
 ([`evolqg::CalcEigenVar()`](https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html))
 of `corrG` over that of the true correlation matrix (0.23): sommer 0.83,
-stanimal (default) 0.74, stanimal s = 4, LKJ 2 0.64. Every estimate
-understates integration, in step with the shrinkage of the strongest
-correlations; noise alone would overstate it.
+stanimal 0.74, stanimal s = 4, LKJ 2 0.64. Every estimate understates
+integration, in step with the shrinkage of the strongest correlations;
+noise alone would overstate it.
 
 Where it is lost, on the saved fits (slope at blocks / average /
 projection): sommer 0.972 / 0.973 / 0.933, stanimal 0.872 / 0.859 /
@@ -1131,7 +1255,7 @@ of the map are shared by two chromosomes.
     to identify.
 
 8.  **Extra random effects are partial.** `fit_G(random = )` needs the
-    sommer or asreml engine, and scans with `random` do not take
+    reml, sommer or asreml engine, and scans with `random` do not take
     `dominance`, `gxe`, permutations, `fdr` or a
     [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
     fit.

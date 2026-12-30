@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -87,7 +87,7 @@
 <td>registry, <code>init</code> checks, normal draws from <code>vcov</code>
 </td>
 </tr><tr><td>
-<code>R/engine-stanimal.R</code>, <code>engine-sommer.R</code>, <code>engine-asreml.R</code>, <code>engine-wombat.R</code>
+<code>R/engine-stanimal.R</code>, <code>engine-sommer.R</code>, <code>engine-asreml.R</code>, <code>engine-wombat.R</code>, <code>engine-reml.R</code>
 </td>
 <td>the engines</td>
 </tr><tr><td><code>R/methods.R</code></td>
@@ -208,7 +208,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <span>  <span class="va">converged</span>,     <span class="co"># TRUE/FALSE (REML) or max Rhat (stanimal)</span></span>
 <span>  <span class="va">loglik</span>, <span class="va">time</span>   <span class="co"># where available</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p><code>capabilities</code>: <code>draws</code>, <code>se</code>, <code>vcov</code> (logical), <code>a_form</code> (<code>"dense"</code>, <code>"inverse"</code>, <code>"sparse_inverse"</code>, <code>"eigen"</code>), <code>missing</code> (whether it handles gaps in <code>Y</code>), <code>random</code> (extra random effects; sommer and asreml), and optionally <code>default_s</code>, <code>default_cooccurrence</code>, <code>default_cores</code> and <code>default_chains</code>. <strong>Capabilities are decided in the main process</strong>, not in <code>fit()</code>: PSOCK workers load the installed package and may not have new helpers.</p>
+<p><code>capabilities</code>: <code>draws</code>, <code>se</code>, <code>vcov</code> (logical), <code>a_form</code> (<code>"dense"</code>, <code>"inverse"</code>, <code>"sparse_inverse"</code>, <code>"eigen"</code>), <code>missing</code> (whether it handles gaps in <code>Y</code>), <code>random</code> (extra random effects; reml, sommer and asreml), and optionally <code>default_s</code>, <code>default_cooccurrence</code>, <code>default_cores</code> and <code>default_chains</code>. <strong>Capabilities are decided in the main process</strong>, not in <code>fit()</code>: PSOCK workers load the installed package and may not have new helpers.</p>
 <table style="width:100%;" class="table"><colgroup><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"></colgroup><thead><tr><th>engine</th>
 <th>estimator</th>
 <th>uncertainty</th>
@@ -245,6 +245,13 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>sparse <code>A^-1</code> (<code>.gin</code> file)</td>
 <td>missing records skipped; unidentified residual covariances held at zero</td>
 <td>low; Linux/Windows binary</td>
+</tr><tr><td><code>reml</code></td>
+<td>REML (trust-region Newton, built in)</td>
+<td>
+<code>vcov</code> = inverse AI matrix</td>
+<td>eigendecomposition (shared)</td>
+<td>exact, one column per gap</td>
+<td>lowest, rising with gaps and random levels</td>
 </tr></tbody></table><p>Rules:</p>
 <ol style="list-style-type: decimal"><li>
 <strong>One engine per fit.</strong> The estimands differ (posterior mean under a prior vs REML), so blocks from different engines are never averaged together.</li>
@@ -267,7 +274,9 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>
 <strong>wombat</strong> writes <code>data.dat</code> (trait number, individual, <code>mu</code>, covariables, response; one record per observed trait, sorted by individual then trait), <code>animal.gin</code> (lower triangle of <code>A^-1</code> as column &lt;= row, after a line with log |A|) with <code>animal.codes</code>, and <code>indri.par</code> (<code>FIX mu</code>, <code>COV x(1)</code> for the columns of <code>X</code> beyond the constant, <code>RAN animal GIN</code>, <code>SUBJ animal</code>), runs <code>wombat --batch --threadsN</code> in a temporary directory per block, and reads <code>BestPoint</code> (header, then E and G as upper triangles), <code>AvInfoCovs</code> (information for E then G, inverted and reordered to vech order) and <code>Iterates</code> (its “seems to have converged” verdict). A covariance whose starting value is zero stays at zero, so identified covariances start at <code>0.25 / s</code> and residual covariances of traits never observed together start, and stay, at zero. WOMBAT runs under <code>ulimit -s unlimited</code> (the Linux build segfaults entering AI-REML at about 20 traits with an 8 MB stack), a non-zero exit is an error even when a <code>BestPoint</code> from an EM round exists, and <code>OVER MAXTRAIT</code> / <code>OVER MAXCOV</code> lines lift the compiled limits (42 traits, 19 covariables). <code>engine_args$wombat_rank = q</code> fits G at reduced rank (<code>ANAL MUV PC</code>, <code>VAR animal s q</code>); that also needs <code>animal.matrix</code> (A itself, inverted from the sparse inverse), and its log L depends on log |A| once per component, which is why the GIN header carries the true value.</li>
 <li>
-<strong>Single-trait blocks</strong> are fitted by both REML engines with formulas that drop the <code>trait</code> factor; <code>init = list(G =, E =)</code> sets starting covariances for both.</li>
+<strong>reml</strong> rotates <code>Y</code> and <code>X</code> by the eigenvectors of <code>A</code>, so that record <code>i</code> has covariance <code>lambda_i G + E</code>, and diagonalises <code>G</code> against <code>E</code>, which leaves a diagonal covariance <code>D</code>. Everything else is a column of a matrix <code>U</code> next to it: the fixed effects, one fixed effect per missing cell (the restricted likelihood is then exactly that of the observed records), and for each random term its levels times the traits, with a unit penalty and loadings from the Cholesky factor of its covariance. An evaluation factorises <code>H = U'D^-1 U + penalty</code>, and no <code>N x N</code> matrix. The parameters are the Cholesky factors of <code>G</code>, the random covariances and <code>E</code>; <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code> gets the exact gradient, and for the Hessian the average information plus the curvature of <code>L L'</code>. <code>E</code> has a floor of 1e-6 (the traits have unit variance), so a singular estimate can still be factorised. A block is certified when a Newton step would gain less than 1e-6 log-likelihood units and the derivatives with respect to <code>G</code> and the random covariances have no direction in which more variance helps. The second condition matters because <code>L L'</code> is stationary at a singular <code>L</code> whatever the likelihood does; a fit that fails it restarts from a step in that direction. <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code>’s own code is ignored: it can report false convergence at a singular covariance. Certified means a stationary point, not the global maximum. A pair of traits never observed together is refused (WOMBAT holds that residual covariance at zero), which rules out <code><a href="reference/fit_G_env.html">fit_G_env()</a></code>. <code>engine_args</code> takes <code>init</code> and <code>max_iter</code>.</li>
+<li>
+<strong>Single-trait blocks</strong> are fitted by sommer and asreml with formulas that drop the <code>trait</code> factor; <code>init = list(G =, E =)</code> sets starting covariances for both.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="assembly-projection-and-uncertainty">Assembly, projection and uncertainty<a class="anchor" aria-label="anchor" href="#assembly-projection-and-uncertainty"></a></h3>
@@ -327,8 +336,9 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <th>default</th>
 <th>evidence (below)</th>
 </tr></thead><tbody><tr><td>engine</td>
-<td><code>"stanimal"</code></td>
-<td>it gives a posterior; the REML engines are the fast choice for large N</td>
+<td>
+<code>"reml"</code> (was <code>"stanimal"</code> up to 1.1.0)</td>
+<td>scans with its <code>G</code> and <code>E</code> were calibrated and had at least the power of stanimal’s, in seconds instead of hours; stanimal had the smaller error only where the genetic correlations are weak</td>
 </tr><tr><td>block size <code>s</code>
 </td>
 <td>
@@ -425,6 +435,99 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </tr></tbody></table><p>Correlation of correlations with the truth (REML at s = 3). stanimal has the best overall agreement and the smallest q90 at every K; the REML engines match or beat it on the median at 16 and 30 traits, and agree with each other.</p>
 </div>
 <div class="section level3">
+<h3 id="the-built-in-reml-engine-engine_remlr">The built-in REML engine (<code>engine_reml.R</code>)<a class="anchor" aria-label="anchor" href="#the-built-in-reml-engine-engine_remlr"></a></h3>
+<p>Whole <code><a href="reference/fit_G.html">fit_G()</a></code> runs of <code>reml</code> and sommer on the same 12 simulated traits and subsets (32-33 blocks, families of five), one core of an Apple laptop, single-threaded BLAS:</p>
+<table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>N, h2</th>
+<th>seed</th>
+<th>seconds (reml / sommer)</th>
+<th>uncertified blocks</th>
+<th>largest difference in <code>corrG</code>
+</th>
+</tr></thead><tbody><tr><td>300, 0.4</td>
+<td>1</td>
+<td>1.3 / 12.9</td>
+<td>0 / 8</td>
+<td>0.002</td>
+</tr><tr><td>300, 0.4</td>
+<td>2</td>
+<td>1.5 / 14.4</td>
+<td>0 / 9</td>
+<td>0.0003</td>
+</tr><tr><td>300, 0.2</td>
+<td>1</td>
+<td>1.4 / 24.6</td>
+<td>0 / 19</td>
+<td>0.003</td>
+</tr><tr><td>300, 0.2</td>
+<td>2</td>
+<td>1.5 / 29.4</td>
+<td>0 / 24</td>
+<td>0.003</td>
+</tr><tr><td>1000, 0.4</td>
+<td>1</td>
+<td>3.4 / 25.3</td>
+<td>0 / 2</td>
+<td>0.0001</td>
+</tr></tbody></table><p>Median errors against the truth agreed to 0.0001 and interval widths to 1%. <strong>Random terms and gaps.</strong> Single four-trait blocks, one core, seconds (reml / sommer). “Genomic” is a dense <code>A</code> from simulated markers, “families” one of independent sib groups of five, whose inverse is sparse:</p>
+<table class="table"><thead><tr><th>N</th>
+<th>levels</th>
+<th>gaps</th>
+<th>genomic</th>
+<th>families</th>
+</tr></thead><tbody><tr><td>300</td>
+<td>0</td>
+<td>0</td>
+<td>0.09 / 11</td>
+<td>0.11 / 0.8</td>
+</tr><tr><td>300</td>
+<td>30</td>
+<td>0</td>
+<td>0.17 / 13</td>
+<td>0.20 / 0.9</td>
+</tr><tr><td>300</td>
+<td>30</td>
+<td>60 (genomic), 120 (families)</td>
+<td>0.34 / 13</td>
+<td>0.82 / 0.9</td>
+</tr><tr><td>300</td>
+<td>100</td>
+<td>120</td>
+<td></td>
+<td>6.2 / 2.0</td>
+</tr><tr><td>600</td>
+<td>0</td>
+<td>0</td>
+<td>0.12 / 95</td>
+<td></td>
+</tr><tr><td>600</td>
+<td>60</td>
+<td>0</td>
+<td>0.49 / 94</td>
+<td></td>
+</tr><tr><td>600</td>
+<td>60</td>
+<td>120</td>
+<td>1.5 / 105</td>
+<td></td>
+</tr><tr><td>1000</td>
+<td>100</td>
+<td>0</td>
+<td></td>
+<td>1.3 / 1.5</td>
+</tr><tr><td>1000</td>
+<td>0</td>
+<td>200</td>
+<td></td>
+<td>1.8 / 0.9</td>
+</tr><tr><td>1000</td>
+<td>100</td>
+<td>200</td>
+<td></td>
+<td>5.5 / 1.3</td>
+</tr></tbody></table><p>Covariances agreed to 1e-4. On the Atchley F5/F6 growth traits (2133 mice, four traits, genomic <code>A</code>, 219 nurses, 247 gaps) the full model took 43 s, 15 of them for the eigendecomposition, and matched the asreml fit of the same model (38 minutes) to 1e-5 on <code>G</code>, the nurse covariance and <code>E</code>, and to 3e-6 on the standard errors of <code>G</code>. With the birth mother as a second random term (229 levels, nearly confounded with the nurse) it took 4 minutes.</p>
+<p>The engines share an estimand, so the accuracy and coverage measured for sommer below carry over; they were not measured again. In single blocks with a singular <code>G</code>, one of twelve differed from sommer by 0.04 in a covariance; the <code>reml</code> optimum was 1.0 log-likelihood units above sommer’s estimate (projected onto the positive semi-definite cone).</p>
+</div>
+<div class="section level3">
 <h3 id="uncertainty-uncertainty_coverager">Uncertainty (<code>uncertainty_coverage.R</code>)<a class="anchor" aria-label="anchor" href="#uncertainty-uncertainty_coverager"></a></h3>
 <p>95% coverage of the true correlations, mean band width, slope of estimate on truth (1 = no shrinkage) and median error:</p>
 <table style="width:100%;" class="table"><colgroup><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"><col width="16%"></colgroup><thead><tr><th>K, N</th>
@@ -440,7 +543,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>0.933</td>
 <td>0.102</td>
 </tr><tr><td>35, 300</td>
-<td><strong>stanimal, s = 3, LKJ 1 (default)</strong></td>
+<td><strong>stanimal, s = 3, LKJ 1 (its default)</strong></td>
 <td><strong>0.959</strong></td>
 <td>0.574</td>
 <td>0.848</td>
@@ -458,7 +561,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>0.809</td>
 <td>0.101</td>
 </tr><tr><td>35, 300</td>
-<td>stanimal, s = 4, LKJ 2 (old default)</td>
+<td>stanimal, s = 4, LKJ 2 (its old default)</td>
 <td>0.899</td>
 <td>0.533</td>
 <td>0.774</td>
@@ -516,8 +619,135 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>The full 35-trait stanimal model was dropped as a reference: two of its six chains were still in warmup after 71 minutes.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="the-default-engine-gwas_enginesr">The default engine (<code>gwas_engines.R</code>)<a class="anchor" aria-label="anchor" href="#the-default-engine-gwas_enginesr"></a></h3>
+<p><code>reml</code> against stanimal, each at its defaults, on the same simulated populations of 300 sibs in families of five: 20 populations with 10 traits and strong genetic correlations (“partial”), 20 with weak ones (“lkj”), and 10 with 30 traits (partial). Means over populations:</p>
+<table style="width:100%;" class="table"><colgroup><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"></colgroup><thead><tr><th>traits, G</th>
+<th>engine</th>
+<th>seconds</th>
+<th>cor. with truth</th>
+<th>median error</th>
+<th>coverage</th>
+<th>lambda</th>
+<th>type-I at 0.01</th>
+<th>at 0.001</th>
+</tr></thead><tbody><tr><td>10, partial</td>
+<td>reml</td>
+<td>2.3</td>
+<td>0.921</td>
+<td>0.117</td>
+<td>0.958</td>
+<td>0.990</td>
+<td>0.0077</td>
+<td>0.0006</td>
+</tr><tr><td></td>
+<td>stanimal</td>
+<td>5337</td>
+<td>0.922</td>
+<td>0.122</td>
+<td>0.956</td>
+<td>0.959</td>
+<td>0.0060</td>
+<td>0.0005</td>
+</tr><tr><td></td>
+<td>true G, E</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>1.010</td>
+<td>0.0107</td>
+<td>0.0009</td>
+</tr><tr><td>10, lkj</td>
+<td>reml</td>
+<td>2.1</td>
+<td>0.781</td>
+<td>0.143</td>
+<td>0.946</td>
+<td>1.007</td>
+<td>0.0091</td>
+<td>0.0008</td>
+</tr><tr><td></td>
+<td>stanimal</td>
+<td>5271</td>
+<td>0.794</td>
+<td>0.119</td>
+<td>0.961</td>
+<td>0.983</td>
+<td>0.0076</td>
+<td>0.0006</td>
+</tr><tr><td></td>
+<td>true G, E</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>1.011</td>
+<td>0.0108</td>
+<td>0.0010</td>
+</tr><tr><td>30, partial</td>
+<td>reml</td>
+<td>39</td>
+<td>0.922</td>
+<td>0.116</td>
+<td>0.963</td>
+<td>0.963</td>
+<td>0.0039</td>
+<td>0.0003</td>
+</tr><tr><td></td>
+<td>stanimal</td>
+<td>8307</td>
+<td>0.922</td>
+<td>0.124</td>
+<td>0.954</td>
+<td>0.916</td>
+<td>0.0022</td>
+<td>0.0001</td>
+</tr><tr><td></td>
+<td>true G, E</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>1.006</td>
+<td>0.0117</td>
+<td>0.0013</td>
+</tr></tbody></table><p>Correlation, error and coverage are of the genetic correlations; lambda and type-I are of the multi-trait test on 5000 null SNPs per population. stanimal used one core at 10 traits and eight at 30, <code>reml</code> always one, on a shared machine.</p>
+<p>Power at 1e-5 with 10 traits, over four effect patterns (one trait, three, all with one sign, all at random; 800 causal SNPs per cell):</p>
+<table class="table"><thead><tr><th>G</th>
+<th>share of variance</th>
+<th>reml</th>
+<th>stanimal</th>
+<th>true G, E</th>
+</tr></thead><tbody><tr><td>partial</td>
+<td>0.005</td>
+<td>0.472</td>
+<td>0.427</td>
+<td>0.468</td>
+</tr><tr><td>partial</td>
+<td>0.01</td>
+<td>0.880</td>
+<td>0.863</td>
+<td>0.866</td>
+</tr><tr><td>lkj</td>
+<td>0.005</td>
+<td>0.237</td>
+<td>0.215</td>
+<td>0.216</td>
+</tr><tr><td>lkj</td>
+<td>0.01</td>
+<td>0.724</td>
+<td>0.710</td>
+<td>0.682</td>
+</tr></tbody></table><ul><li>
+<strong>For scans <code>reml</code> is no worse, and slightly better:</strong> power 0.031 (se 0.004) and 0.018 (se 0.006) higher than with stanimal, and both tests conservative, stanimal’s more so.</li>
+<li>
+<strong>For <code>G</code> itself it depends on the structure.</strong> With strong correlations the engines are equally accurate; with weak ones stanimal’s median error is smaller (0.119 against 0.143, in 17 of 20 populations): the prior pulls towards zero, where the truth is.</li>
+<li>Every <code>reml</code> block was certified. Of stanimal’s, 27%, 13% and 28% did not converge by its Rhat.</li>
+<li>Not settled: at 30 traits every causal SNP was found with either engine, so power there needs smaller effects; samples below 300 were not run; and <code>G</code> and <code>E</code> were fitted before the causal SNP was added, as in <code>gwas_power.R</code>, which is why an estimate can beat the true values; results in <code>results/gwas_engines_P*.csv</code>.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="integration-k--35">Integration (K = 35)<a class="anchor" aria-label="anchor" href="#integration-k--35"></a></h3>
-<p>Eigenvalue variance (<code><a href="https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html" class="external-link">evolqg::CalcEigenVar()</a></code>) of <code>corrG</code> over that of the true correlation matrix (0.23): sommer 0.83, stanimal (default) 0.74, stanimal s = 4, LKJ 2 0.64. Every estimate understates integration, in step with the shrinkage of the strongest correlations; noise alone would overstate it.</p>
+<p>Eigenvalue variance (<code><a href="https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html" class="external-link">evolqg::CalcEigenVar()</a></code>) of <code>corrG</code> over that of the true correlation matrix (0.23): sommer 0.83, stanimal 0.74, stanimal s = 4, LKJ 2 0.64. Every estimate understates integration, in step with the shrinkage of the strongest correlations; noise alone would overstate it.</p>
 <p>Where it is lost, on the saved fits (slope at blocks / average / projection): sommer 0.972 / 0.973 / 0.933, stanimal 0.872 / 0.859 / 0.848. stanimal’s loss is in the blocks (the prior). For REML the projection moves a strongly indefinite average (smallest eigenvalue -0.52) onto the PSD cone. Alternatives to the projection, scored on the same fits:</p>
 <table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>sommer, K = 35</th>
 <th>slope</th>
@@ -1129,7 +1359,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li><p><strong>Shrinkage intensity.</strong> The Ledoit-Wolf intensity from the REML draws overshrinks a strong <code>G</code>; a cross-validated or bootstrap intensity, or stanimal’s posterior draws, may do better. Bending (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.</p></li>
 <li><p><strong><code><a href="reference/fit_G_env.html">fit_G_env()</a></code> is still conservative.</strong> Trait-paired subsets removed most of the bias in the cross-environment correlations; what remains is a boundary loss within the blocks (about 0.85 of the truth) and, at 30 traits, estimation noise in a 60-state <code>G</code>. The other options considered for polygenic GxE in a scan were a G x E random effect (an extra kernel per environment term, which needs a second variance component) and a genomic-control-style correction of the interaction test by its own lambda.</p></li>
 <li><p><strong>stanimal blocks that do not mix on the LG/SM growth data.</strong> In the G vignette, six of 33 four-trait blocks (1548 mice, nine gains) have split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not a prior problem. Check longer chains on those blocks, and whether the litter variance the stanimal engine cannot model makes them hard to identify.</p></li>
-<li><p><strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the sommer or asreml engine, and scans with <code>random</code> do not take <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p></li>
+<li><p><strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the reml, sommer or asreml engine, and scans with <code>random</code> do not take <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p></li>
 <li><p><strong>A factor (horseshoe) prior for stanimal blocks</strong> changes what G is estimated; not exposed.</p></li>
 <li><p><strong>Window scans (<code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code>) are experimental.</strong> Still to do: agreement with the <code>cldla</code> pipeline on shared data and the same IBD matrices (single trait, <code>"refit"</code>); calibration and power with many founders or an outbred population, at realistic marker density, and with <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code>; a window covariance free of <code>G</code>’s shape; permutation or simulation thresholds (the mixture null is conservative); <code>"refit"</code> with random terms; a null for peak calling under LOCO, where a polygenic background alone gives family-wise peaks (above); ARG-based window relationships (local genealogies); the cost of rotating each window’s loadings from phased haplotypes (<code>O(N^2 r)</code>; founder windows rotate a chromosome once) at large N.</p></li>
 </ol></div>

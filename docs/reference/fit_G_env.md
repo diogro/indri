@@ -35,7 +35,8 @@ fit_G_env(Y, env, X = NULL, A, engine = "sommer", ...)
   Block engine; `"sommer"` by default (the stanimal engine imputes every
   unobserved character state and is much slower here). `"wombat"` holds
   the unidentified residual covariances between environments at zero
-  instead of estimating them.
+  instead of estimating them. `"reml"` needs every pair of traits
+  observed together and is refused.
 
 - ...:
 

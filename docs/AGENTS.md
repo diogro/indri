@@ -20,8 +20,9 @@ also holds the studies behind every number quoted here.
 | Goal | Call |
 |----|----|
 | `G` for many traits | `fit_G(Y, X, A)` |
-| The same, fast, at large N | `fit_G(Y, X, A, engine = "sommer")` (or `"asreml"`, `"wombat"`) |
-| A litter, nurse or cage effect next to `G` | `fit_G(..., engine = "sommer", random = list(litter = litter))` |
+| A posterior of `G`, or a small sample | `fit_G(Y, X, A, engine = "stanimal")` (slow; needs CmdStan) |
+| A litter, nurse or cage effect next to `G` | `fit_G(..., random = list(litter = litter))` |
+| One full model of a few traits, no subsets | `fit_G(..., subsets = matrix(1:K, 1), assembly = "average")` |
 | `G` within and between sexes or other environments | `fit_G_env(Y, env, X, A)` (experimental) |
 | One joint test per SNP across all traits | `indri_gwas(Y, genotypes, fit = fit, A = A, X = X)` |
 | One test per SNP and trait | `indri_gwas(..., mode = "single_trait", adjust = "effective")` |
@@ -41,7 +42,7 @@ also holds the studies behind every number quoted here.
 ``` r
 
 fit_G(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL, subsets = NULL,
-      engine = "stanimal", engine_args = list(), random = NULL,
+      engine = "reml", engine_args = list(), random = NULL,
       assembly = c("ls", "average"), weights = c("none", "inverse_variance"),
       missing = c("model", "complete_block"), spread = c("mixture", "average"),
       cores = NULL, n_draws = 1000L, seed = NULL,
@@ -91,9 +92,10 @@ per SNP).
 
 | engine | estimator | uncertainty | notes |
 |----|----|----|----|
-| `"stanimal"` (default) | posterior mean, `lkj_prior = 1` | posterior draws | most accurate overall; slowest; needs CmdStan |
-| `"sommer"` | REML | normal draws from each block’s sampling covariance | fast; takes `random` |
-| `"asreml"` | REML | the same | fastest; a licence seat per worker; takes `random` |
+| `"reml"` (default) | REML (built in) | normal draws from each block’s sampling covariance | same estimates as sommer and asreml; the fastest unless `A` has a sparse inverse and there are many gaps or levels; takes gaps and `random` |
+| `"stanimal"` | posterior mean, `lkj_prior = 1` | posterior draws | more accurate when the genetic correlations are weak; slowest by far; needs CmdStan |
+| `"sommer"` | REML | normal draws from each block’s sampling covariance | fast; takes gaps and `random` |
+| `"asreml"` | REML | the same | fast; a licence seat per worker; takes `random` |
 | `"wombat"` | REML (the WOMBAT program) | the same | Linux and Windows only |
 
 - One engine per fit: the estimands differ (a posterior mean under a
@@ -101,7 +103,18 @@ per SNP).
 - On simulations at 10 to 30 traits and 300 individuals, the correlation
   of the estimated genetic correlations with the truth was 0.95-0.97 for
   stanimal and 0.93-0.94 for the REML engines, which agree with each
-  other to about 0.01. The REML engines are the choice for large N.
+  other to about 0.01. In a later comparison at 10 and 30 traits the
+  `"reml"` and stanimal estimates were equally accurate when the genetic
+  correlations were strong, and stanimal’s error was smaller when they
+  were weak.
+- For scans use the default. With 300 individuals and 10 traits, scans
+  with the `"reml"` estimates were calibrated and had 2 to 3 points more
+  power than with stanimal’s.
+- The cost of a `"reml"` block grows with the cube of its gaps plus its
+  traits times the levels of the random terms. With a genomic `A` it was
+  40 to 800 times faster than sommer at 300 and 600 individuals. With a
+  pedigree whose inverse is sparse, sommer was faster once those columns
+  neared half the number of records.
 - asreml runs two workers by default, because a standard licence allows
   two processes on one machine. Use `cores = 1` with a single seat, and
   do not load asreml in the session that calls
@@ -119,8 +132,8 @@ per SNP).
 ## Defaults, and when to change them
 
 Blocks hold up to four traits (`s = min(floor(sqrt(K)), 3)`; a subset
-holds up to `2 (s - 1)` traits). Every pair of traits is in three
-distinct blocks for stanimal and in at least one for the REML engines.
+holds up to `2 (s - 1)` traits). Every pair of traits is in at least one
+block for the REML engines and in three distinct ones for stanimal.
 Weights are equal, the assembly is a least-squares projection onto
 positive semi-definite matrices, and draws are assembled as a mixture.
 Each of these was measured against its alternatives (`DEVELOPMENT.md`);
@@ -241,7 +254,7 @@ one full-sib family:
 
 Ignoring the litter kept the test calibrated but made `G` three times
 too large; dummies absorbed the family means, inflated the test and lost
-power. `random` needs the sommer or asreml engine in
+power. `random` needs the reml, sommer or asreml engine in
 [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md), and in a
 scan does not combine with `dominance`, `gxe`, permutations, `fdr` or a
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)

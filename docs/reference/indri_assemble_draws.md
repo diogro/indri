@@ -84,6 +84,6 @@ mixed <- indri_assemble_draws(draws, subsets, method = "mixture")
 averaged[1, 2, ]
 #> [1] 0.3 0.4 0.5 0.6
 mixed[1, 2, ]
-#> [1] 0.5 0.2 0.3 0.8
+#> [1] 0.5 0.6 0.7 0.4
 # Mixture entries are pointwise draws, not a joint PSD matrix posterior.
 ```
