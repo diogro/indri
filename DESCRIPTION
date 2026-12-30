@@ -37,6 +37,8 @@ Imports:
     posterior,
     stats,
     utils
+LinkingTo:
+    RcppEigen
 Suggests:
     cmdstanr,
     evolqg,

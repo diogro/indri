@@ -42,3 +42,4 @@ importFrom(stats,
   sd
 )
 importFrom(utils,modifyList)
+useDynLib(indri, .registration = TRUE, .fixes = "C_")

@@ -207,15 +207,18 @@ indri_assemble_draws <- function(draws, subsets, K = NULL,
   restore <- .indri_use_seed(seed)
   on.exit(restore(), add = TRUE)
 
+  # position[j, a]: where trait a is in subset j, 0 when it is not
+  position <- matrix(0L, nrow(subsets), K)
+  for (p in rev(seq_len(ncol(subsets))))
+    position[cbind(seq_len(nrow(subsets)), subsets[, p])] <- p
+
   out <- array(NA_real_, c(K, K, D))
   for (b in seq_len(K)) {
     for (a in seq_len(b)) {
-      covering <- which(apply(subsets, 1L, function(r) a %in% r && b %in% r))
+      covering <- which(position[, a] > 0L & position[, b] > 0L)
       if (!length(covering)) next
-      values <- vapply(covering, function(j) {
-        index <- subsets[j, ]
-        draws[[j]][match(a, index), match(b, index), ]
-      }, numeric(D))
+      values <- vapply(covering, function(j)
+        draws[[j]][position[j, a], position[j, b], ], numeric(D))
       values <- matrix(values, nrow = D)          # D x n_covering
       pick <- sample.int(length(covering), D, replace = TRUE)
       out[a, b, ] <- out[b, a, ] <- values[cbind(seq_len(D), pick)]

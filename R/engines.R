@@ -97,18 +97,13 @@ indri_engines <- function() {
 # .indri_corr_draws() copes with that.
 .indri_normal_draws <- function(G, vcov, n_draws) {
   k <- nrow(G)
-  out <- array(G, c(k, k, n_draws))
-  if (is.null(vcov)) return(out)
+  if (is.null(vcov)) return(array(G, c(k, k, n_draws)))
   index <- .indri_vech_index(k)
   e <- eigen((vcov + t(vcov)) / 2, symmetric = TRUE)
   L <- e$vectors %*% diag(sqrt(pmax(e$values, 0)), nrow(index))
   x <- G[index] + L %*% matrix(stats::rnorm(nrow(index) * n_draws),
                                nrow(index), n_draws)
-  for (d in seq_len(n_draws)) {
-    m <- matrix(0, k, k)
-    m[index] <- x[, d]
-    m[index[, 2:1, drop = FALSE]] <- x[, d]
-    out[, , d] <- m
-  }
-  out
+  entry <- matrix(0L, k, k)                        # the row of x of each entry
+  entry[index] <- entry[index[, 2:1, drop = FALSE]] <- seq_len(nrow(index))
+  array(x[entry, ], c(k, k, n_draws))
 }

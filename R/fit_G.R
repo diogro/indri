@@ -252,6 +252,10 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
 
   a_forms <- indri_a_forms(A, need = engine$capabilities$a_form)
   if (length(random)) engine_args$random <- random
+  # work the blocks have in common, done once
+  shared <- if (!is.null(engine$prepare))
+    engine$prepare(Y_std, X, a_forms, engine_args)
+  if (!is.null(shared)) a_forms <- NULL            # not needed by the workers
 
   indices <- seq_len(nrow(subsets))
   plan <- .indri_core_plan(cores, engine_args, engine, length(indices))
@@ -272,14 +276,15 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
           out[r] <- parallel::clusterApplyLB(
             cluster, r, .indri_fit_block, Y = Y_std, design = X,
             a_forms = a_forms, engine = engine, engine_args = engine_args,
-            subsets = subsets)
+            subsets = subsets, shared = shared)
           bar$tick(length(r))
         }
         out
       } else {
         parallel::parLapply(cluster, indices, .indri_fit_block, Y = Y_std,
                             design = X, a_forms = a_forms, engine = engine,
-                            engine_args = engine_args, subsets = subsets)
+                            engine_args = engine_args, subsets = subsets,
+                            shared = shared)
       }
     },
       error = function(e) {
@@ -296,7 +301,7 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
     lapply(indices, function(i) {
       out <- .indri_fit_block(i, Y = Y_std, design = X, a_forms = a_forms,
                               engine = engine, engine_args = engine_args,
-                              subsets = subsets)
+                              subsets = subsets, shared = shared)
       bar$tick(1L)
       out
     })
@@ -686,14 +691,17 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
 # its variances are floored and its correlations clamped to [-1, 1], so every
 # entry is a correlation (posterior draws are unaffected).
 .indri_corr_draws <- function(draws) {
+  k <- dim(draws)[1L]
+  D <- dim(draws)[3L]
+  x <- matrix(draws, k * k, D)
+  diagonal <- (seq_len(k) - 1L) * (k + 1L) + 1L
+  s <- sqrt(pmax(x[diagonal, , drop = FALSE], 1e-12))
+  i <- rep(seq_len(k), k)
+  j <- rep(seq_len(k), each = k)
+  r <- pmin(pmax(x / (s[i, , drop = FALSE] * s[j, , drop = FALSE]), -1), 1)
+  r[diagonal, ] <- 1
   out <- draws
-  for (d in seq_len(dim(draws)[3L])) {
-    m <- draws[, , d, drop = FALSE][, , 1L]
-    s <- sqrt(pmax(diag(as.matrix(m)), 1e-12))
-    r <- pmin(pmax(as.matrix(m) / outer(s, s), -1), 1)
-    diag(r) <- 1
-    out[, , d] <- r
-  }
+  out[] <- r
   out
 }
 
@@ -791,7 +799,9 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
 # Top-level so that a PSOCK worker does not have to be sent the whole of
 # fit_G()'s frame.
 .indri_fit_block <- function(i, Y, design, a_forms, engine, engine_args,
-                             subsets) {
+                             subsets, shared = NULL) {
+  if (!is.null(shared))
+    return(engine$fit_prepared(shared, subsets[i, ], engine_args))
   engine$fit(Y[, subsets[i, ], drop = FALSE], design, a_forms, engine_args)
 }
 

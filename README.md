@@ -39,7 +39,9 @@ effects (`indri_gwas()`, [below](#association-scans)).
 remotes::install_github("diogro/indri")
 ```
 
-That is all the default engine needs. The others need their own package or program:
+That is all the default engine needs. indri has compiled code, so installing it
+from source takes a C++ compiler (Rtools on Windows, the Xcode command line tools
+on a Mac). The other engines need their own package or program:
 
 | Engine | Package | Needs | Uncertainty |
 |---|---|---|---|

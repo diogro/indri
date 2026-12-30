@@ -80,60 +80,42 @@ indri_project_psd <- function(blocks, subsets, K = NULL, init = NULL,
   which(lower.tri(matrix(0, K, K), diag = TRUE), arr.ind = TRUE)
 }
 
-# Precompute the per-block pieces so the objective and its gradient do not
-# allocate (or as.matrix()) inside the optimiser's hot loop. A numerical
-# gradient would evaluate the objective once per free parameter (K (K + 1) / 2
-# of them), which for K = 30 and hundreds of blocks is prohibitive.
+# The objective depends on the blocks only through, for each entry of the full
+# matrix, the sum of the weights W of the blocks that cover it and their
+# weighted mean M:
+#   sum_j || W_j^(1/2) * (C[I_j, I_j] - G_j) ||^2
+#     = sum(W * (C - M)^2) + constant.
+# So an evaluation costs O(K^3) however many blocks there are.
 .indri_psd_parts <- function(blocks, subsets, K, weights = "none") {
-  lt <- .indri_theta_map(K)
-  list(
-    lt = lt,
-    G = lapply(blocks, function(b) as.matrix(b$G)),
-    W = lapply(blocks, function(b) {
-      w <- .indri_weights(b, weights)
-      if (is.null(w)) w <- matrix(1, nrow(b$G), ncol(b$G))
-      as.matrix(w)
-    }),
-    idx = lapply(seq_len(nrow(subsets)), function(i) subsets[i, ]),
-    rows = lapply(seq_len(K), function(r) which(lt[, 1L] == r))
-  )
+  W <- WG <- matrix(0, K, K)
+  square <- 0
+  for (j in seq_along(blocks)) {
+    index <- subsets[j, ]
+    G <- as.matrix(blocks[[j]]$G)
+    w <- .indri_weights(blocks[[j]], weights)
+    w <- if (is.null(w)) matrix(1, nrow(G), ncol(G)) else as.matrix(w)
+    W[index, index] <- W[index, index] + w
+    WG[index, index] <- WG[index, index] + w * G
+    square <- square + sum(w * G^2)
+  }
+  M <- ifelse(W > 0, WG / W, 0)
+  list(lt = .indri_theta_map(K), W = W, M = M,
+       constant = square - sum(W * M^2))
 }
 
 .indri_psd_objective <- function(theta, K, parts) {
   L <- matrix(0, K, K)
   L[parts$lt] <- theta
-  C <- L %*% t(L)
-  total <- 0
-  for (j in seq_along(parts$G)) {
-    residual <- C[parts$idx[[j]], parts$idx[[j]], drop = FALSE] - parts$G[[j]]
-    total <- total + sum(parts$W[[j]] * residual^2)
-  }
-  total
+  sum(parts$W * (tcrossprod(L) - parts$M)^2) + parts$constant
 }
 
-# d/d theta_k of sum_j || W_j * (C[I_j, I_j] - G_j) ||^2, with C = L L'. For a
-# free entry L[r, c] (r >= c) the derivative is
-#   2 * sum_j ((R_j + R_j') %*% L[I_j, ])[pos(r), c],
-# where R_j = W_j * (C[I_j, I_j] - G_j) elementwise and pos(r) is r's position
-# in I_j. When W_j is all ones and G_j is symmetric, R_j + R_j' = 2 R_j and the
-# factor is 4.
+# d/d L of the objective, with C = L L': 2 (R + R') L for R = W * (C - M), on
+# the free entries of L.
 .indri_psd_gradient <- function(theta, K, parts) {
   L <- matrix(0, K, K)
   L[parts$lt] <- theta
-  C <- L %*% t(L)
-  grad <- numeric(length(theta))
-  for (j in seq_along(parts$G)) {
-    idx <- parts$idx[[j]]
-    R <- C[idx, idx, drop = FALSE] - parts$G[[j]]
-    R <- parts$W[[j]] * R
-    M <- (R + t(R)) %*% L[idx, , drop = FALSE]   # length(idx) x K
-    for (p in seq_along(idx)) {
-      for (q in parts$rows[[idx[p]]]) {
-        grad[q] <- grad[q] + 2 * M[p, parts$lt[q, 2L]]
-      }
-    }
-  }
-  grad
+  R <- parts$W * (tcrossprod(L) - parts$M)
+  (2 * (R + t(R)) %*% L)[parts$lt]
 }
 
 # Rebuild C = L L' from the free entries of the lower triangle of L.

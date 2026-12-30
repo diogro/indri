@@ -11,10 +11,14 @@ reml_block <- function(K = 3L, n_fam = 12L, size = 5L, G0 = NULL, seed = 1) {
        forms = indri_a_forms(data$A, need = "eigen"))
 }
 
-# a state with everything the optimiser uses
-reml_at <- function(par, data)
-  .indri_reml_hessian(.indri_reml_gradient(.indri_reml_state(par, data), data),
-                      data)
+# the rotated data of a block, and everything the optimiser uses at the
+# covariances `covs` (G, the random terms, E), in C++
+reml_data <- function(Y, X, forms, random = NULL)
+  .indri_reml_data(.indri_reml_prepare(Y, X, forms, list(random = random)),
+                   seq_len(ncol(Y)))
+reml_par <- function(covs)
+  unlist(lapply(covs, function(m) t(chol(m))[.indri_vech_index(nrow(m))]))
+reml_at <- function(par, data) .Call(C_indri_reml_at, data, par)
 
 # Minus the REML log-likelihood and its average information, the slow way: the
 # covariance of the observed records. `covs` is G, the random terms, E.
@@ -76,11 +80,11 @@ test_that("likelihood, derivatives and information match dense algebra", {
     both = list(b = gappy, random = random))
   for (nm in names(cases)) {
     case <- cases[[nm]]
-    data <- .indri_reml_data(case$b$Y, case$b$X, b$forms$eigen, case$random)
+    data <- reml_data(case$b$Y, case$b$X, b$forms, case$random)
     covs <- c(list(G), rep(list(C), length(case$random)), list(E))
     # G proportional to E: equal eigenvalues, the other branch of the traces
     for (covs in list(covs, replace(covs, 1L, list(0.7 * E)))) {
-      p <- .indri_reml_par(covs)
+      p <- reml_par(covs)
       at <- reml_at(p, data)
       dense <- dense_reml_block(case$b, at$cov, case$random)
       expect_equal(at$value, dense$value, tolerance = 1e-8, label = nm)
@@ -89,11 +93,48 @@ test_that("likelihood, derivatives and information match dense algebra", {
       expect_equal(data$df, dense$n - 6, label = nm)
       numeric_gradient <- vapply(seq_along(p), function(j) {
         h <- replace(numeric(length(p)), j, 1e-5)
-        (.indri_reml_state(p + h, data)$value -
-           .indri_reml_state(p - h, data)$value) / 2e-5
+        (reml_at(p + h, data)$value - reml_at(p - h, data)$value) / 2e-5
       }, numeric(1))
       expect_equal(at$gradient, numeric_gradient, tolerance = 1e-5, label = nm)
     }
+  }
+})
+
+test_that("the observed information of a complete block is exact", {
+  b <- reml_block()
+  data <- reml_data(b$Y, b$X, b$forms)
+  index <- .indri_vech_index(3L)
+  G <- matrix(c(0.6, 0.2, 0.1, 0.2, 0.5, -0.1, 0.1, -0.1, 0.4), 3)
+  E <- matrix(c(0.5, -0.1, 0.2, -0.1, 0.6, 0, 0.2, 0, 0.7), 3)
+  at <- function(entries) reml_at(reml_par(lapply(0:1, function(r) {
+    m <- matrix(0, 3, 3)
+    m[index] <- m[index[, 2:1]] <- entries[r * 6 + 1:6]
+    m
+  })), data)
+  gradient <- function(entries) unlist(lapply(at(entries)$score, function(s)
+    s[index] * ifelse(index[, 1] == index[, 2], 1, 2)))
+  entries <- c(G[index], E[index])
+  numeric_hessian <- vapply(seq_along(entries), function(j) {
+    h <- replace(numeric(length(entries)), j, 1e-5)
+    (gradient(entries + h) - gradient(entries - h)) / 2e-5
+  }, numeric(length(entries)))
+  expect_equal(at(entries)$observed, numeric_hessian, tolerance = 1e-6)
+})
+
+test_that("blocks fitted from shared data match separate fits", {
+  data <- simulate_block_data(n_fam = 20, size = 5, K = 5L)
+  Y <- scale(data$Y)
+  set.seed(11)
+  Y[sample(length(Y), 20)] <- NA
+  X <- cbind(intercept = 1, x = stats::rnorm(nrow(Y)))
+  forms <- indri_a_forms(data$A, need = "eigen")
+  control <- list(random = list(cage = factor(rep_len(1:7, nrow(Y)))))
+  shared <- .indri_reml_prepare(Y, X, forms, control)
+  for (cols in list(1:4, c(2L, 5L), c(5L, 1L, 3L))) {
+    one <- .indri_reml_fit(Y[, cols], X, forms, control)
+    both <- .indri_reml_fit_prepared(shared, cols, control)
+    same <- setdiff(names(one), "time")
+    expect_equal(both[same], one[same], tolerance = 1e-10)
   }
 })
 
@@ -228,6 +269,18 @@ test_that("fit_G runs end to end with the reml engine", {
   ref <- fit_G(data$Y, A = data$A, engine = "sommer", n_draws = 50L, seed = 1L)
   expect_equal(fit$subsets, ref$subsets)
   expect_equal(fit$G, ref$G, tolerance = 1e-2)
+})
+
+test_that("parallel reml blocks give the same answer as sequential ones", {
+  data <- simulate_block_data(n_fam = 12, size = 5, K = 5L)
+  # the workers load the installed package, which can be another version
+  skip_if_not(identical(system.file(package = "indri"),
+                        find.package("indri", .libPaths(), quiet = TRUE)[1L]))
+  one <- fit_G(data$Y, A = data$A, n_draws = 20L, seed = 1L)
+  two <- fit_G(data$Y, A = data$A, n_draws = 20L, seed = 1L, cores = 2L)
+  expect_equal(two$parallel$blocks_in_parallel, 2L)
+  expect_equal(two$G, one$G, tolerance = 1e-12)
+  expect_equal(two$G_draws, one$G_draws, tolerance = 1e-12)
 })
 
 test_that("fit_G takes a random term and gaps with the reml engine", {

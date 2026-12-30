@@ -16,6 +16,7 @@
 
 #' @importFrom stats optim sd
 #' @importFrom utils modifyList
+#' @useDynLib indri, .registration = TRUE, .fixes = "C_"
 NULL
 
 # The ggplot2 data pronoun in plot.indri_gwas().
