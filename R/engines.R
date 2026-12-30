@@ -8,16 +8,25 @@
 #' sampling covariance of the lower-triangle G entries (the REML engines), from
 #' which [fit_G()] draws.
 #'
-#' LiMMBo delegates its subset fits to limix; indri delegates to stanimal,
-#' sommer, ASReml-R or the WOMBAT program, because the right engine depends on
-#' the number of individuals, on whether the data have gaps, on whether a
-#' licence is available, and on whether the caller wants a posterior or a
-#' likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
+#' LiMMBo delegates its subset fits to limix. indri fits them with its own
+#' REML code by default, or delegates to stanimal, sommer, ASReml-R or the
+#' WOMBAT program, because the right engine also depends on the relationship
+#' matrix and on whether the caller wants a posterior or a likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
 #' for academic use); the `"wombat"` engine finds it through
 #' `engine_args = list(wombat = <path>)`, `options(indri.wombat = <path>)` or
 #' the PATH, `engine_args = list(wombat_dir = <dir>)` keeps a block's
 #' WOMBAT files for inspection, and `engine_args = list(wombat_rank = q)`
 #' fits G at reduced rank q (the residual stays full rank).
+#'
+#' The `"reml"` engine, the default, is built in. It rotates the data by the eigenvectors of
+#' `A`, which makes the individuals independent, and gives the same estimates
+#' and standard errors as sommer and asreml in a small fraction of the time.
+#' Gaps in `Y` and `random` terms are handled exactly, as extra columns next to
+#' the rotated model: a fit costs the cube of the number of gaps in a block
+#' plus its traits times the levels of the random terms, so it is fast while
+#' those are well below the number of records. A singular `A` is accepted. Each
+#' pair of traits in a block must be observed together in some individual.
+#' `engine_args` takes `init` and `max_iter` (200).
 #'
 #' @param name Engine name.
 #'
@@ -31,7 +40,7 @@
 #' engine$capabilities
 #'
 #' @export
-indri_engine <- function(name = "stanimal") {
+indri_engine <- function(name = "reml") {
   if (!is.character(name) || length(name) != 1L || is.na(name))
     stop("`engine` must be a single engine name.", call. = FALSE)
   switch(name,
@@ -39,6 +48,7 @@ indri_engine <- function(name = "stanimal") {
     sommer = .indri_engine_sommer(),
     asreml = .indri_engine_asreml(),
     wombat = .indri_engine_wombat(),
+    reml = .indri_engine_reml(),
     stop("Unknown engine `", name, "`. Implemented: ",
          paste(indri_engines(), collapse = ", "), ".", call. = FALSE)
   )
@@ -48,7 +58,7 @@ indri_engine <- function(name = "stanimal") {
 #' @return `indri_engines()` returns the names of the implemented engines.
 #' @export
 indri_engines <- function() {
-  c("stanimal", "sommer", "asreml", "wombat")
+  c("reml", "stanimal", "sommer", "asreml", "wombat")
 }
 
 # Starting covariances for a block fit, `control$init = list(G =, E =)` on the

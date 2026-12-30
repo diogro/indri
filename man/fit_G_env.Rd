@@ -18,7 +18,8 @@ column of \code{X}.}
 \item{engine}{Block engine; \code{"sommer"} by default (the stanimal engine
 imputes every unobserved character state and is much slower here).
 \code{"wombat"} holds the unidentified residual covariances between
-environments at zero instead of estimating them.}
+environments at zero instead of estimating them. \code{"reml"} needs
+every pair of traits observed together and is refused.}
 
 \item{...}{Passed to \code{\link[=fit_G]{fit_G()}}.}
 }

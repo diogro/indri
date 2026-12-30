@@ -11,7 +11,7 @@ fit_G(
   s = NULL,
   min_cooccurrence = NULL,
   subsets = NULL,
-  engine = "stanimal",
+  engine = "reml",
   engine_args = list(),
   random = NULL,
   assembly = c("ls", "average"),
@@ -45,19 +45,22 @@ blocks shrank the stanimal correlations more (and undercovered) and gave
 the REML engines nothing for their extra cost.}
 
 \item{min_cooccurrence}{Minimum number of distinct subsets every trait pair
-must appear in. The default depends on the engine: 3 for \code{"stanimal"}, 1
-for the REML engines, where three distinct contexts per pair measured no
-better than one (same accuracy and interval coverage at half the cost).
+must appear in. The default depends on the engine: 1 for the REML engines
+and 3 for \code{"stanimal"}. For REML, three distinct contexts per pair
+measured no better than one (same accuracy and interval coverage at half
+the cost).
 Identical subsets are never repeated, since a pair estimated twice in the
 same trait context adds nothing, so the value is capped at what the block
 width allows (1 for two-trait blocks).}
 
 \item{subsets}{Optional precomputed subset matrix, from \code{\link[=indri_subsets]{indri_subsets()}}.}
 
-\item{engine}{Block engine: \code{"stanimal"} (Bayesian, posterior draws, models
-gaps in \code{Y}), \code{"sommer"}, \code{"asreml"} or \code{"wombat"} (REML, with
-uncertainty from each block's sampling covariance; much faster for large
-N). \code{"wombat"} runs the external WOMBAT program; see \code{\link[=indri_engine]{indri_engine()}}.}
+\item{engine}{Block engine. \code{"reml"} (the default) is built in: REML, with
+uncertainty from each block's sampling covariance. \code{"sommer"}, \code{"asreml"}
+and \code{"wombat"} (an external program) maximise the same likelihood with
+other software. \code{"stanimal"} is Bayesian and gives posterior draws; it
+needs CmdStan and takes much longer, and suits small samples or a \code{G}
+that is itself the result. See \code{\link[=indri_engine]{indri_engine()}}.}
 
 \item{engine_args}{List of arguments passed to the engine's fit function.}
 
@@ -66,7 +69,7 @@ vectors coerced to factors), one value per individual in the order of
 \code{Y}, such as \code{list(nurse = nurse_id, dam = mother_id)}. Each term gets
 its own unstructured trait covariance, \verb{C_r (x) Z_r Z_r'}, next to
 \verb{G (x) A} and the residual. Missing levels count as unshared (one level
-per individual). Needs the \code{"sommer"} or \code{"asreml"} engine.}
+per individual). Needs the \code{"reml"}, \code{"sommer"} or \code{"asreml"} engine.}
 
 \item{assembly}{\code{"ls"} fits the closest positive semi-definite matrix to all
 the subset estimates; \code{"average"} keeps the plain average, nudged onto the
@@ -82,6 +85,10 @@ projection.}
 every observed value and lets the engine handle the gaps: stanimal
 integrates them out, and the REML engines use each individual's observed
 traits (a missing value is one missing record, not a missing individual).
+The time of a \code{"reml"} block grows with the cube of its number of gaps:
+with thousands of them, try \code{"sommer"}. It also refuses traits never
+observed in the same individual (a trait of each sex, say), which the
+other engines fit.
 \code{"complete_block"} drops incomplete individuals once, before subsetting;
 it discards information (with 15\% of values missing at random, a third of
 the individuals and about 20\% wider standard errors).}
@@ -102,10 +109,10 @@ a time. When asreml is already loaded in the session (which usually holds
 a seat) the default drops to 1 and the blocks are fitted in-session. Use
 \code{cores = 1} with a single-seat licence; more workers than free seats stop
 with a licence error. The budget is divided between
-blocks and chains: a block fit supplies \code{chains} processes by default (four
-for \code{"stanimal"}, its own default), so \code{cores = 4} with the default engine
-arguments runs one block at a time with four chains in parallel, while
-\code{cores = 4} with \code{engine_args = list(chains = 1)} runs four blocks at once.
+blocks and chains: a REML block uses one process, so \code{cores = 4} fits four
+blocks at once. A \code{"stanimal"} block uses one per chain (four by default),
+so \code{cores = 4} runs one block at a time with four chains in parallel, or
+four blocks at once with \code{engine_args = list(chains = 1)}.
 \code{chains} is never changed here; only how many run concurrently.}
 
 \item{n_draws}{Number of draws per block for the REML engines, which
@@ -167,41 +174,45 @@ do not combine them directly with the assembled outputs (\code{y_sd} converts
 between the two).
 }
 \examples{
+set.seed(1)
+K <- 4L
+N <- 100L
+# Twenty families of five full siblings.
+A <- kronecker(diag(20), matrix(0.5, 5, 5))
+diag(A) <- 1
+G_true <- matrix(0.2, K, K)
+diag(G_true) <- 0.8
+E_true <- diag(0.6, K)
+X <- cbind(intercept = 1, group = rep(c(0, 1), length.out = N))
+genetic <- t(chol(A)) \%*\% matrix(rnorm(N * K), N, K) \%*\% chol(G_true)
+residual <- matrix(rnorm(N * K), N, K) \%*\% chol(E_true)
+Y <- genetic + residual + X[, "group"] \%o\% c(0.2, -0.2, 0.1, 0)
+colnames(Y) <- paste0("trait", seq_len(K))
+
+fit <- fit_G(Y, X = X, A = A, seed = 1)
+fit$corrG
+fit$coverage
+fit$diagnostics
+
+# G is in the units of Y; the standardised-scale estimate, if needed:
+G_std <- diag(1 / fit$y_sd) \%*\% fit$G \%*\% diag(1 / fit$y_sd)
+fit$sigma_G
+
+# Pointwise correlation spread, not a joint interval.
+quantile(fit$corrG_draws[1, 2, ], c(0.025, 0.975))
+
 \donttest{
-# This example fits six small Stan models and needs stanimal and CmdStan.
+# A posterior instead, from small Stan models: needs stanimal and CmdStan.
 if (requireNamespace("stanimal", quietly = TRUE) &&
     requireNamespace("cmdstanr", quietly = TRUE) &&
     !is.na(cmdstanr::cmdstan_version(error_on_NA = FALSE))) {
-  K <- 4L
-  N <- 60L
-  # Twelve families of five full siblings.
-  A <- kronecker(diag(12), matrix(0.5, 5, 5))
-  diag(A) <- 1
-  G_true <- matrix(0.2, K, K)
-  diag(G_true) <- 0.8
-  E_true <- diag(0.6, K)
-  X <- cbind(intercept = 1, group = rep(c(0, 1), length.out = N))
-  genetic <- t(chol(A)) \%*\% matrix(rnorm(N * K), N, K) \%*\% chol(G_true)
-  residual <- matrix(rnorm(N * K), N, K) \%*\% chol(E_true)
-  Y <- genetic + residual + X[, "group"] \%o\% c(0.2, -0.2, 0.1, 0)
-  colnames(Y) <- paste0("trait", seq_len(K))
-
   # These short chains are for a quick example, not reliable inference.
   # For real work, use more chains and iterations and check diagnostics.
-  fit <- fit_G(Y, X = X, A = A, subsets = t(utils::combn(K, 2)),
-               engine = "stanimal", cores = 1,
-               engine_args = list(chains = 2, iter = 400,
-                                  refresh = 0, show_messages = FALSE))
-  fit$corrG
-  fit$coverage
-  fit$diagnostics
-
-  # G is in the units of Y; the standardised-scale estimate, if needed:
-  G_std <- diag(1 / fit$y_sd) \%*\% fit$G \%*\% diag(1 / fit$y_sd)
-  fit$sigma_G
-
-  # Pointwise correlation spread, not a joint posterior interval.
-  quantile(fit$corrG_draws[1, 2, ], c(0.025, 0.975))
+  bayes <- fit_G(Y, X = X, A = A, subsets = t(utils::combn(K, 2)),
+                 engine = "stanimal", cores = 1,
+                 engine_args = list(chains = 2, iter = 400,
+                                    refresh = 0, show_messages = FALSE))
+  bayes$corrG
 }
 }
 

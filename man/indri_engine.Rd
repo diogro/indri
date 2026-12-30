@@ -5,7 +5,7 @@
 \alias{indri_engines}
 \title{Block engines}
 \usage{
-indri_engine(name = "stanimal")
+indri_engine(name = "reml")
 
 indri_engines()
 }
@@ -27,16 +27,25 @@ sampling covariance of the lower-triangle G entries (the REML engines), from
 which \code{\link[=fit_G]{fit_G()}} draws.
 }
 \details{
-LiMMBo delegates its subset fits to limix; indri delegates to stanimal,
-sommer, ASReml-R or the WOMBAT program, because the right engine depends on
-the number of individuals, on whether the data have gaps, on whether a
-licence is available, and on whether the caller wants a posterior or a
-likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
+LiMMBo delegates its subset fits to limix. indri fits them with its own
+REML code by default, or delegates to stanimal, sommer, ASReml-R or the
+WOMBAT program, because the right engine also depends on the relationship
+matrix and on whether the caller wants a posterior or a likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
 for academic use); the \code{"wombat"} engine finds it through
 \verb{engine_args = list(wombat = <path>)}, \verb{options(indri.wombat = <path>)} or
 the PATH, \verb{engine_args = list(wombat_dir = <dir>)} keeps a block's
 WOMBAT files for inspection, and \code{engine_args = list(wombat_rank = q)}
 fits G at reduced rank q (the residual stays full rank).
+
+The \code{"reml"} engine, the default, is built in. It rotates the data by the eigenvectors of
+\code{A}, which makes the individuals independent, and gives the same estimates
+and standard errors as sommer and asreml in a small fraction of the time.
+Gaps in \code{Y} and \code{random} terms are handled exactly, as extra columns next to
+the rotated model: a fit costs the cube of the number of gaps in a block
+plus its traits times the levels of the random terms, so it is fast while
+those are well below the number of records. A singular \code{A} is accepted. Each
+pair of traits in a block must be observed together in some individual.
+\code{engine_args} takes \code{init} and \code{max_iter} (200).
 }
 \examples{
 # Inspect the registry without fitting a model or loading an engine.

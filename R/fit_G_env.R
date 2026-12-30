@@ -47,7 +47,8 @@
 #' @param engine Block engine; `"sommer"` by default (the stanimal engine
 #'   imputes every unobserved character state and is much slower here).
 #'   `"wombat"` holds the unidentified residual covariances between
-#'   environments at zero instead of estimating them.
+#'   environments at zero instead of estimating them. `"reml"` needs
+#'   every pair of traits observed together and is refused.
 #' @param ... Passed to [fit_G()].
 #' @return An object of class `indri_fit_env`: `G` and `E` (character states
 #'   by character states, in the units of `Y`), `corr_between` (traits by
@@ -59,6 +60,10 @@
 #' @seealso [fit_G()], [indri_gwas()]
 #' @export
 fit_G_env <- function(Y, env, X = NULL, A, engine = "sommer", ...) {
+  if (identical(engine, "reml"))
+    stop("The `reml` engine cannot fit character states: no individual is seen ",
+         "in two environments, so their residual covariance is not identified. ",
+         "Use the sommer, asreml or wombat engine.", call. = FALSE)
   Y <- .indri_gwas_matrix(Y, "Y")
   N <- nrow(Y)
   if (is.null(colnames(Y))) colnames(Y) <- paste0("trait", seq_len(ncol(Y)))

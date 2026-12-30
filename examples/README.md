@@ -28,6 +28,8 @@ header as `INDRI_*` environment variables; the main ones are below. `*_CORES` is
 | `shrinkage_G.R` | Schafer-Strimmer shrinkage of the assembled genetic correlations towards zero, the phenotypic correlations or their mean, scored against the truth (error, strongest correlations, integration) | `INDRI_SHRINK_K`, `_N_FAM`, `_SEEDS`, `_G`, `_CORES` |
 | `ratones_G.R` | real data: the ratones mice shipped with stanimal (329 mice, 35 skull traits, pedigree), G against P | `INDRI_RATONES_ENGINE`, `_CORES`, `_ITER`, `_CHAINS`, `_SEED`, `_TAG` |
 | `compare_engines.R` | one simulated dataset on stanimal, sommer and asreml, against the truth and each other | `INDRI_ENGINE_K`, `_CORES`, `_CORES_SOMMER`, `_CORES_ASREML`, `_S*`, `_SOMMER`, `_ASREML` |
+| `engine_reml.R` | the built-in REML engine against sommer on the same data and subsets: time, uncertified blocks, agreement, error and interval width. Under a minute per seed | `INDRI_REML_K`, `_N`, `_H2`, `_LEVELS`, `_GAPS`, `_SEEDS` |
+| [`gwas_engines.R`](gwas_engines.R) | the reml and stanimal engines for mapping: accuracy of `G`, calibration and power of the scan (behind the default engine) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_REPS`, `_H`, `_G`, `_TAG`, `_CORES` |
 
 The studies used to choose indri's defaults (validation against the full
 model, uncertainty coverage, block sizes, REML convergence, eigendecomposition
