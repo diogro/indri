@@ -14,34 +14,38 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE, fig.path =
 ```
 
 This vignette estimates the additive genetic covariance matrix **G** of nine
-growth traits in mice with three of indri's engines, shows how to read a
-fit, and gives a rule for choosing the prior of the Bayesian engine. It was
-precomputed: the fits take from seconds (REML) to many minutes (stanimal).
+growth traits in mice using three of indri's engines, explains how to inspect
+the resulting fit, and discusses choosing the LKJ prior for the Bayesian
+engine. Because the Bayesian fits take several minutes to run, the results
+shown here are precomputed.
 
 ## How indri estimates G
 
-A multivariate animal model on many traits is expensive: the number of
-parameters grows with the square of the number of traits, and fitting all of
-them at once is slow and often unstable. indri, following LiMMBo (Meyer et al.
-2018), fits many small animal models instead, each on a subset of the traits,
-so that every pair of traits is in at least one subset. It then averages the
-subset estimates of each covariance and projects the result onto the
-positive semi-definite matrices, so that the assembled `G` is a covariance
-matrix. The small fit is done by a pluggable **engine**: `"reml"` (the default,
-built in), `"sommer"`, `"asreml"` and `"wombat"`, which are all REML and
-maximise the same likelihood, or `"stanimal"` (a Bayesian sampler). This
-vignette uses reml, asreml and stanimal.
+Fitting a single multivariate animal model becomes costly as trait count
+increases, because the number of covariance parameters grows quadratically with
+the number of traits and numerical optimisation often becomes unstable.
+Following LiMMBo (Meyer et al. 2018), `indri` fits many small animal models on
+overlapping subsets of traits chosen so that every pair of traits appears in at
+least one subset. It then averages the subset estimates for each entry and
+projects the resulting matrix onto the cone of positive semi-definite matrices
+so that the assembled `G` is a valid covariance matrix. The subset fits are
+performed by a pluggable engine: `"reml"` (the built-in default), `"sommer"`,
+`"asreml"`, or `"wombat"` (all REML engines maximising the same likelihood), or
+`"stanimal"` (a Bayesian sampler). This vignette compares `reml`, `asreml`, and
+`stanimal`.
 
 ## The data
 
-An F3 intercross of two inbred mouse strains selected for large (LG/J) and
-small (SM/J) body size ships with indri. The parental strains are fully
-inbred and the F1 all heterozygous, so the F2 parents of the F3 are unrelated
-founders, and the F3 mice are related only through them: full sibs (1/2) and,
-for nine sires with two mates, half sibs (1/4). `lgsm_A` is that relationship
-matrix. The traits are the nine weekly weight gains (`growth12`, the gain from
-week 1 to week 2, to `growth910`), and the fixed effects those of the original
-analyses: sex, rearing cohort and litter size at birth and at weaning.
+The package includes data from an F3 intercross of two inbred mouse strains
+selected for large (LG/J) and small (SM/J) body size. Because the parental
+strains are fully inbred and the F1 generation is uniformly heterozygous, the
+F2 parents are treated as unrelated founders. F3 individuals are therefore
+related as full sibs (coefficient 1/2) or, for nine sires mated to two dams,
+as half sibs (coefficient 1/4); `lgsm_A` stores this relationship matrix. The
+traits analysed here are the nine weekly weight gains (`growth12`, the gain
+from week 1 to week 2, through `growth910`). Following the original analyses,
+the fixed effects are sex, rearing cohort, and litter size at birth and at
+weaning.
 
 ```{r setup-data, code = readLines("setup.R")}
 ```
@@ -51,18 +55,18 @@ dim(Y)
 round(colMeans(Y), 2)
 ```
 
-One caveat before any fit: the full sibs also share a mother and a litter,
-and the model fitted here has one random effect, the additive one (`random`
-adds others, such as a nurse or a litter). Variance shared
-by littermates (maternal effects, a common nest) therefore ends up partly in
-`G`. Some pups were cross-fostered, which separates the litter environment
-from the mother, but the model here does not use it. Read the `G` below as an
-additive-plus-litter covariance; the original analyses included a dam effect.
+Because full sibs also share a mother and a litter, and the model fitted here
+includes only the additive random effect (`random` can accommodate additional
+terms such as nurse or litter), variance shared among littermates from maternal
+or common-nest effects is absorbed partly into `G`. Although some pups were
+cross-fostered, the design below does not model fostering separately. The
+estimated `G` should therefore be interpreted as an additive-plus-litter
+covariance; the original analyses included a separate dam effect.
 
 ## Three engines on the same data
 
-All three engines take the same call; only `engine` changes. The REML engines
-run in seconds:
+The three engines share the same interface, differing only in the `engine`
+argument. The REML engines finish in seconds:
 
 ```{r fit-reml, cache = TRUE}
 time_reml <- system.time(
@@ -80,13 +84,13 @@ if (has_asreml) {
 }
 ```
 
-asreml needs a licence seat per worker; a standard licence allows two
-processes on one machine, hence `cores = 2`.
+`asreml` requires one licence seat per worker process. A standard licence
+permits two concurrent processes on one machine, so `cores = 2L` is used here.
 
-The stanimal engine samples each block's posterior with CmdStan. It is far
-slower, and gives posterior draws instead of a normal approximation. Each
-block runs four chains here, so a budget of `cores` processes runs
-`cores / 4` blocks at a time:
+The `stanimal` engine samples each subset's posterior via CmdStan. It runs
+substantially more slowly than REML and returns posterior draws rather than a
+normal approximation. With four chains per block, a budget of `cores` processes
+runs `cores / 4` blocks concurrently:
 
 ```{r fit-stanimal, cache = TRUE}
 stan_args <- list(chains = 4L, iter = 2000L, refresh = 0,
@@ -128,39 +132,41 @@ ggplot(pairs, aes(reml, other)) +
   theme_minimal()
 ```
 
-The two REML engines fit the same model by the same criterion and agree
-almost exactly (their genetic correlations correlate at
-`r if (has_asreml) round(agree[["asreml"]], 3) else "n/a"`). stanimal's
-agree closely too (`r round(agree[["stanimal"]], 3)`), at
-`r round(times[["stanimal"]] / 60)` minutes against seconds: it fits each
-pair in three blocks (`r nrow(fit_stanimal$subsets)` here, against
-`r nrow(fit_reml$subsets)` for REML) and samples each with four chains.
-Its correlations are a little closer to zero, the pull of the prior,
-which the next section examines.
+The two REML engines optimise the same likelihood criterion and agree closely
+(correlation `r if (has_asreml) round(agree[["asreml"]], 3) else "n/a"` between
+their estimated genetic correlations). Estimates from `stanimal` also agree
+closely (`r round(agree[["stanimal"]], 3)`), requiring
+`r round(times[["stanimal"]] / 60)` minutes compared with seconds for REML
+because each trait pair is fitted in three distinct blocks
+(`r nrow(fit_stanimal$subsets)` blocks in total, versus
+`r nrow(fit_reml$subsets)` for REML) using four chains per block. The
+`stanimal` correlations are slightly closer to zero due to prior shrinkage,
+which is examined in the next section.
 
-**Why use stanimal, given the time?** It brings four things the REML
-engines do not:
+### Comparing REML and stanimal
 
-- **A posterior, not a normal approximation.** The REML engines' intervals
-  come from a normal approximation to each block's sampling distribution,
-  which fits poorly near the boundaries (a variance near zero, a correlation
-  near ±1); stanimal's draws respect them, so every draw of a correlation is
-  a correlation.
-- **Tighter intervals at the same coverage.** In simulations of 35 traits on
-  300 individuals (DEVELOPMENT.md), stanimal's 95% intervals for the genetic
-  correlations covered the truth 96% of the time, as sommer's did, but were
-  about 20% narrower (mean width 0.57 against 0.72), with a slightly smaller
-  median error (0.096 against 0.102).
-- **Regularisation where the data are thin.** The prior keeps poorly
-  identified blocks in range, where REML can stop at a boundary or at an
-  optimum it cannot certify. With few individuals per trait that matters
-  more than it does here.
-- **Diagnostics that say when a block is not identified** (split-Rhat,
-  divergent transitions), as in the next section.
+Although `stanimal` is substantially slower, it differs from the REML engines
+in four practical respects:
 
-With many individuals, as here, the REML engines are the quick choice and
-agree with stanimal; stanimal pays off for smaller samples, or when the
-uncertainty of `G` is the point.
+1. Its uncertainty comes from posterior draws rather than a normal
+   approximation to the sampling distribution. Normal approximations fit poorly
+   near parameter boundaries (variances near zero or correlations near ±1),
+   whereas every `stanimal` draw satisfies the correlation bounds.
+2. In simulations of 35 traits on 300 individuals (see `DEVELOPMENT.md`), 95%
+   intervals from `stanimal` and `sommer` both achieved 96% empirical coverage
+   for genetic correlations, while `stanimal` produced intervals roughly 20%
+   narrower (mean width 0.57 versus 0.72) and a slightly lower median error
+   (0.096 versus 0.102).
+3. The prior regularises weakly identified subsets where REML may stop on a
+   boundary or fail to certify an optimum, an effect that is more pronounced
+   when sample sizes are small relative to the number of traits.
+4. MCMC diagnostics (`split-Rhat` and divergent transitions) flag subsets whose
+   posteriors are poorly identified, as illustrated below.
+
+At larger sample sizes such as this dataset, the REML engines run quickly and
+closely match `stanimal`. `stanimal` is most advantageous for smaller samples
+or when full posterior characterisation of individual entries in `G` is
+needed.
 
 ## Reading a fit
 
@@ -171,20 +177,23 @@ summary(fit_reml)$min_eigenvalue
 fit_reml$diagnostics$n_unconverged
 ```
 
-- `G` and `sigma_G` are in the units of the traits (grams, and grams
-  squared); `corrG` holds the genetic correlations.
-- Every pair of traits is estimated in one or more distinct blocks
-  (`fit$coverage`); `G_bar` is their plain average, and `G` its projection
-  onto the covariance matrices. The difference shows how much the
-  projection had to change:
+`G` and `sigma_G` are returned in the original trait units (grams squared and
+grams, respectively), while `corrG` holds the genetic correlations. Every pair
+of traits is estimated in one or more distinct subsets (`fit$coverage`).
+`G_bar` is the unweighted average across subsets, and `G` is its projection
+onto the cone of positive semi-definite matrices. The maximum absolute
+difference between them indicates how large an adjustment the projection
+required:
 
 ```{r projection}
 round(max(abs(fit_reml$G - fit_reml$G_bar)), 3)
 ```
 
-- Intervals come from `corrG_draws`, which mixes each block's draws
-  (posterior draws for stanimal, a normal approximation for the REML
-  engines). They are intervals for each entry, not draws of a whole matrix:
+Uncertainty intervals are computed from `corrG_draws`, which pools draws
+across the overlapping blocks (posterior draws for `stanimal`, normal draws for
+the REML engines). Because blocks share both traits and data, these provide
+marginal intervals for individual entries rather than joint draws of the full
+matrix:
 
 ```{r intervals}
 lo <- apply(fit_reml$corrG_draws, 1:2, quantile, 0.025)
@@ -196,31 +205,32 @@ data.frame(pair = c("growth12-growth23", "growth34-growth45", "growth12-growth91
            upper = round(c(hi[1, 2], hi[3, 4], hi[1, 9]), 2))
 ```
 
-- `diagnostics` lists the blocks that did not converge: for the REML
-  engines, optima that could not be certified (simulations found them as
-  accurate as the rest); for stanimal, blocks with split-Rhat above 1.05 or
-  divergent transitions, which deserve attention (next section).
-- `E` is the residual covariance (the residual covariance after `X` minus
-  `G`), used by the association scans of the next vignettes.
+The `diagnostics` component lists any subsets that did not converge. For the
+REML engines, these represent optima that could not be certified numerically
+(in simulations they showed accuracy comparable to certified blocks). For
+`stanimal`, they represent blocks with rank-normalised `split-Rhat` at or above
+1.05 or divergent transitions, which should be inspected. Finally, `E` is the
+residual covariance (residual covariance of `Y` after `X`, minus `G`) used by
+the association scans in the subsequent vignettes.
 
 ## Choosing the LKJ prior for stanimal
 
-stanimal puts an LKJ prior on the correlation matrix of each block. With
-`lkj_prior = 1` it is uniform over correlation matrices; larger values pull
-the block correlations towards zero. indri's default for its blocks is 1. In
-simulations of 12 to 35 traits on a few hundred individuals, blocks of up to
-four traits under LKJ(1) gave 95% intervals that covered the true genetic
-correlations about 95% of the time and the least shrinkage of strong
-correlations; LKJ(2) shrank more and covered less (89-94%).
+`stanimal` places an LKJ prior on the genetic correlation matrix of each
+subset. Setting `lkj_prior = 1` yields a uniform distribution over correlation
+matrices, while larger values shrink correlations toward zero. In `indri`, the
+default for subset blocks is 1. Across simulations of 12 to 35 traits on a few
+hundred individuals, four-trait blocks under LKJ(1) yielded approximately 95%
+empirical coverage for 95% intervals with the least shrinkage of strong
+correlations; LKJ(2) increased shrinkage and lowered coverage to 89-94%.
 
-A stronger prior earns its keep when the data cannot identify the block
-correlations: blocks whose chains disagree (split-Rhat at or above 1.05) or
-diverge, which indri reports with a warning. On another mouse data set (35
-skull traits, 329 mice) a third of the blocks did not mix under LKJ(1), and
-longer chains did not help; a stronger prior is the remedy there, not more
-iterations.
+A stronger prior is primarily useful when the likelihood weakly identifies
+block correlations, leading to poor chain mixing (`split-Rhat` >= 1.05) or
+divergent transitions, which `indri` flags with a warning. On a dataset of 35
+skull traits in 329 mice, roughly one-third of blocks failed to mix under
+LKJ(1) even with longer chains; increasing the LKJ prior resolved that issue.
 
-The same nine traits under three priors:
+To illustrate sensitivity on the nine growth traits, the same model is fitted
+under LKJ(1), LKJ(2), and LKJ(4):
 
 ```{r fit-lkj, cache = TRUE}
 lkj_fits <- list(`1` = fit_stanimal)
@@ -258,33 +268,37 @@ ggplot(lkj_pairs, aes(reml, stanimal)) +
   theme_minimal()
 ```
 
-A slope below 1 against the REML estimates is the prior's shrinkage. With
-`r nrow(Y)` mice the data dominate: from LKJ(1) to LKJ(4) the slope drops
-only from `r round(slope(lkj_fits[["1"]]), 2)` to
-`r round(slope(lkj_fits[["4"]]), 2)` and the intervals barely narrow. As
-many blocks fail to mix under every prior (`r fit_stanimal$diagnostics$n_unconverged` of `r nrow(fit_stanimal$subsets)`); under LKJ(1) they
-are:
+A regression slope below 1 relative to the REML estimates reflects shrinkage
+from the prior. With `r nrow(Y)` mice, the likelihood dominates: moving from
+LKJ(1) to LKJ(4) shifts the slope only from
+`r round(slope(lkj_fits[["1"]]), 2)` to `r round(slope(lkj_fits[["4"]]), 2)`
+and leaves mean interval widths nearly unchanged. The same number of blocks
+fail to mix under all three priors (`r fit_stanimal$diagnostics$n_unconverged`
+of `r nrow(fit_stanimal$subsets)`); under LKJ(1) they are:
 
 ```{r not-mixing}
 fit_stanimal$diagnostics$unconverged
 ```
 
-A stronger prior does not reduce their number, so here the prior is not what
-keeps them from mixing: those blocks need longer chains, or the REML estimates,
-which agree with the mixed blocks. With a few hundred individuals, as in
-the 35-trait data above, the prior matters much more. The rule of thumb:
+Because strengthening the prior does not reduce the number of non-mixing
+blocks, prior weakness is not the bottleneck here. Those blocks require longer
+chains, or the REML estimates can be used for those pairs. At smaller sample
+sizes, such as the 35-trait skull dataset mentioned above, the prior has a
+substantially larger effect.
 
-1. **Start with the default, LKJ(1).** It is the least informative choice,
-   and in simulations it gave nominal coverage.
-2. **Look at `diagnostics`.** If blocks do not mix (Rhat >= 1.05, divergent
-   transitions), refit with a stronger prior (2, then 4) and see whether
-   they mix and the estimates move. If they mix only under the stronger
-   prior, keep it and report it: the correlations are shrunk towards zero
-   accordingly. If nothing changes, as here, the prior is not the problem:
-   run longer chains, or rely on REML for those pairs.
-3. **Compare with REML.** The default engine takes seconds; a stanimal fit far
-   from it, beyond what the prior's shrinkage explains, is worth a second
-   look.
+In practice, the following workflow works well with `stanimal`:
+
+1. Start with the default `lkj_prior = 1`, which is least informative and
+   yielded nominal coverage in simulations.
+2. Inspect `diagnostics`. If blocks show `split-Rhat` >= 1.05 or divergent
+   transitions, refit with a stronger prior (2, then 4) and check whether
+   mixing improves and how much estimates shift. If the stronger prior restores
+   mixing, retain it and report the induced shrinkage. If mixing does not
+   improve, as in this dataset, increase chain length or cross-check against
+   REML.
+3. Compare the result with the default REML engine, which takes seconds. Any
+   discrepancy larger than expected from prior shrinkage merits closer
+   inspection.
 
 ## G against the phenotypic covariance
 
@@ -303,27 +317,18 @@ integration <- c(G = CalcEigenVar(cov2cor(G)), P = CalcEigenVar(cov2cor(P)))
 integration
 ```
 
-`G` and the phenotypic covariance `P` point the same way (random skewers
-`r round(RandomSkewers(G, P)[[1]], 2)`: the two respond alike to the same
-selection), but `G` is the more integrated, its correlations concentrated
-in fewer directions (relative eigenvalue variance
-`r round(integration[["G"]], 3)` against `r round(integration[["P"]], 3)`).
-Residual variation spreads `P` out over more directions than the genetic
-variation alone.
+`G` and the phenotypic covariance `P` show high similarity in predicted
+selection response (random skewers correlation
+`r round(RandomSkewers(G, P)[[1]], 2)`). However, `G` is more strongly
+integrated, with its variance concentrated into fewer directions (relative
+eigenvalue variance `r round(integration[["G"]], 3)` versus
+`r round(integration[["P"]], 3)` for `P`), because residual variation adds
+variance across more dimensions than the genetic component alone.
 
 ```{r save, include = FALSE}
 saveRDS(fit_reml, "cache/fit_reml.rds")
 saveRDS(fit_stanimal, "cache/fit_stanimal.rds")
 ```
-
-## Summary
-
-- The three engines estimate the same `G`; reml and asreml agree closely
-  and take seconds, stanimal takes much longer and gives posterior draws.
-- Start stanimal at LKJ(1). Raise the prior for blocks that do not mix
-  only if that makes them mix; with many individuals, as here, it changes
-  little.
-- `G` here includes variance shared by littermates.
 
 ## Reference
 

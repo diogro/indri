@@ -1,203 +1,200 @@
 #' Genome-wide association scan with the assembled covariances
 #'
-#' Tests each SNP for association with the traits in `Y`, either jointly
-#' (one multi-trait "any effect" test per SNP) or trait by trait, in a linear
-#' mixed model with relationship matrix `A` or in a linear model. The
-#' multi-trait mixed model uses the genetic and residual covariances `G` and
-#' `E`, usually from [fit_G()], which is what makes it feasible for many
-#' traits.
+#' Tests each SNP for association with the traits in `Y`, either jointly across
+#' all traits or separately per trait, using a linear mixed model with
+#' relationship matrix `A` or a linear model. In multi-trait mixed-model mode,
+#' the genetic and residual covariances `G` and `E` are typically supplied from
+#' [fit_G()], making joint scans feasible for high-dimensional trait sets.
 #'
 #' @section Models:
-#' For `N` individuals, `P` traits and one SNP `g`,
-#' `Y = X B + g beta' + U + Eps`. Every test profiles an overall scale
-#' `sigma^2` and is a likelihood-ratio test:
+#' For `N` individuals, `P` traits, and a single SNP vector `g`, the model is
+#' `Y = X B + g beta' + U + Eps`. Each test profiles an overall variance scale
+#' `sigma^2` and computes a likelihood-ratio statistic:
 #'
 #' * multi-trait LMM: `vec(U + Eps) ~ N(0, sigma^2 (G (x) A + delta E (x) I))`,
-#'   `P` degrees of freedom. `G` and `E` set the shape; the ratio `delta` is
-#'   fitted once by REML under the null (no SNP) and held fixed for every SNP.
-#'   With `G` and `E` fitted to the same data it should be near 1, and is
-#'   returned so that it can be checked.
-#' * multi-trait LM: `sigma^2 E (x) I`, `P` degrees of freedom, with `E` by
-#'   default the covariance of the residuals of `Y` on `X`.
-#' * single-trait LMM: per trait, `sigma^2 (A + delta I)`, one degree of
-#'   freedom, with `delta` fitted by REML under the null
-#'   (`single_trait_variance = "reml"`) or taken as `E[k, k] / G[k, k]`
-#'   (`"fit"`).
+#'   with `P` degrees of freedom. `G` and `E` specify the covariance structure,
+#'   while the variance ratio `delta` is estimated once by REML under the null
+#'   model and held fixed across SNPs. When `G` and `E` come from the same
+#'   dataset, `delta` is typically near 1.
+#' * multi-trait LM: `sigma^2 E (x) I`, with `P` degrees of freedom; `E`
+#'   defaults to the residual covariance of `Y` after removing `X`.
+#' * single-trait LMM: per trait, `sigma^2 (A + delta I)` with 1 degree of
+#'   freedom; `delta` is fitted by REML under the null
+#'   (`single_trait_variance = "reml"`) or set to `E[k, k] / G[k, k]` (`"fit"`).
 #' * single-trait LM: ordinary least squares.
 #'
 #' @section Dominance:
-#' With `dominance = TRUE` each SNP enters as its additive dosage (0/1/2) and a
-#' heterozygote indicator (1 for genotype 1, 0 for both homozygotes).
-#' `pvalues` is then the joint test of both terms (2 degrees of freedom per
-#' trait), `pvalues_dominance` the test of the dominance term with the
-#' additive one in the null (1 per trait), and `a` and `d` the additive and
-#' dominance effects of the joint model. A SNP observed in only two genotype
-#' classes has a dominance term collinear with its dosage: it keeps the
-#' additive-only test in `pvalues`, gets `NA` dominance results, and is
-#' `FALSE` in `dominance_estimable`. Missing genotypes are imputed by the
-#' column mean in each coding. The variance ratio is fitted without any SNP,
-#' as without dominance.
+#' When `dominance = TRUE`, each SNP enters with both an additive dosage
+#' (0/1/2) and a heterozygote indicator (1 for genotype 1, 0 for homozygotes).
+#' `pvalues` then reports the joint test of both terms (2 degrees of freedom
+#' per trait), `pvalues_dominance` tests dominance conditional on the additive
+#' effect (1 degree of freedom per trait), and `a` and `d` store the additive
+#' and dominance effects from the joint model. If a SNP has only two observed
+#' genotype classes, its dominance indicator is collinear with dosage; it
+#' retains the additive-only test in `pvalues`, receives `NA` for dominance
+#' outputs, and is marked `FALSE` in `dominance_estimable`. Missing genotypes
+#' are imputed by the column mean in each coding. The null variance ratio is
+#' estimated without SNP terms.
 #'
 #' @section Genotype-by-environment:
-#' With `gxe`, each SNP's dosage `g` also enters multiplied by each named
-#' column `e` of `X` (`g * e`), next to the environments' main effects, which
-#' are in `X` already. `pvalues` is then the joint test of the SNP's main
-#' effect and its interactions (and dominance), with
-#' `P * (1 + n_gxe [+ 1])` degrees of freedom for `P` traits, and
-#' `pvalues_gxe` tests the interactions with the main effect (and dominance)
-#' in the null. `a` is the main effect (the SNP's effect where every named
-#' environment is 0) and `gxe` holds the interaction effects (SNPs by traits
-#' by environments). With `dominance = TRUE` the dominance term is a main
-#' effect only and `pvalues_dominance` tests it given the rest. A SNP whose
-#' interactions cannot be estimated (for instance every carrier in one
-#' environment) keeps the test without them, gets `NA` interaction results,
-#' and is `FALSE` in `gxe_estimable`. The covariance is the same as without
-#' `gxe`: GxE in the background (a polygenic G x E, or a residual variance
-#' that differs between environments) is not modelled.
+#' When `gxe` is supplied, each SNP dosage `g` is additionally interacted with
+#' each named column `e` of `X` (`g * e`), alongside the environment main
+#' effects already present in `X`. `pvalues` then reports the joint test of the
+#' main effect, interactions, and (if enabled) dominance, with
+#' `P * (1 + n_gxe [+ 1])` degrees of freedom for `P` traits, while
+#' `pvalues_gxe` tests the interactions conditional on the main effect (and
+#' dominance). `a` stores the main effect (the SNP effect when all named
+#' environment columns equal 0), and `gxe` stores the interaction effects
+#' (SNPs by traits by environments). When `dominance = TRUE`, dominance enters
+#' as a main effect only and `pvalues_dominance` tests it conditional on the
+#' remaining terms. SNPs whose interactions are non-estimable (for example,
+#' when all carriers occur in a single environment) retain the main-effect
+#' test, receive `NA` interaction outputs, and are marked `FALSE` in
+#' `gxe_estimable`. The default covariance model excludes background
+#' genotype-by-environment terms such as polygenic GxE or heteroscedastic
+#' residual variances.
 #'
 #' @section Environment-specific background:
-#' With `fit` from [fit_G_env()], the polygenic background has its own
-#' genetic covariance in each group of a discrete environment and between
-#' groups, and its own residual covariance in each: the covariance of the
-#' traits of individuals `i` and `j` is `A_ij G[(env_i), (env_j)]` plus, for
-#' `i = j`, `delta E[(env_i)]`. This is the background to use with `gxe` on
-#' that environment: unmodelled polygenic GxE inflates the interaction
-#' tests. The covariance is no Kronecker product, so the scan rotates by a
-#' generalized eigendecomposition of its genetic and residual parts, once
-#' per connected component of `A`: fast for families (a block-diagonal `A`),
-#' cubic in the number of individuals times traits for a dense `A`. `delta`
-#' is fitted by REML as usual; `single_trait_variance` does not apply.
+#' Passing a [fit_G_env()] object as `fit` allows the polygenic background to
+#' vary across levels of a discrete environment: individuals `i` and `j` have
+#' genetic covariance `A_ij G[(env_i), (env_j)]` plus `delta E[(env_i)]` when
+#' `i = j`. Including this background removes inflation from polygenic GxE
+#' during interaction scans. Because the resulting covariance does not factor
+#' as a single Kronecker product, the scan applies a generalised
+#' eigendecomposition once per connected component of `A`, remaining fast for
+#' family-structured designs (block-diagonal `A`) but scaling cubically in
+#' individuals times traits for dense `A`. `delta` is estimated by REML as
+#' usual, and `single_trait_variance` does not apply.
 #'
 #' @section Extra random effects:
-#' With `random`, the covariance of the traits has random terms next to the
-#' polygenic one, such as a litter, nurse or cage:
-#' `V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I`, with `Z_r` the
-#' incidence matrix of term `r` and `C_r` its trait covariance (from
-#' `fit$random` of [fit_G()] with the same `random`, or `random_cov`). A
-#' shared environment that is not modelled is taken for relatedness, and
-#' fitting it as fixed effects instead can cost much of the information: when
-#' each level is one family (whole litters cross-fostered, or kept with their
-#' mother), the dummies absorb the family means, and with them about half of
-#' the genotype variance, so the test only uses segregation within families.
+#' Passing `random` adds extra random-effect terms (such as litter, nurse, or
+#' cage) to the covariance:
+#' `V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I`, where `Z_r` is the
+#' incidence matrix of term `r` and `C_r` is its trait covariance (from
+#' `fit$random` of [fit_G()] fitted with the same terms, or via `random_cov`).
+#' Omitting a shared environment confounds it with relatedness, whereas fitting
+#' it as fixed dummies discards between-family information when each level
+#' coincides with a single family (for example, in whole-litter cross-fostering
+#' designs, dummies absorb family means and roughly half of the genotype
+#' variance).
 #'
-#' The scan keeps the rotation by the eigenvectors of `A` and the whitening of
-#' `G` relative to `E`, and adds the random terms as a low-rank update of
-#' width `P sum_r L_r` (`L_r` levels) through the Woodbury identity, so it
-#' never forms the `NP x NP` covariance: each SNP costs `O(N P sum_r L_r)` on
-#' top of the rotation, and each REML evaluation of `delta` one Cholesky
-#' factorisation of a matrix of that width. `G`, `C_r` and `E` set the shape
-#' of `V`; `delta` scales `E` (fitted by REML under the null as usual, or
-#' given) and the overall scale is profiled, as in the other scans. With
-#' `mode = "single_trait"` each trait uses its own entries of `G`, `E` and
-#' `C_r`, and `delta` again scales `E` (1 keeps the fitted ratios, which is
-#' what `single_trait_variance = "fit"` does), unlike the scan without
-#' random effects, where it is `E / G`. Not yet available with `dominance`,
-#' `gxe`, permutations, `fdr` or an environment-specific `fit`.
+#' The scan preserves the eigendecomposition of `A` and the whitening of `G`
+#' relative to `E`, incorporating random terms through a Woodbury low-rank
+#' update of width `P sum_r L_r` (`L_r` levels) without forming the full
+#' `NP x NP` covariance matrix. Each SNP incurs `O(N P sum_r L_r)` additional
+#' cost, and each REML evaluation of `delta` requires one Cholesky
+#' factorisation of that width. `G`, `C_r`, and `E` specify the covariance
+#' shape, `delta` scales `E` (fitted by REML under the null or supplied
+#' directly), and the overall scale is profiled. In `mode = "single_trait"`,
+#' each trait uses its diagonal entries from `G`, `E`, and `C_r`, with `delta`
+#' still scaling `E` (so `delta = 1` preserves the fitted ratios under
+#' `single_trait_variance = "fit"`, differing from the no-random case where
+#' `delta = E / G`). Extra random effects cannot currently be combined with
+#' `dominance`, `gxe`, permutations, `fdr`, or an environment-specific `fit`.
 #'
-#' The variance components are those of the null model, held fixed for every
-#' SNP (as EMMAX and GEMMA's approximate tests do); estimate them with the
-#' same random terms (`fit_G(random = )`, or another REML program) so that
-#' `delta` stays near 1.
+#' Variance components are held fixed at their null-model values across SNPs
+#' (as in EMMAX and GEMMA's approximate tests), so estimating them under the
+#' same random-effect specification keeps `delta` near 1.
 #'
 #' @section Permutations:
-#' With `n_permutations > 0` the genotype rows are permuted across
-#' individuals and the scan rerun, keeping the null variance ratio of the
-#' observed scan. `pvalues_empirical` is then
-#' `(1 + #{permuted p <= observed p}) / (n_permutations + 1)`, per SNP (and
-#' trait); with `dominance = TRUE` it refers to the joint test.
+#' When `n_permutations > 0`, genotype rows are permuted across individuals and
+#' the scan is repeated while holding the observed null variance ratio fixed.
+#' `pvalues_empirical` is calculated as
+#' `(1 + #{permuted p <= observed p}) / (n_permutations + 1)` per SNP (and per
+#' trait in single-trait mode); with `dominance = TRUE` it corresponds to the
+#' joint test.
 #'
-#' The permuted scans also estimate the false discovery rate, per SNP (for
-#' single-trait scans, from each SNP's smallest adjusted p-value, or raw
-#' without `adjust`): at a threshold `t`,
+#' Permutations also provide a permutation-based false discovery rate estimate
+#' per SNP (using each SNP's smallest adjusted p-value in single-trait mode, or
+#' raw p-value when `adjust = "none"`): at threshold `t`,
 #' `FDR(t) = (mean # permuted p <= t per permutation) / (# observed p <= t)`.
-#' `qvalues_empirical` is, for each SNP, the smallest `FDR(t)` over
-#' thresholds at or above its own p-value, and with `fdr`, `fdr_threshold` is
-#' the largest observed p-value with `FDR(t) <= fdr` (`NA` if none): the SNPs
-#' at or below it are the discoveries at that rate. (LiMMBo's "empirical
-#' FDR" was the `fdr`-quantile of the permuted p-values, which is close to
-#' `fdr` itself and so an uncorrected threshold.)
-#' Permutations are drawn in the main process (`set.seed(seed)`, then
-#' `n_permutations` calls to `sample.int(N)`), so results do not depend on
-#' `cores`.
+#' `qvalues_empirical` reports the smallest `FDR(t)` over thresholds at or
+#' above each SNP's p-value, and when `fdr` is specified, `fdr_threshold`
+#' returns the largest observed p-value satisfying `FDR(t) <= fdr` (`NA` if
+#' none). (By contrast, LiMMBo's "empirical FDR" returned the `fdr`-quantile of
+#' permuted p-values, which lies near `fdr` itself rather than estimating the
+#' false discovery rate.) Permutations are drawn in the main process
+#' (`set.seed(seed)` followed by `n_permutations` calls to `sample.int(N)`), so
+#' results are independent of `cores`.
 #'
-#' **Relatedness.** Permuting genotypes across individuals treats them as
-#' exchangeable, which related individuals are not: the permuted null breaks
-#' the link between genotype and relatedness that the mixed model accounts
-#' for. The empirical p-values follow LiMMBo and are a check on the analytic
-#' ones, not a replacement for them in structured samples.
+#' **Relatedness.** Permuting genotypes across individuals assumes
+#' exchangeability, breaking the correlation between genotypes and relatedness
+#' accounted for by the mixed model. Following LiMMBo, empirical p-values
+#' provide a diagnostic reference alongside analytic mixed-model p-values in
+#' structured samples.
 #'
-#' The covariance is diagonalised once (eigenvectors of `A`, then of `G`
-#' relative to `E`), so the scan costs one `N x N` rotation of the genotypes
-#' plus `O(N P)` per SNP.
+#' Diagonalising the covariance once (eigenvectors of `A`, then `G` relative to
+#' `E`) reduces scan cost to one `N x N` genotype rotation plus `O(N P)`
+#' operations per SNP.
 #'
-#' @param Y Numeric matrix, individuals by traits, with no missing values.
-#' @param genotypes Numeric matrix, individuals by SNPs (typically 0/1/2).
-#'   Missing values are replaced by the SNP's mean; monomorphic SNPs get `NA`.
-#' @param fit An `indri_fit` from [fit_G()] supplying `G` and `E`, or an
-#'   `indri_fit_env` from [fit_G_env()] for an environment-specific
-#'   background; see that section.
-#' @param G,E Genetic and residual covariance matrices of the traits, in the
-#'   units of `Y`, instead of `fit`. Matched to the columns of `Y` by name
-#'   when both are named. For the multi-trait LM, `E` replaces the residual
+#' @param Y Numeric matrix with individuals in rows and traits in columns,
+#'   containing no missing values.
+#' @param genotypes Numeric matrix with individuals in rows and SNPs in columns
+#'   (typically 0/1/2 dosages). Missing values are imputed with the SNP mean;
+#'   monomorphic SNPs return `NA`.
+#' @param fit An `indri_fit` object from [fit_G()] supplying `G` and `E`, or an
+#'   `indri_fit_env` object from [fit_G_env()] for an environment-specific
+#'   background.
+#' @param G,E Genetic and residual covariance matrices in the units of `Y`,
+#'   supplied directly instead of `fit` (matched to columns of `Y` by name
+#'   when both are named). In the multi-trait LM, `E` overrides the residual
 #'   covariance.
-#' @param A Relationship matrix of the individuals; required for
+#' @param A Relationship matrix of the individuals; required when
 #'   `model = "lmm"`.
-#' @param X Fixed-effects design with full column rank that can represent a
-#'   constant, as for [fit_G()]; defaults to an intercept. Principal
-#'   components go here.
-#' @param snp_info Optional data frame with one row per column of
-#'   `genotypes` (for example `snp`, `chrom`, `pos`), carried into the
-#'   results.
-#' @param mode `"multi_trait"` for one joint test per SNP, `"single_trait"`
-#'   for one test per SNP and trait.
-#' @param model `"lmm"` (with `A`) or `"lm"`.
+#' @param X Full-rank fixed-effects design matrix able to represent a constant,
+#'   as in [fit_G()]; defaults to an intercept. Population-structure principal
+#'   components should be included here.
+#' @param snp_info Optional data frame with one row per column of `genotypes`
+#'   (for example `snp`, `chrom`, `pos`), carried into the output object.
+#' @param mode `"multi_trait"` for one joint test per SNP, or `"single_trait"`
+#'   for separate tests per SNP and trait.
+#' @param model `"lmm"` (requiring `A`) or `"lm"`.
 #' @param single_trait_variance For the single-trait LMM, `"reml"` fits each
-#'   trait's variance ratio, `"fit"` takes it from `G` and `E`.
-#' @param delta Optional fixed variance ratio for the LMMs, instead of the
-#'   fitted one: a number for the multi-trait test, one value per trait for
-#'   the single-trait test.
-#' @param dominance If `TRUE`, also fit a dominance (heterozygote) effect for
-#'   each SNP; see the Dominance section. Needs genotypes coded 0, 1 and 2.
-#' @param gxe Names of columns of `X` (environments, such as sex, diet or a
-#'   covariate) whose interaction with each SNP's additive effect is also
-#'   fitted; see the Genotype-by-environment section. A factor enters as the
-#'   indicator columns `X` has for it.
-#' @param adjust Single-trait p-value adjustment for the number of traits:
-#'   `"bonferroni"` multiplies by `P`, `"effective"` by
-#'   [indri_effective_tests()] of the residuals after `X`; both cap at 1.
-#' @param n_permutations Number of genotype permutations for empirical
-#'   p-values (`0`, the default, for none); see the Permutations section.
-#' @param fdr Optional false discovery rate for a p-value threshold estimated
-#'   from the permutations; without `n_permutations` it runs 10
-#'   permutations (LiMMBo's number).
-#' @param seed Optional seed for the permutations; the caller's random stream
-#'   is restored afterwards.
-#' @param cores Number of processes for the permuted scans (forked; one on
-#'   Windows).
-#' @param chunk_size Number of SNPs rotated at a time.
-#' @param random Optional extra random effects: a named list of factors (or
-#'   vectors), one value per individual in the order of `Y`, such as
-#'   `list(nurse = nurse_id)`. Missing values count as unshared levels. See
-#'   the Extra random effects section.
-#' @param random_cov Named list with the trait covariance of each term of
-#'   `random` (traits x traits, in the units of `Y`, matched by name); by
-#'   default `fit$random`.
+#'   trait's variance ratio separately, whereas `"fit"` takes it from `G` and
+#'   `E`.
+#' @param delta Optional fixed variance ratio for LMMs: a scalar for
+#'   multi-trait scans, or one value per trait for single-trait scans.
+#' @param dominance Logical; if `TRUE`, fits a heterozygote dominance term
+#'   alongside additive dosage (requires 0/1/2 genotype coding). See the
+#'   Dominance section.
+#' @param gxe Character vector naming columns of `X` whose interactions with
+#'   each SNP's additive effect are fitted (factors enter via their indicator
+#'   columns in `X`). See the Genotype-by-environment section.
+#' @param adjust Single-trait multiple-testing adjustment across traits:
+#'   `"bonferroni"` multiplies by `P`, and `"effective"` multiplies by
+#'   [indri_effective_tests()] computed on residuals after `X` (both capped at
+#'   1).
+#' @param n_permutations Number of genotype permutations for empirical p-values
+#'   (`0` by default). See the Permutations section.
+#' @param fdr Optional target false discovery rate for determining
+#'   `fdr_threshold`; if `n_permutations == 0`, 10 permutations are run (as in
+#'   LiMMBo).
+#' @param seed Optional seed for permutations; the caller's random state is
+#'   restored afterwards.
+#' @param cores Number of threads for the scan. Permutation runs use forked
+#'   processes instead, except on Windows where each run uses the thread pool.
+#'   Results are independent of `cores`.
+#' @param chunk_size Number of SNPs rotated per batch.
+#' @param random Optional extra random effects specified as a named list of
+#'   factors or vectors aligned with `Y` (for example `list(nurse = nurse_id)`).
+#'   Missing values are treated as unshared singleton levels. See the Extra
+#'   random effects section.
+#' @param random_cov Named list of trait covariance matrices corresponding to
+#'   each term in `random` (in the units of `Y`, matched by name); defaults to
+#'   `fit$random`.
 #'
-#' @return An object of class `indri_gwas`: `pvalues` (a vector over SNPs,
-#'   or SNPs by traits), `a` (the additive effects, SNPs by traits, in the
-#'   units of `Y` per allele; not to be confused with the relationship
-#'   matrix `A`), `delta`, `pvalues_adjust` and `n_tests` when
-#'   adjusted, `snp_info`, `mode`, `model` and `call`. With
-#'   `dominance = TRUE` also `pvalues_dominance`, `d` (the dominance effects: the
-#'   heterozygote's deviation from the homozygotes' midpoint) and
-#'   `dominance_estimable`; `pvalues_adjust` then adjusts the joint test.
-#'   With `gxe`, also `pvalues_gxe`, `gxe` (SNPs by traits by environments),
-#'   `gxe_estimable` and `gxe_terms`; `pvalues_adjust` then adjusts the joint
-#'   test.
-#'   With `random`, also `random_terms` (the names of the terms), and
-#'   `delta` is the multiplier of `E` (see that section).
-#'   With permutations, `pvalues_empirical`, `qvalues_empirical` and
-#'   `n_permutations`, and with `fdr`, `fdr` and `fdr_threshold`.
+#' @return An object of class `indri_gwas` containing `pvalues` (vector over
+#'   SNPs, or matrix of SNPs by traits), `a` (additive effects, SNPs by traits,
+#'   in the units of `Y` per allele), `delta`, `pvalues_adjust` and `n_tests`
+#'   (when adjusted), `snp_info`, `mode`, `model`, and `call`. With
+#'   `dominance = TRUE`, also `pvalues_dominance`, `d` (heterozygote deviation
+#'   from the homozygote midpoint), and `dominance_estimable`; `pvalues_adjust`
+#'   then adjusts the joint test. With `gxe`, also `pvalues_gxe`, `gxe` (SNPs
+#'   by traits by environments), `gxe_estimable`, and `gxe_terms`;
+#'   `pvalues_adjust` again adjusts the joint test. With `random`, also
+#'   `random_terms` (and `delta` multiplies `E`). With permutations,
+#'   `pvalues_empirical`, `qvalues_empirical`, and `n_permutations`; with
+#'   `fdr`, `fdr` and `fdr_threshold`.
 #' @seealso [fit_G()], [indri_effective_tests()]
 #' @references
 #' Meyer, H. V., Casale, F. P., Stegle, O., and Birney, E. (2018). LiMMBo:
@@ -388,7 +385,8 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
     terms <- .indri_gwas_random_terms(random, random_cov %||% fit$random, traits, N)
     rs <- .indri_gwas_random(Y, X, G, E, terms, A, mode, delta, single_trait_variance,
                              terms_of = function(idx) list(genotypes[, idx, drop = FALSE]),
-                             M = M, K = 1L, chunk_size = chunk_size, skip = monomorphic)
+                             M = M, K = 1L, chunk_size = chunk_size, skip = monomorphic,
+                             threads = cores)
     pvalues <- stats::pchisq(rs$stat, rs$df, lower.tail = FALSE)
     betas <- matrix(rs$coef[, 1, ], M, P, dimnames = list(colnames(genotypes), traits))
     if (mode == "multi_trait") {
@@ -408,20 +406,22 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
     return(structure(out, class = "indri_gwas"))
   }
 
-  run_scan <- function(genotypes, dom, delta) {
+  if (!is.null(env_fit))
+    env_fit$rotations <- .indri_env_rotations(A, env_fit, traits, mode, cores)
+  run_scan <- function(genotypes, dom, delta, threads) {
     if (!is.null(env_fit)) {
-      .indri_gwas_env(Y, X, genotypes, env_fit, A, mode, delta, chunk_size,
-                      monomorphic, dom, estimable, env)
+      .indri_gwas_env(Y, X, genotypes, env_fit, mode, delta, chunk_size,
+                      monomorphic, dom, estimable, env, threads)
     } else if (mode == "multi_trait") {
       .indri_gwas_multi(Y, X, genotypes, G, E, A, model, delta, chunk_size,
-                        monomorphic, dom, estimable, env)
+                        monomorphic, dom, estimable, env, threads)
     } else {
       .indri_gwas_single(Y, X, genotypes, G, E, A, model, delta,
                          single_trait_variance, chunk_size, monomorphic, dom,
-                         estimable, env)
+                         estimable, env, threads)
     }
   }
-  scan <- run_scan(genotypes, dom, delta)
+  scan <- run_scan(genotypes, dom, delta, cores)
 
   out <- list(pvalues = scan$pvalues, a = scan$betas, delta = scan$delta,
               pvalues_adjust = NULL, n_tests = NULL, snp_info = snp_info,
@@ -454,13 +454,15 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
     perms <- vapply(seq_len(n_permutations), function(i) sample.int(N),
                     integer(N))
     restore()
+    # one process per permutation where R can fork, and one thread in each
+    fork <- cores > 1L && .Platform$OS.type != "windows"
     one <- function(i) {
       o <- perms[, i]
       run_scan(genotypes[o, , drop = FALSE],
                if (is.null(dom)) NULL else dom[o, , drop = FALSE],
-               scan$delta)$pvalues
+               scan$delta, if (fork) 1L else cores)$pvalues
     }
-    null_p <- if (cores > 1L && .Platform$OS.type != "windows") {
+    null_p <- if (fork) {
       parallel::mclapply(seq_len(n_permutations), one, mc.cores = cores)
     } else {
       lapply(seq_len(n_permutations), one)
@@ -485,21 +487,20 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
 
 #' Effective number of independent traits
 #'
-#' Galwey's (2009) effective number of tests, from the eigenvalues
+#' Computes Galwey's (2009) effective number of tests from the eigenvalues
 #' `lambda` of the Spearman correlation matrix of the traits:
-#' `(sum(sqrt(lambda)))^2 / sum(lambda)`. It is 1 for perfectly correlated
-#' traits and `ncol(Y)` for independent ones, and is the factor
-#' `adjust = "effective"` multiplies single-trait p-values by in
-#' [indri_gwas()].
+#' `(sum(sqrt(lambda)))^2 / sum(lambda)`. The value equals 1 for perfectly
+#' correlated traits and `ncol(Y)` for independent traits, and is used as the
+#' multiplier when `adjust = "effective"` in [indri_gwas()].
 #'
-#' With a design `X`, the correlation is that of the residuals of `Y` on `X`:
-#' the single-trait tests see the traits after the fixed effects, and
-#' covariates shared by the traits (sex, age, line) would otherwise make
-#' them look more correlated than they are to the tests.
+#' When a design matrix `X` is supplied, correlations are computed from the
+#' residuals of `Y` after removing `X`, matching the scale seen by the
+#' single-trait tests and avoiding artificial correlation induced by shared
+#' covariates such as sex, age, or line.
 #'
-#' @param Y Numeric matrix, individuals by traits.
-#' @param X Optional fixed-effects design, as in [indri_gwas()].
-#' @return A number between 1 and `ncol(Y)`.
+#' @param Y Numeric matrix with individuals in rows and traits in columns.
+#' @param X Optional fixed-effects design matrix, as in [indri_gwas()].
+#' @return Numeric scalar between 1 and `ncol(Y)`.
 #' @references Galwey, N. W. (2009). A new measure of the effective number of
 #'   tests, a practical tool for comparing families of non-independent
 #'   significance tests. Genetic Epidemiology 33, 559-568.
@@ -520,7 +521,7 @@ indri_effective_tests <- function(Y, X = NULL) {
 
 .indri_gwas_multi <- function(Y, X, genotypes, G, E, A, model, delta,
                               chunk_size, monomorphic, dom = NULL,
-                              estimable = NULL, env = NULL) {
+                              estimable = NULL, env = NULL, threads = 1L) {
   N <- nrow(Y); P <- ncol(Y)
   if (model == "lm" && is.null(E)) {
     resid <- stats::lm.fit(X, Y)$residuals
@@ -539,18 +540,18 @@ indri_effective_tests <- function(Y, X = NULL) {
     Tm <- backsolve(t(L), diag(P))
     rot <- list(Q = NULL, lambda = rep(0, N))
   }
-  Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm)
+  Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm, threads)
   Xs <- .indri_gwas_rotate(rot$Q, X)
-  V_of <- function(dl) outer(rot$lambda, d) + if (model == "lmm") dl else 1
   if (model == "lmm" && is.null(delta))
-    delta <- .indri_gwas_reml_delta(Ys, Xs, V_of)
-  V <- V_of(if (model == "lmm") delta else 1)
+    delta <- .indri_gwas_reml_delta(Ys, Xs, rot$lambda, d, threads = threads)
+  V <- outer(rot$lambda, d) + if (model == "lmm") delta else 1
 
   M <- ncol(genotypes)
   null <- .indri_gwas_null(Ys, Xs, V)
   if (!is.null(env)) {
-    out <- .indri_gwas_gxe(null, Xs, V, rot, genotypes, dom, env, estimable,
+    out <- .indri_gwas_gxe(null, Xs, rot, genotypes, dom, env, estimable,
                            monomorphic, chunk_size, multi = TRUE, N = N,
+                           threads = threads,
                            Ti = solve(Tm), snps = colnames(genotypes),
                            traits = colnames(Y))
     out$delta <- if (model == "lmm") unname(delta) else NULL
@@ -560,9 +561,10 @@ indri_effective_tests <- function(Y, X = NULL) {
   df <- rep(P, M)
   beta_tilde <- beta_tilde_dom <- matrix(NA_real_, M, P)
   for (idx in .indri_gwas_chunks(M, chunk_size)) {
-    Gs <- .indri_gwas_rotate(rot$Q, genotypes[, idx, drop = FALSE])
-    Ds <- if (!is.null(dom)) .indri_gwas_rotate(rot$Q, dom[, idx, drop = FALSE])
-    alt <- .indri_gwas_columns(null, Xs, Gs, V, Ds, estimable[idx])
+    Gs <- .indri_gwas_rotate(rot$Q, genotypes[, idx, drop = FALSE], threads)
+    Ds <- if (!is.null(dom))
+      .indri_gwas_rotate(rot$Q, dom[, idx, drop = FALSE], threads)
+    alt <- .indri_gwas_columns(null, Xs, Gs, Ds, estimable[idx], threads)
     q_a <- colSums(alt$q1)
     if (is.null(dom)) {
       stat[idx] <- N * P * log(sum(null$q0) / q_a)
@@ -606,11 +608,11 @@ indri_effective_tests <- function(Y, X = NULL) {
 .indri_gwas_single <- function(Y, X, genotypes, G, E, A, model, delta,
                                single_trait_variance, chunk_size,
                                monomorphic, dom = NULL, estimable = NULL,
-                               env = NULL) {
+                               env = NULL, threads = 1L) {
   N <- nrow(Y); P <- ncol(Y)
   rot <- if (model == "lmm") .indri_gwas_rotation(A)
          else list(Q = NULL, lambda = rep(0, N))
-  Ys <- .indri_gwas_rotate(rot$Q, Y)
+  Ys <- .indri_gwas_rotate(rot$Q, Y, threads)
   Xs <- .indri_gwas_rotate(rot$Q, X)
   if (model == "lmm" && is.null(delta)) {
     delta <- if (single_trait_variance == "fit") {
@@ -620,10 +622,8 @@ indri_effective_tests <- function(Y, X = NULL) {
              "variance for every trait.", call. = FALSE)
       diag(E) / g
     } else {
-      vapply(seq_len(P), function(k)
-        .indri_gwas_reml_delta(Ys[, k, drop = FALSE], Xs,
-                               function(dl) matrix(rot$lambda + dl, ncol = 1L)),
-        numeric(1))
+      .indri_gwas_reml_delta(Ys, Xs, rot$lambda, rep(1, P), each = TRUE,
+                             threads = threads)
     }
     names(delta) <- colnames(Y)
   }
@@ -637,17 +637,19 @@ indri_effective_tests <- function(Y, X = NULL) {
   pvalues <- betas <- p_dom <- b_dom <- empty
   null <- .indri_gwas_null(Ys, Xs, V)
   if (!is.null(env)) {
-    out <- .indri_gwas_gxe(null, Xs, V, rot, genotypes, dom, env, estimable,
+    out <- .indri_gwas_gxe(null, Xs, rot, genotypes, dom, env, estimable,
                            monomorphic, chunk_size, multi = FALSE, N = N,
+                           threads = threads,
                            Ti = NULL, snps = colnames(genotypes),
                            traits = colnames(Y))
     out$delta <- if (model == "lmm") delta else NULL
     return(out)
   }
   for (idx in .indri_gwas_chunks(M, chunk_size)) {
-    Gs <- .indri_gwas_rotate(rot$Q, genotypes[, idx, drop = FALSE])
-    Ds <- if (!is.null(dom)) .indri_gwas_rotate(rot$Q, dom[, idx, drop = FALSE])
-    alt <- .indri_gwas_columns(null, Xs, Gs, V, Ds, estimable[idx])
+    Gs <- .indri_gwas_rotate(rot$Q, genotypes[, idx, drop = FALSE], threads)
+    Ds <- if (!is.null(dom))
+      .indri_gwas_rotate(rot$Q, dom[, idx, drop = FALSE], threads)
+    alt <- .indri_gwas_columns(null, Xs, Gs, Ds, estimable[idx], threads)
     if (is.null(dom)) {
       stat <- N * log(null$q0 / alt$q1)
       pvalues[idx, ] <- t(stats::pchisq(stat, 1, lower.tail = FALSE))
@@ -693,52 +695,29 @@ indri_effective_tests <- function(Y, X = NULL) {
   list(W = W, r0 = r0, q0 = colSums(W * r0^2), XtWX_inv = XtWX_inv)
 }
 
-# Add each SNP to every column's regression (Frisch-Waugh: residualise the
-# rotated SNP on Xs with the column's weights). Returns, per column (rows)
-# and SNP (columns), the additive-only effect and residual sum of squares
-# (`beta`, `q1`). With a dominance coding Ds, also the joint additive +
-# dominance fit (`beta_joint`, `beta_dom`, `q2`) and `ok`, FALSE where the
-# dominance term is not estimable (fewer than three genotype classes, or
-# numerically collinear with the dosage).
-.indri_gwas_columns <- function(null, Xs, Gs, V, Ds = NULL, estimable = NULL) {
-  C <- ncol(null$r0); m <- ncol(Gs)
-  beta <- q1 <- matrix(NA_real_, C, m)
-  if (!is.null(Ds)) {
-    beta_joint <- beta_dom <- q2 <- matrix(NA_real_, C, m)
-    ok <- matrix(TRUE, C, m)
-  }
-  for (c in seq_len(C)) {
-    w <- null$W[, c]
-    wr <- w * null$r0[, c]
-    resid_on_X <- function(M)
-      M - Xs %*% (null$XtWX_inv[[c]] %*% crossprod(Xs, M * w))
-    Ga <- resid_on_X(Gs)
-    ra <- colSums(Ga * wr)
-    Saa <- colSums(Ga^2 * w)
-    beta[c, ] <- ra / Saa
-    q1[c, ] <- null$q0[c] - ra^2 / Saa
-    if (!is.null(Ds)) {
-      Gd <- resid_on_X(Ds)
-      rd <- colSums(Gd * wr)
-      Sdd <- colSums(Gd^2 * w)
-      Sad <- colSums(Ga * Gd * w)
-      det <- Saa * Sdd - Sad^2
-      good <- estimable & Sdd > 0 & det > 1e-10 * Saa * Sdd
-      good[is.na(good)] <- FALSE
-      ba <- (Sdd * ra - Sad * rd) / det
-      bd <- (Saa * rd - Sad * ra) / det
-      ok[c, ] <- good
-      beta_joint[c, ] <- ifelse(good, ba, NA_real_)
-      beta_dom[c, ] <- ifelse(good, bd, NA_real_)
-      q2[c, ] <- ifelse(good, null$q0[c] - (ba * ra + bd * rd), NA_real_)
-    }
-  }
-  out <- list(beta = beta, q1 = q1)
-  if (!is.null(Ds))
-    out <- c(out, list(beta_joint = beta_joint, beta_dom = beta_dom, q2 = q2,
-                       ok = ok))
-  out
+# Add each SNP to every column's regression. Returns, per column (rows) and SNP
+# (columns), the additive-only effect and residual sum of squares (`beta`,
+# `q1`). With a dominance coding Ds, also the joint additive + dominance fit
+# (`beta_joint`, `beta_dom`, `q2`) and `ok`, FALSE where the dominance term is
+# not estimable (fewer than three genotype classes, or numerically collinear
+# with the dosage).
+.indri_gwas_columns <- function(null, Xs, Gs, Ds = NULL, estimable = NULL,
+                                threads = 1L) {
+  subsets <- c(list(a = 1L), if (!is.null(Ds)) list(ad = 1:2))
+  fits <- .indri_gwas_nested(null, Xs, c(list(Gs), if (!is.null(Ds)) list(Ds)),
+                             subsets, threads)
+  out <- list(beta = .indri_gwas_layer(fits$a$beta, 1L), q1 = fits$a$q)
+  if (is.null(Ds)) return(out)
+  no <- is.na(estimable) | !estimable
+  fits$ad$ok[, no] <- FALSE
+  drop <- function(x) { x[, no] <- NA_real_; x }
+  c(out, list(beta_joint = drop(.indri_gwas_layer(fits$ad$beta, 1L)),
+              beta_dom = drop(.indri_gwas_layer(fits$ad$beta, 2L)),
+              q2 = drop(fits$ad$q), ok = fits$ad$ok))
 }
+
+# Term k of an array column x SNP x term, as a matrix.
+.indri_gwas_layer <- function(x, k) matrix(x[, , k], dim(x)[1L], dim(x)[2L])
 
 # Permutation estimate of the false discovery rate. At a threshold t,
 # FDR(t) = (mean number of permuted values <= t per permutation) /
@@ -773,9 +752,9 @@ indri_effective_tests <- function(Y, X = NULL) {
 # fitted per rotated column, and each SNP uses the largest one whose terms
 # are estimable in every column (dominance needs three genotype classes).
 # Multi-trait scans sum the columns; single-trait scans keep them apart.
-.indri_gwas_gxe <- function(null, Xs, V, rot, genotypes, dom, env, estimable,
+.indri_gwas_gxe <- function(null, Xs, rot, genotypes, dom, env, estimable,
                             monomorphic, chunk_size, multi, N, Ti, snps,
-                            traits) {
+                            traits, threads = 1L) {
   M <- ncol(genotypes)
   C <- ncol(null$r0)
   m_env <- ncol(env)
@@ -788,11 +767,11 @@ indri_effective_tests <- function(Y, X = NULL) {
          beta = array(NA_real_, c(C, M, length(s)))))
   for (idx in .indri_gwas_chunks(M, chunk_size)) {
     g <- genotypes[, idx, drop = FALSE]
-    terms <- c(list(.indri_gwas_rotate(rot$Q, g)),
-               if (has_d) list(.indri_gwas_rotate(rot$Q, dom[, idx, drop = FALSE])),
-               lapply(seq_len(m_env), function(k)
-                 .indri_gwas_rotate(rot$Q, g * env[, k])))
-    fits <- .indri_gwas_nested(null, Xs, terms, V, subsets)
+    rotate <- function(x) .indri_gwas_rotate(rot$Q, x, threads)
+    terms <- c(list(rotate(g)),
+               if (has_d) list(rotate(dom[, idx, drop = FALSE])),
+               lapply(seq_len(m_env), function(k) rotate(g * env[, k])))
+    fits <- .indri_gwas_nested(null, Xs, terms, subsets, threads)
     for (s in names(subsets)) {
       store[[s]]$q[, idx] <- fits[[s]]$q
       store[[s]]$ok[, idx] <- fits[[s]]$ok
@@ -886,44 +865,40 @@ indri_effective_tests <- function(Y, X = NULL) {
 # matrices: with Ve = L L' and L^-1 Vg L^-T = U diag(lambda) U', the rotation
 # R = U' L^-1 gives R V(delta) R' = diag(lambda + delta) for every delta. A
 # block-diagonal A (families) makes V block diagonal, so the decomposition
-# runs per connected component of A. After the rotation each SNP is a
-# weighted regression of the rotated response on rotated terms, one column
-# per trait and SNP term, as in .indri_gwas_nested().
-.indri_gwas_env <- function(Y, X, genotypes, env_fit, A, mode, delta,
-                            chunk_size, monomorphic, dom, estimable, env) {
+# runs per connected component of A (.indri_env_rotations(), once for a scan
+# and its permutations). After the rotation each SNP is a weighted regression
+# of the rotated response on rotated terms, one column per trait and SNP term,
+# as in .indri_gwas_nested().
+.indri_gwas_env <- function(Y, X, genotypes, env_fit, mode, delta,
+                            chunk_size, monomorphic, dom, estimable, env,
+                            threads = 1L) {
   N <- nrow(Y)
   traits <- colnames(Y)
-  comps <- .indri_components(A)
-  problems <- if (mode == "multi_trait") list(traits) else as.list(traits)
+  comps <- env_fit$rotations$components
+  problems <- env_fit$rotations$problems
   has_d <- !is.null(dom)
   m_env <- if (is.null(env)) 0L else ncol(env)
   M <- ncol(genotypes)
   snps <- colnames(genotypes)
-  results <- lapply(problems, function(tr) {
+  results <- lapply(seq_along(problems), function(i) {
+    tr <- problems[[i]]
     p <- length(tr)
-    rot <- lapply(comps, function(idx)
-      .indri_env_rotation(A[idx, idx, drop = FALSE], env_fit$env[idx],
-                          env_fit$Gs, env_fit$Es, tr))
-    rotate_terms <- function(T) {
-      # one rotated column per trait for each column of T (individuals x m)
-      lapply(seq_len(p), function(k) do.call(rbind, lapply(seq_along(comps),
-        function(c) {
-          idx <- comps[[c]]
-          block <- (k - 1L) * length(idx) + seq_along(idx)
-          rot[[c]]$R[, block, drop = FALSE] %*% T[idx, , drop = FALSE]
-        })))
-    }
-    ys <- do.call(c, lapply(seq_along(comps), function(c)
-      drop(rot[[c]]$R %*% c(Y[comps[[c]], tr, drop = FALSE]))))
+    rot <- env_fit$rotations$rotations[[i]]
+    # the columns of T (individuals x m) as terms of trait k, rotated
+    rotate <- function(T, k) do.call(rbind, lapply(seq_along(comps), function(c)
+      .indri_gwas_rotate(rot[[c]]$Rt[[k]], T[comps[[c]], , drop = FALSE],
+                         threads)))
+    rotate_terms <- function(T) lapply(seq_len(p), function(k) rotate(T, k))
+    ys <- Reduce(`+`, lapply(seq_len(p), function(k)
+      rotate(Y[, tr[k], drop = FALSE], k)))
     Xs <- do.call(cbind, rotate_terms(X))
     lambda <- do.call(c, lapply(rot, `[[`, "lambda"))
-    V_of <- function(dl) matrix(lambda + dl, ncol = 1L)
     dl <- if (!is.null(delta)) {
       if (mode == "multi_trait") delta else delta[[tr]]
     } else {
-      .indri_gwas_reml_delta(matrix(ys, ncol = 1L), Xs, V_of)
+      .indri_gwas_reml_delta(matrix(ys, ncol = 1L), Xs, lambda, 1)
     }
-    V <- V_of(dl)
+    V <- matrix(lambda + dl, ncol = 1L)
     null <- .indri_gwas_null(matrix(ys, ncol = 1L), Xs, V)
     # term groups: a, [d], gxe_1..gxe_m, each with one column per trait
     group <- function(g) (g - 1L) * p + seq_len(p)
@@ -943,7 +918,7 @@ indri_effective_tests <- function(Y, X = NULL) {
                  if (has_d) rotate_terms(dom[, ch, drop = FALSE]),
                  unlist(lapply(seq_len(m_env), function(k)
                    rotate_terms(g * env[, k])), recursive = FALSE))
-      fits <- .indri_gwas_nested(null, Xs, terms, V, subsets)
+      fits <- .indri_gwas_nested(null, Xs, terms, subsets, threads)
       for (s in names(subsets)) {
         store[[s]]$q[ch] <- fits[[s]]$q[1L, ]
         store[[s]]$ok[ch] <- fits[[s]]$ok[1L, ]
@@ -1040,26 +1015,45 @@ indri_effective_tests <- function(Y, X = NULL) {
   out
 }
 
+# The rotations of an environment-specific scan: for all traits together or for
+# each on its own, one per connected component of A.
+.indri_env_rotations <- function(A, env_fit, traits, mode, threads = 1L) {
+  comps <- .indri_components(A)
+  problems <- if (mode == "multi_trait") list(traits) else as.list(traits)
+  list(components = comps, problems = problems,
+       rotations = lapply(problems, function(tr) lapply(comps, function(idx)
+         .indri_env_rotation(A[idx, idx, drop = FALSE], env_fit$env[idx],
+                             env_fit$Gs, env_fit$Es, tr))))
+}
+
 # The generalized rotation of one connected component: Vg and Ve as in
 # .indri_gwas_env(), for the individuals of the component and traits `tr`
-# (trait-major), and R = U' L^-1 with the eigenvalues lambda.
+# (trait-major), and R = U' L^-1 with the eigenvalues lambda. Ve is block
+# diagonal by individual, and the block depends on the environment only: with
+# Ve_e = L_e L_e', L^-1 Vg L^-T has entries
+#   A_ij (L_e^-1 Gs[e, f] L_f^-T)[k, l],  e = env_i, f = env_j.
+# `Rt` holds R' in blocks, the rows of each trait.
 .indri_env_rotation <- function(A, env, Gs, Es, tr) {
   n <- nrow(A)
   p <- length(tr)
-  Vg <- Ve <- matrix(0, n * p, n * p)
-  for (k in seq_len(p)) for (l in seq_len(p)) {
-    sk <- paste(tr[k], env, sep = ":")
-    sl <- paste(tr[l], env, sep = ":")
-    rows <- (k - 1L) * n + seq_len(n)
-    cols <- (l - 1L) * n + seq_len(n)
-    Vg[rows, cols] <- A * Gs[sk, sl, drop = FALSE]
-    Ve[rows, cols] <- diag(Es[cbind(sk, sl)], n)
-  }
-  L <- t(chol(Ve))
-  Li <- forwardsolve(L, diag(n * p))      # L^-1
-  W <- Li %*% Vg %*% t(Li)
-  e <- eigen((W + t(W)) / 2, symmetric = TRUE)
-  list(R = crossprod(e$vectors, Li), lambda = pmax(e$values, 0))
+  envs <- unique(env)
+  e <- match(env, envs)
+  states <- function(f) paste(tr, envs[f], sep = ":")
+  Li <- lapply(seq_along(envs), function(f)
+    forwardsolve(t(chol(Es[states(f), states(f), drop = FALSE])), diag(p)))
+  Gw <- array(0, c(p, p, length(envs), length(envs)))
+  for (f in seq_along(envs)) for (h in seq_along(envs))
+    Gw[, , f, h] <- Li[[f]] %*% Gs[states(f), states(h), drop = FALSE] %*%
+      t(Li[[h]])
+  rows <- function(k) (k - 1L) * n + seq_len(n)
+  W <- matrix(0, n * p, n * p)
+  for (k in seq_len(p)) for (l in seq_len(p))
+    W[rows(k), rows(l)] <- A * matrix(Gw[k, l, , ], length(envs))[e, e]
+  eg <- eigen((W + t(W)) / 2, symmetric = TRUE)
+  Rt <- lapply(seq_len(p), function(l) Reduce(`+`, lapply(l:p, function(k)
+    eg$vectors[rows(k), , drop = FALSE] *
+      vapply(Li, function(m) m[k, l], numeric(1))[e])))
+  list(Rt = Rt, lambda = pmax(eg$values, 0))
 }
 
 # Connected components of the relationship graph (nonzero entries of A).
@@ -1084,84 +1078,43 @@ indri_effective_tests <- function(Y, X = NULL) {
   split(seq_len(N), comp)
 }
 
-# Nested weighted regressions with several SNP terms: for each rotated
-# column c and each subset s of the terms, the reduction in the weighted
-# residual sum of squares when the terms of s join Xs (Frisch-Waugh), their
-# coefficients, and `ok`, FALSE where the terms are (numerically) collinear.
-.indri_gwas_nested <- function(null, Xs, terms, V, subsets) {
-  C <- ncol(null$r0)
-  m <- ncol(terms[[1L]])
-  K <- length(terms)
-  res <- lapply(subsets, function(s)
-    list(q = matrix(NA_real_, C, m), ok = matrix(FALSE, C, m),
-         beta = array(NA_real_, c(C, m, length(s)))))
-  for (c in seq_len(C)) {
-    w <- null$W[, c]
-    wr <- w * null$r0[, c]
-    Tt <- lapply(terms, function(T)
-      T - Xs %*% (null$XtWX_inv[[c]] %*% crossprod(Xs, T * w)))
-    S <- array(0, c(K, K, m))
-    r <- matrix(0, K, m)
-    for (k in seq_len(K)) {
-      r[k, ] <- colSums(Tt[[k]] * wr)
-      for (l in k:K) {
-        v <- colSums(Tt[[k]] * Tt[[l]] * w)
-        S[k, l, ] <- v
-        S[l, k, ] <- v
-      }
-    }
-    for (si in seq_along(subsets)) {
-      s <- subsets[[si]]
-      for (j in seq_len(m)) {
-        Ss <- matrix(S[s, s, j], length(s))
-        ds <- diag(Ss)
-        if (any(!(ds > 0))) next
-        scale <- 1 / sqrt(ds)
-        ev <- eigen(Ss * outer(scale, scale), symmetric = TRUE,
-                    only.values = TRUE)$values
-        if (min(ev) < 1e-10 * max(ev)) next
-        b <- solve(Ss, r[s, j])
-        res[[si]]$q[c, j] <- null$q0[c] - sum(b * r[s, j])
-        res[[si]]$ok[c, j] <- TRUE
-        res[[si]]$beta[c, j, ] <- b
-      }
-    }
-  }
-  names(res) <- names(subsets)
-  res
+# Nested weighted regressions with several SNP terms (src/scan.cpp): for each
+# rotated column c and each subset s of the terms, the residual sum of squares
+# when the terms of s join Xs (`q`), their coefficients (`beta`, column x SNP x
+# term), and `ok`, FALSE where the terms are (numerically) collinear with each
+# other or with Xs.
+.indri_gwas_nested <- function(null, Xs, terms, subsets, threads = 1L) {
+  stats::setNames(
+    .Call(C_indri_scan_nested, terms, null$W, null$r0, Xs, null$XtWX_inv,
+          null$q0, lapply(subsets, as.integer), threads),
+    names(subsets))
 }
 
-# REML for the variance ratio, sigma^2 profiled: V_of(delta) gives the
-# per-entry variances of the rotated response for that ratio.
-.indri_gwas_reml_delta <- function(Ys, Xs, V_of) {
-  n <- length(Ys) - ncol(Ys) * ncol(Xs)
-  criterion <- function(log_delta) {
-    V <- V_of(exp(log_delta))
-    W <- 1 / V
-    q <- 0
-    logdet_A <- 0
-    for (c in seq_len(ncol(Ys))) {
-      A <- crossprod(Xs, Xs * W[, c])
-      R <- chol(A)
-      b <- backsolve(R, backsolve(R, crossprod(Xs, Ys[, c] * W[, c]),
-                                  transpose = TRUE))
-      r <- Ys[, c] - Xs %*% b
-      q <- q + sum(W[, c] * r^2)
-      logdet_A <- logdet_A + 2 * sum(log(diag(R)))
-    }
-    0.5 * (sum(log(V)) + logdet_A + n * log(q / n))
-  }
-  exp(stats::optimize(criterion, c(-12, 12), tol = 1e-9)$minimum)
+# REML for the variance ratio, sigma^2 profiled (src/scan.cpp): the variances
+# of rotated column c are lambda d[c] + delta. One ratio for all columns, or
+# with `each` one per column.
+.indri_gwas_reml_delta <- function(Ys, Xs, lambda, d, each = FALSE,
+                                   threads = 1L) {
+  .Call(C_indri_scan_delta, Ys, Xs, lambda, as.double(d), each, threads)
 }
 
+# In decreasing order of the eigenvalues. A fit_G() call with the same `A`
+# (individuals in the same order) has already saved the decomposition.
 .indri_gwas_rotation <- function(A) {
-  e <- eigen((A + t(A)) / 2, symmetric = TRUE)
-  if (min(e$values) < -1e-8 * max(abs(e$values)))
+  e <- .indri_eigen_A((A + t(A)) / 2)
+  if (min(e$lambda) < -1e-8 * max(abs(e$lambda)))
     stop("`A` must be positive semi-definite.", call. = FALSE)
-  list(Q = e$vectors, lambda = pmax(e$values, 0))
+  decreasing <- rev(seq_along(e$lambda))
+  list(Q = e$Q[, decreasing, drop = FALSE],
+       lambda = pmax(e$lambda[decreasing], 0))
 }
 
-.indri_gwas_rotate <- function(Q, x) if (is.null(Q)) unname(x) else crossprod(Q, x)
+# Q'x, on up to `threads` threads (src/scan.cpp). R's crossprod() is several
+# times slower with the BLAS R comes with.
+.indri_gwas_rotate <- function(Q, x, threads = 1L) {
+  if (is.null(Q)) return(unname(x))
+  .Call(C_indri_rotate, Q, x, threads)
+}
 
 .indri_gwas_chunks <- function(M, chunk_size) {
   split(seq_len(M), ceiling(seq_len(M) / chunk_size))

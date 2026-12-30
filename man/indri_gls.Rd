@@ -17,39 +17,38 @@ indri_gls(
 )
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits, with no missing values.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.}
 
-\item{X}{Fixed-effects design (individuals by effects), full column rank.}
+\item{X}{Full-rank fixed-effects design matrix (individuals by effects).}
 
-\item{G, E}{Genetic and residual covariances of the traits, in the units of
-\code{Y} (or \code{fit}).}
+\item{G, E}{Genetic and residual trait covariance matrices in the units of
+\code{Y} (or supplied via \code{fit}).}
 
 \item{A}{Relationship matrix of the individuals.}
 
-\item{fit}{Optional \code{indri_fit} supplying \code{G}, \code{E} and \code{random_cov}.}
+\item{fit}{Optional \code{indri_fit} object supplying \code{G}, \code{E}, and \code{random}.}
 
-\item{random, random_cov}{Optional extra random effects, as in
-\code{\link[=indri_gwas]{indri_gwas()}}.}
+\item{random, random_cov}{Optional extra random effects, as in \code{\link[=indri_gwas]{indri_gwas()}}.}
 
-\item{delta}{Optional fixed multiplier of \code{E}; by default fitted by REML.}
+\item{delta}{Optional fixed multiplier for \code{E}; fitted by REML by default.}
 }
 \value{
-A list: \code{coefficients} (effects by traits, in the units of \code{Y}),
-\code{vcov} (the covariance of \code{c(coefficients)}, which stacks the traits),
-\code{se} (effects by traits), \code{delta}, \code{sigma2} (the profiled scale; the
-covariance is \code{vcov} for \code{sigma2 = 1}, as the scans assume), \code{reml} (the
-REML criterion at \code{delta}, half of minus twice the restricted
-log-likelihood up to a constant) and \code{n}.
+A list containing \code{coefficients} (effects by traits, in the units of
+\code{Y}), \code{vcov} (covariance matrix of \code{c(coefficients)}, stacked by trait),
+\code{se} (effects by traits), \code{delta}, \code{sigma2} (profiled variance scale;
+\code{vcov} is scaled to \code{sigma2 = 1}), \code{reml} (the REML criterion at \code{delta},
+equal to minus the restricted log-likelihood up to a constant), and \code{n}.
 }
 \description{
-Fits the fixed effects \code{B} of \verb{Y = X B + U + Eps} by generalised least
-squares under the covariance of the multi-trait scans,
-\verb{V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I} (see
-\code{\link[=indri_gwas]{indri_gwas()}}, sections Models and Extra random effects), with \code{delta}
-fitted by REML. Useful for models with many marker terms at once, such as
-the founder effects of all QTL estimated jointly, where the scan's
-one-marker-at-a-time tests do not apply. It uses the same rotation and
-low-rank update as the scans, so it never forms the \verb{NP x NP} covariance.
+Fits the fixed-effect matrix \code{B} in \verb{Y = X B + U + Eps} by generalised least
+squares under the multi-trait scan covariance
+\verb{V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I} (see the Models and
+Extra random effects sections of \code{\link[=indri_gwas]{indri_gwas()}}), estimating \code{delta} by
+REML. This supports joint multi-locus models (such as estimating founder
+effects across all mapped QTLs simultaneously) using the same rotation and
+low-rank Woodbury update as the scans, without forming the full \verb{NP x NP}
+covariance matrix.
 }
 \seealso{
 \code{\link[=indri_gwas]{indri_gwas()}}, \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}}

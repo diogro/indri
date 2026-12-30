@@ -5,10 +5,10 @@
 \alias{lgsm_A}
 \title{LG/SM F3 intercross: relationship matrix}
 \format{
-A 1611 x 1611 numeric matrix with the F3 IDs (as character) as
-row and column names, in the order of \code{lgsm_f3$ID}. It is positive
-definite (smallest eigenvalue 1/2). Take the rows and columns of the
-mice in an analysis, as \code{\link[=fit_G]{fit_G()}} and \code{\link[=indri_gwas]{indri_gwas()}} match by name.
+A positive-definite 1611 x 1611 numeric matrix (minimum eigenvalue
+1/2) with character F3 IDs as row and column names in the order of
+\code{lgsm_f3$ID}. Subset rows and columns to the individuals included in an
+analysis; \code{\link[=fit_G]{fit_G()}} and \code{\link[=indri_gwas]{indri_gwas()}} align matrices by name.
 }
 \source{
 Built by \code{data-raw/lgsm.R} from \link{lgsm_pedigree}.
@@ -17,11 +17,11 @@ Built by \code{data-raw/lgsm.R} from \link{lgsm_pedigree}.
 lgsm_A
 }
 \description{
-The additive relationship matrix of the 1611 F3 mice of \link{lgsm_f3}, from
-\link{lgsm_pedigree} with the F2 parents as unrelated, non-inbred founders:
-1 on the diagonal, 1/2 between full sibs, 1/4 between half sibs (sires
-with more than one mate) and 0 otherwise. The four sires missing in the
-source come from the markers (\code{lgsm_f3$sire_inferred}).
+Additive relationship matrix for the 1611 F3 mice of \link{lgsm_f3}, derived
+from \link{lgsm_pedigree} treating the F2 parents as unrelated, non-inbred
+founders: 1 on the diagonal, 1/2 between full sibs, 1/4 between half sibs
+(sires mated to more than one dam), and 0 otherwise. The four missing sires
+were inferred from markers (\code{lgsm_f3$sire_inferred}).
 }
 \examples{
 table(lgsm_A[upper.tri(lgsm_A)])

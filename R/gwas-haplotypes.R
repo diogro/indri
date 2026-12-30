@@ -1,47 +1,51 @@
 #' Association scan with founder haplotypes
 #'
-#' Tests each position for an association between the traits in `Y` and the
-#' founder haplotypes of the individuals (multi-parent crosses: advanced
-#' intercrosses, the Diversity Outbred, MAGIC, heterogeneous stocks), in the
-#' same linear mixed models as [indri_gwas()]. At each position the dosages of
-#' the founders (expected copies of each founder's haplotype, for example
-#' from `qtl2::genoprob_to_alleleprob()` times 2) enter together, so the test
-#' has `F - 1` degrees of freedom per trait for `F` founders.
+#' Tests each genomic position for association between the traits in `Y` and
+#' founder haplotype dosages in multi-parent crosses (such as advanced
+#' intercrosses, Diversity Outbred, MAGIC, or heterogeneous stocks) using the
+#' same linear mixed models as [indri_gwas()]. At each position, all founder
+#' dosages (expected copies of each founder's haplotype, such as
+#' `2 * qtl2::genoprob_to_alleleprob()`) enter jointly, giving `F - 1` degrees
+#' of freedom per trait for `F` founders.
 #'
-#' @param Y Numeric matrix, individuals by traits, with no missing values.
-#' @param haplotypes Numeric array, individuals by founders by positions, of
-#'   founder dosages (each individual's dosages sum to 2 at every position).
-#'   The founder and position names are carried into the results.
+#' @param Y Numeric matrix with individuals in rows and traits in columns,
+#'   containing no missing values.
+#' @param haplotypes Numeric array of founder dosages with dimensions
+#'   individuals by founders by positions (dosages per individual sum to 2 at
+#'   each position). Founder and position names are carried into the output.
 #' @param fit,G,E,A,X,mode,model,single_trait_variance,delta,random,random_cov
-#'   As for [indri_gwas()]; with `random`, see its Extra random effects
-#'   section (a litter or nurse term, for instance).
+#'   As for [indri_gwas()]. When using `random`, see the Extra random effects
+#'   section of [indri_gwas()].
 #' @param snp_info Optional data frame with one row per position (for example
-#'   `snp`, `chrom`, `pos`), carried into the results.
-#' @param baseline Founder whose dosage is left out of the model (dosages sum
-#'   to 2, so one is redundant with the intercept); by default the founder with
-#'   the largest mean dosage. Effects are reported for every founder, centred
-#'   on their mean, so the choice does not change them or the test.
-#' @param chunk_size Number of positions rotated at a time.
+#'   `snp`, `chrom`, `pos`), carried into the output object.
+#' @param baseline Founder whose dosage is omitted from the design matrix
+#'   because dosages sum to 2 and are therefore collinear with the intercept;
+#'   defaults to the founder with the highest mean dosage. Returned effects are
+#'   centred on the unweighted founder mean and are therefore invariant to this
+#'   choice.
+#' @param chunk_size Number of positions rotated per batch.
+#' @param cores Number of threads. Results are independent of `cores`.
 #'
-#' @return An object of class `indri_gwas`, so that `plot()`, `summary()` and
-#'   `as.data.frame()` work on it: `pvalues` (a vector over positions, or
-#'   positions by traits), `effects` (positions by founders by traits: founder
-#'   effects on each trait, in the units of `Y` per copy of the founder's
-#'   haplotype, centred on the mean founder), `a` (positions by traits: the
-#'   spread of the founder effects, largest minus smallest), `df` (degrees of
-#'   freedom of each test), `delta`, `snp_info`, `mode`, `model`, `founders`,
-#'   `baseline`, `traits`, `n_individuals`, `haplotypes = TRUE` and `call`,
-#'   and with `random`, `random_terms`.
+#' @return An object of class `indri_gwas` compatible with `plot()`,
+#'   `summary()`, and `as.data.frame()`, containing `pvalues` (vector over
+#'   positions, or matrix of positions by traits), `effects` (positions by
+#'   founders by traits, in the units of `Y` per copy of each founder's
+#'   haplotype, centred on the founder mean), `a` (positions by traits, giving
+#'   the range of founder effects), `df` (degrees of freedom per test),
+#'   `delta`, `snp_info`, `mode`, `model`, `founders`, `baseline`, `traits`,
+#'   `n_individuals`, `haplotypes = TRUE`, `call`, and (when `random` is set)
+#'   `random_terms`.
 #'
 #' @details
-#' The model is that of [indri_gwas()] with the single dosage replaced by the
-#' `F - 1` founder dosages: for the multi-trait LMM,
-#' `vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))`, and a
-#' likelihood-ratio test of `Beta = 0` with `P (F - 1)` degrees of freedom.
-#' The variance ratio `delta` is fitted once under the null by REML and held
-#' fixed, as in [indri_gwas()]. A position where the founder dosages are
-#' collinear in some rotated column (a founder absent, or two founders never
-#' told apart) gets `NA`.
+#' This function uses the same mixed-model formulation as [indri_gwas()],
+#' replacing the single SNP dosage with the `F - 1` founder dosages: in the
+#' multi-trait LMM,
+#' `vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))`, tested
+#' via a likelihood-ratio test of `Beta = 0` with `P (F - 1)` degrees of
+#' freedom. The null variance ratio `delta` is estimated once by REML and held
+#' fixed across positions. Positions with collinear rotated founder columns
+#' (for example, an absent founder or indistinguishable founder pairs) return
+#' `NA`.
 #'
 #' @seealso [indri_gwas()] for SNP scans, [indri_locus_G()].
 #' @export
@@ -51,12 +55,13 @@ indri_gwas_haplotypes <- function(Y, haplotypes, fit = NULL, G = NULL, E = NULL,
                                   model = c("lmm", "lm"),
                                   single_trait_variance = c("reml", "fit"),
                                   delta = NULL, baseline = NULL, chunk_size = 500L,
-                                  random = NULL, random_cov = NULL) {
+                                  random = NULL, random_cov = NULL, cores = 1L) {
   call <- match.call()
   mode <- match.arg(mode)
   model <- match.arg(model)
   single_trait_variance <- match.arg(single_trait_variance)
   chunk_size <- .indri_count(chunk_size, "chunk_size")
+  cores <- .indri_count(cores, "cores")
 
   Y <- .indri_gwas_matrix(Y, "Y")
   if (anyNA(Y))
@@ -136,7 +141,7 @@ indri_gwas_haplotypes <- function(Y, haplotypes, fit = NULL, G = NULL, E = NULL,
                              terms_of = function(idx) lapply(kept, function(f)
                                matrix(haplotypes[, f, idx], N, length(idx))),
                              M = M, K = K, chunk_size = chunk_size,
-                             skip = rep(FALSE, M))
+                             skip = rep(FALSE, M), threads = cores)
     pvalues <- stats::pchisq(rs$stat, rs$df, lower.tail = FALSE)
     effects <- array(0, c(M, Fn, P), dimnames = list(positions, founders, traits))
     for (k in seq_len(K)) effects[, kept[k], ] <- rs$coef[, k, ]
@@ -178,14 +183,14 @@ indri_gwas_haplotypes <- function(Y, haplotypes, fit = NULL, G = NULL, E = NULL,
       d <- rep(0, P); Tm <- backsolve(t(L), diag(P))
       rot <- list(Q = NULL, lambda = rep(0, N))
     }
-    Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm)
+    Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm, cores)
     Xs <- .indri_gwas_rotate(rot$Q, X)
-    V_of <- function(dl) outer(rot$lambda, d) + if (model == "lmm") dl else 1
-    if (model == "lmm" && is.null(delta)) delta <- .indri_gwas_reml_delta(Ys, Xs, V_of)
-    V <- V_of(if (model == "lmm") delta else 1)
+    if (model == "lmm" && is.null(delta))
+      delta <- .indri_gwas_reml_delta(Ys, Xs, rot$lambda, d, threads = cores)
+    V <- outer(rot$lambda, d) + if (model == "lmm") delta else 1
   } else {
     rot <- if (model == "lmm") .indri_gwas_rotation(A) else list(Q = NULL, lambda = rep(0, N))
-    Ys <- .indri_gwas_rotate(rot$Q, Y)
+    Ys <- .indri_gwas_rotate(rot$Q, Y, cores)
     Xs <- .indri_gwas_rotate(rot$Q, X)
     if (model == "lmm" && is.null(delta)) {
       delta <- if (single_trait_variance == "fit") {
@@ -194,9 +199,7 @@ indri_gwas_haplotypes <- function(Y, haplotypes, fit = NULL, G = NULL, E = NULL,
                "genetic variances.", call. = FALSE)
         diag(E) / diag(G)
       } else {
-        vapply(seq_len(P), function(k)
-          .indri_gwas_reml_delta(Ys[, k, drop = FALSE], Xs,
-                                 function(dl) matrix(rot$lambda + dl, ncol = 1L)), numeric(1))
+        .indri_gwas_reml_delta(Ys, Xs, rot$lambda, rep(1, P), each = TRUE, threads = cores)
       }
       names(delta) <- traits
     }
@@ -212,8 +215,8 @@ indri_gwas_haplotypes <- function(Y, haplotypes, fit = NULL, G = NULL, E = NULL,
   beta <- array(NA_real_, c(M, K, P))                 # baseline-coded, rotated columns
   for (idx in .indri_gwas_chunks(M, chunk_size)) {
     terms <- lapply(kept, function(f)
-      .indri_gwas_rotate(rot$Q, matrix(haplotypes[, f, idx], N, length(idx))))
-    fits <- .indri_gwas_nested(null, Xs, terms, V, list(all = seq_len(K)))$all
+      .indri_gwas_rotate(rot$Q, matrix(haplotypes[, f, idx], N, length(idx)), cores))
+    fits <- .indri_gwas_nested(null, Xs, terms, list(all = seq_len(K)), cores)$all
     if (mode == "multi_trait") {
       ok <- colSums(!fits$ok) == 0L
       q1 <- colSums(fits$q)

@@ -2,29 +2,44 @@
 % Please edit documentation in R/a_forms.R
 \name{indri_a_forms}
 \alias{indri_a_forms}
-\title{Relationship matrices in the forms the engines want}
+\title{Relationship matrices formatted for the fitting engines}
 \usage{
 indri_a_forms(A, need = c("dense", "inverse", "sparse_inverse", "eigen"))
 }
 \arguments{
 \item{A}{Square relationship matrix.}
 
-\item{need}{Which forms to build. \code{"dense"} is always returned.}
+\item{need}{Character vector specifying which representations to compute.
+\code{"dense"} is always returned.}
 }
 \value{
-A list with some of \code{dense}, \code{inverse}, \code{sparse_inverse} and
-\code{eigen}. \code{eigen} is \code{list(Q, lambda)}, the eigenvectors and eigenvalues of
-\code{A} in ascending order, as \code{stanimal::lmm_animal(eigen_A = )} takes them
-(and in the order stanimal would compute them itself, so a block fitted
-with it is identical to one fitted without).
+A list containing any requested entries among \code{dense}, \code{inverse},
+\code{sparse_inverse}, and \code{eigen}. \code{eigen} is \code{list(Q, lambda)}, giving the
+eigenvectors and eigenvalues of \code{A} in ascending order as expected by
+\code{stanimal::lmm_animal(eigen_A = )}, producing identical block fits to
+passing \code{A} directly.
 }
 \description{
-The engines do not agree on how the relationship matrix arrives: a Bayesian
-model takes it dense or as its eigendecomposition, sommer takes its inverse
-marked as such, and ASReml takes a sparse three-column inverse. Build the
-forms once per run so that a loop over many trait subsets pays for each one
-only once.
+Each engine expects the relationship matrix in a specific representation:
+\code{stanimal} and the built-in \code{"reml"} engine accept a dense matrix or its
+eigendecomposition, \code{sommer} requires its dense inverse with matching
+attributes, and ASReml requires a sparse three-column inverse. Constructing
+these forms once per run avoids repeating matrix inversions or
+decompositions across trait subsets.
 }
+\section{Saved decompositions}{
+
+Because eigendecomposition dominates runtime when \code{N} is in the thousands,
+\code{indri} caches up to five decompositions for the duration of the R session
+and reuses them across \code{\link[=fit_G]{fit_G()}}, \code{\link[=indri_gwas]{indri_gwas()}}, and related functions
+whenever \code{A} has identical values in the same order. Cached results are
+numerically identical to fresh decompositions. Each cached entry occupies
+\verb{16 N^2} bytes (64 MB for 2000 individuals), with a total default limit of
+1024 MB, so matrices larger than roughly 8000 individuals are not stored.
+Set \verb{options(indri.eigen_cache = <megabytes>)} to adjust this limit; \code{0}
+disables caching and clears saved entries on the next decomposition.
+}
+
 \examples{
 # A relationship matrix for two pairs of full siblings.
 A <- kronecker(diag(2), matrix(c(1, 0.5, 0.5, 1), 2))

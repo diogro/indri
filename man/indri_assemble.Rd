@@ -2,7 +2,7 @@
 % Please edit documentation in R/assemble.R
 \name{indri_assemble}
 \alias{indri_assemble}
-\title{Average the subset estimates into one matrix}
+\title{Average subset estimates into a single matrix}
 \usage{
 indri_assemble(
   blocks,
@@ -12,33 +12,33 @@ indri_assemble(
 )
 }
 \arguments{
-\item{blocks}{List of subset fits, each with a \code{G} matrix and optionally a
-\code{se} matrix of the same shape.}
+\item{blocks}{List of subset fits, each containing a \code{G} matrix and
+optionally a \code{se} matrix of the same dimensions.}
 
-\item{subsets}{Integer matrix of trait indices, one subset per row.}
+\item{subsets}{Integer matrix of trait indices with one subset per row.}
 
 \item{K}{Number of traits; inferred from \code{subsets} when \code{NULL}.}
 
-\item{weights}{\code{"none"} or \code{"inverse_variance"}. The latter needs each block
-to carry a \code{se} matrix or a \code{draws} array (used for its per-entry variance
-when \code{se} is absent); blocks that carry neither are treated as weight 1.}
+\item{weights}{\code{"none"} or \code{"inverse_variance"}. The latter requires each
+block to provide a \code{se} matrix or a \code{draws} array (used when \code{se} is
+absent); blocks lacking both receive weight 1.}
 }
 \value{
-A list with \code{G} (the averaged matrix) and \code{counts} (how many subsets
-contributed to each entry).
+A list containing \code{G} (the averaged matrix) and \code{counts} (the number
+of subsets contributing to each entry).
 }
 \description{
-Every entry of the assembled matrix is a weighted mean over the subsets that
-contain both of its traits. With \code{weights = "none"} all subsets count
-equally, which is what LiMMBo does; \code{"inverse_variance"} weights each
-estimate by the inverse of its reported uncertainty. REML engines report a
-per-entry standard error; the stanimal engine reports posterior draws, whose
-per-entry variance supplies the weight.
+Each entry of the assembled matrix is a weighted mean across all subsets
+containing both corresponding traits. With \code{weights = "none"} (as in
+LiMMBo), all subsets receive equal weight. With
+\code{weights = "inverse_variance"}, each estimate is weighted by the inverse of
+its reported variance: squared standard errors for REML engines, or
+posterior variance across draws for \code{stanimal}.
 }
 \details{
-This is the averaging step, not the estimate: the average of overlapping
-blocks is generally not positive semi-definite. \code{indri_project_psd()} is what
-turns it into a covariance matrix.
+Because the average of overlapping subset matrices is generally indefinite,
+\code{\link[=indri_project_psd]{indri_project_psd()}} is used subsequently to obtain a valid positive
+semi-definite covariance matrix.
 }
 \examples{
 # Two estimates of traits 1 and 2, plus blocks covering trait 3.

@@ -17,129 +17,126 @@ indri_locus_G(
 )
 }
 \arguments{
-\item{a}{Additive effects, loci by traits (a matrix, a numeric data
-frame, or a data frame with one column of locus names; a vector for one
-trait), or an \code{indri_gwas} scan (whose \code{a}, and \code{d} with
-\code{dominance = TRUE}, are used). For multi-allelic loci, an array, loci by
-founders by traits, or an \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}} scan (whose
-\code{effects} are used). Loci without an estimate are dropped.}
+\item{a}{Additive effects: a loci-by-traits matrix (or data frame, with an
+optional non-numeric locus-name column; a vector for a single trait), or
+an \code{indri_gwas} object (using \code{a}, plus \code{d} when \code{dominance = TRUE}). For
+multi-allelic loci, a loci-by-founders-by-traits array or an
+\code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}} object (using \code{effects}). Loci with missing
+estimates are dropped.}
 
-\item{d}{Dominance effects, in the same layout as \code{a}; \code{NULL} for none.}
+\item{d}{Optional dominance effects using the same layout as \code{a}.}
 
-\item{genotypes}{Individuals by loci, 0/1/2 dosages of the allele the
-effects refer to, for the allele frequencies and the linkage
-disequilibrium. May have more loci than \code{a}.}
+\item{genotypes}{Numeric matrix (individuals by loci) of 0/1/2 dosages of
+the effect allele, used to estimate allele frequencies and composite LD.
+May include additional loci beyond those in \code{a}.}
 
-\item{p}{Allele frequencies, one per locus, instead of \code{genotypes}; for
-multi-allelic loci, founder frequencies, loci by founders, instead of
-\code{haplotypes} (no LD).}
+\item{p}{Optional allele frequencies (one per locus) supplied instead of
+\code{genotypes}, or founder frequencies (loci by founders) for multi-allelic
+loci supplied instead of \code{haplotypes} (omitting LD).}
 
-\item{lambda}{Linkage disequilibrium between the loci (loci by loci; the
-diagonal is ignored), instead of the estimate from \code{genotypes}.}
+\item{lambda}{Optional loci-by-loci linkage disequilibrium matrix (diagonal
+ignored), replacing the estimate from \code{genotypes}.}
 
-\item{ld}{If \code{FALSE}, ignore linkage disequilibrium (only the per-locus
-sums).}
+\item{ld}{Logical; if \code{FALSE}, omits pairwise linkage-disequilibrium terms.}
 
-\item{traits_in}{Where the traits are in \code{a} and \code{d}: \code{"columns"} (the
-default: one row per locus, one column per trait) or \code{"rows"}.}
+\item{traits_in}{Orientation of \code{a} and \code{d}: \code{"columns"} (default, loci by
+traits) or \code{"rows"} (traits by loci).}
 
-\item{haplotypes}{For multi-allelic loci: founder dosages, individuals by
-founders by loci (as for \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}}), for the founder
-frequencies and the LD. May have more loci than the effects.}
+\item{haplotypes}{For multi-allelic loci, founder dosage array (individuals
+by founders by loci, matching \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}}) used to estimate
+founder frequencies and LD. May include additional loci beyond the effect
+array.}
 
-\item{loci}{Names of the loci to use (for example the QTL of a scan);
-\code{NULL} for all.}
+\item{loci}{Optional character vector restricting the calculation to a
+subset of locus names (for example, peak QTL markers).}
 }
 \value{
-A list with \code{G} and \code{D} (traits by traits), \code{genic} and \code{ld} (the
-two parts of \code{G}), \code{contributions} (traits by traits by loci, the genic
-term \code{C_j} of each locus), \code{p} and \code{loci} (the loci used), and \code{alpha}
-(the average effects, loci by traits) for biallelic loci or \code{effects}
+A list containing \code{G} and \code{D} (traits by traits), \code{genic} and \code{ld}
+(the additive decomposition of \code{G}), \code{contributions} (traits by traits by
+loci, holding each locus's genic term \code{C_j}), \code{p}, \code{loci}, and either
+\code{alpha} (average effects, loci by traits) for biallelic loci or \code{effects}
 (loci by founders by traits) for multi-allelic loci.
 }
 \description{
-The additive (\code{G}) and dominance (\code{D}) covariance matrices of a set of
-traits implied by the additive and dominance effects of individual loci,
-their allele frequencies and the linkage disequilibrium between them
-(Melo, Marroig and Wolf 2019, Eqs. 7-14). Each locus contributes through
-its vector of pleiotropic effects, so \code{G} and \code{D} show how the loci found
-by \code{\link[=indri_gwas]{indri_gwas()}}, or by any other mapping method, build up the genetic
-covariance between the traits.
+Computes the additive (\code{G}) and dominance (\code{D}) genetic covariance matrices
+implied by per-locus additive and dominance effects, allele frequencies, and
+linkage disequilibrium (Melo, Marroig and Wolf 2019, Eqs. 7-14). Summing
+each locus's pleiotropic contribution quantifies how loci mapped by
+\code{\link[=indri_gwas]{indri_gwas()}} or external tools construct the trait covariance matrices.
 }
 \details{
-For locus \code{j} with allele frequency \code{p_j} (of the allele the
-0/1/2 dosage counts; \code{q_j = 1 - p_j}), additive effects \code{a_j} and
-dominance effects \code{d_j} (vectors over the traits), the average effect is
-\verb{alpha_j = a_j + (q_j - p_j) d_j} (Eq. 7), and
+For locus \code{j} with frequency \code{p_j} for the allele counted by the
+0/1/2 dosage (\code{q_j = 1 - p_j}), additive effect vector \code{a_j}, and dominance
+effect vector \code{d_j}, the average effect of allele substitution is
+\verb{alpha_j = a_j + (q_j - p_j) d_j} (Eq. 7), giving
 \itemize{
 \item \verb{G = sum_j 2 p_j q_j alpha_j alpha_j' + sum_\{j != x\} 2 lambda_jx alpha_j alpha_x'} (Eqs. 9-10),
 \item \verb{D = sum_j (2 p_j q_j)^2 d_j d_j' + sum_\{j != x\} 4 lambda_jx^2 d_j d_x'}
 (Eqs. 11-12),
 }
 
-where \code{lambda_jx} is the linkage disequilibrium between loci \code{j} and \code{x}.
-From an unphased genotype matrix it is the composite estimate
-\code{lambda_jx = Cov(g_j, g_x) / 2} of the dosages.
+where \code{lambda_jx} denotes the linkage disequilibrium between loci \code{j} and
+\code{x}. From an unphased dosage matrix, this is computed as the composite
+estimate \code{lambda_jx = Cov(g_j, g_x) / 2}.
 
-The first sum is the genic part of \code{G} (returned as \code{genic}, with each
-locus's term \verb{C_j = 2 p_j q_j alpha_j alpha_j'} in \code{contributions}); the
-second is the part due to linkage disequilibrium (\code{ld}).
+The first sum represents the genic component of \code{G} (returned as \code{genic},
+with individual locus terms \verb{C_j = 2 p_j q_j alpha_j alpha_j'} stored in
+\code{contributions}), and the second sum represents the linkage-disequilibrium
+component (\code{ld}).
 }
 \section{Multi-allelic loci (founder haplotypes)}{
 
-For loci with more than two alleles, such as the founder haplotypes of a
-multi-parent cross, give the effects as an array, loci by founders by traits
-(\code{beta_jf}, the effect of one copy of founder \code{f}'s haplotype at locus \code{j}),
-or an \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}} scan, together with the founder dosages
-(\code{haplotypes}, individuals by founders by loci) or the founder frequencies
-(\code{p}, loci by founders). With \code{h_j} the dosages at locus \code{j},
+For loci with more than two alleles, such as founder haplotypes in a
+multi-parent cross, supply effects as a loci-by-founders-by-traits array
+(\code{beta_jf}, the effect of one copy of founder \code{f}'s haplotype at locus \code{j})
+or directly as an \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}} scan, together with founder
+dosages (\code{haplotypes}, individuals by founders by loci) or founder
+frequencies (\code{p}, loci by founders). Writing \code{h_j} for the dosage vector at
+locus \code{j},
 \itemize{
 \item \verb{G = sum_j beta_j' Cov(h_j) beta_j + sum_\{j != x\} beta_j' Cov(h_j, h_x) beta_x}.
 }
 
-The genic term uses the Hardy-Weinberg covariance of the dosages,
-\verb{Cov(h_j) = 2 (diag(p_j) - p_j p_j')}, so a locus contributes
-\verb{C_j = 2 sum_f p_jf (beta_jf - beta_j.)(beta_jf - beta_j.)'}, with
-\verb{beta_j. = sum_f p_jf beta_jf} the mean effect (with two alleles this is
-\verb{2 p q alpha alpha'}). The LD term uses the cross-covariances of the
-dosages, \code{Cov(h_j, h_x)}, estimated from \code{haplotypes}. Effects can be
-centred in any way: adding a constant to every founder's effect changes
-nothing. A locus contributes up to \code{F - 1} directions of variation, one for
-each eigenvector of \code{C_j}. Dominance is not available for these loci.
+The genic term uses the Hardy-Weinberg dosage covariance
+\verb{Cov(h_j) = 2 (diag(p_j) - p_j p_j')}, so locus \code{j} contributes
+\verb{C_j = 2 sum_f p_jf (beta_jf - beta_j.)(beta_jf - beta_j.)'}, where
+\verb{beta_j. = sum_f p_jf beta_jf} is the frequency-weighted mean effect (reducing
+to \verb{2 p q alpha alpha'} in the biallelic case). The LD term uses the sample
+cross-covariances \code{Cov(h_j, h_x)} estimated from \code{haplotypes}. Because
+adding a constant across all founders leaves \code{beta_jf - beta_j.} unchanged,
+any effect centring yields identical results. Each locus contributes at most
+\code{F - 1} dimensions of variance. Dominance is not implemented for
+multi-allelic loci.
 }
 
 \section{Conventions for effects from other software}{
 
-The formulas assume one convention for the effects; estimates from other
-packages have to be put on it, or \code{G} and \code{D} are wrong without any error.
+Input effects from external mapping software must follow the conventions
+below to avoid silent bias in \code{G} and \code{D}:
 \itemize{
-\item \strong{Effect allele.} \code{a} is the effect of one copy of the allele that the
-0/1/2 genotypes count (half the difference between the two
-homozygotes), and \code{p} is that allele's frequency. GWAS software reports
-each beta for a named allele (for example \code{A1} in PLINK 2's \code{--glm}
-output, \code{ALLELE1} in regenie, \code{allele1} in GEMMA): the genotypes must
-count that allele, or that locus's \code{a} must be negated. Check this per
-locus; tools differ in which allele they report.
-\item \strong{Dominance coding.} \code{d} is the deviation of the heterozygote from the
-midpoint of the homozygotes, which is what a regression on the dosage
-plus a heterozygote indicator (1 for genotype 1, 0 otherwise) estimates
-(as \code{\link[=indri_gwas]{indri_gwas()}} does, and as the LL = +1, LS = 0, SS = -1 coding of
-\link{lgsm_genotypes} with its \code{D} column). Orthogonal or frequency-centred
-dominance codings (Cockerham's, for instance) estimate other quantities
-and must be converted first. Most GWAS software estimates no dominance:
-leave \code{d = NULL}.
-\item \strong{Units.} Effects in the units of the traits give \code{G} and \code{D} in those
-units squared. Standardised betas give matrices on the standardised
-scale.
-\item \strong{Shape.} Effects are loci by traits (one row per locus); a
-matrix with one row per trait needs \code{traits_in = "rows"}. A data
-frame may carry one non-numeric column of locus names.
+\item \strong{Effect allele.} \code{a} must represent the effect of one copy of the allele
+counted by the 0/1/2 dosages (half the difference between homozygotes),
+and \code{p} must be that allele's frequency. Because external tools name the
+effect allele differently (\code{A1} in PLINK 2 \code{--glm}, \code{ALLELE1} in regenie,
+\code{allele1} in GEMMA), verify alignment per locus and negate \code{a} where the
+counted allele is reversed.
+\item \strong{Dominance coding.} \code{d} must represent the heterozygote deviation from
+the homozygote midpoint, as estimated by regressing on additive dosage
+plus a heterozygote indicator (1 for genotype 1, 0 otherwise; used in
+\code{\link[=indri_gwas]{indri_gwas()}} and in the \code{A}/\code{D} coding of \link{lgsm_genotypes}). Orthogonal
+or frequency-centred codings (such as Cockerham's) define different
+parameters and require conversion beforehand. Leave \code{d = NULL} when
+dominance effects are unavailable.
+\item \strong{Units.} Effects in the original trait units yield \code{G} and \code{D} in those
+units squared; standardised effects yield standardised matrices.
+\item \strong{Shape.} Effects are arranged as loci by traits by default; pass
+\code{traits_in = "rows"} if traits occupy rows. A data frame may include a
+single non-numeric column of locus names.
 }
 
-Loci are matched to the columns of \code{genotypes}, and to \code{d}, \code{p} and
-\code{lambda}, by name whenever both sides are named. Matching to \code{genotypes}
-by position warns, as does matching \code{d} by position when only one side
-is named.
+When both sides carry names, loci are matched by name to the columns of
+\code{genotypes} and to \code{d}, \code{p}, and \code{lambda}. Positional matching warns when
+names are absent on one or both sides.
 }
 
 \examples{

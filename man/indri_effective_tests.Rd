@@ -7,26 +7,25 @@
 indri_effective_tests(Y, X = NULL)
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns.}
 
-\item{X}{Optional fixed-effects design, as in \code{\link[=indri_gwas]{indri_gwas()}}.}
+\item{X}{Optional fixed-effects design matrix, as in \code{\link[=indri_gwas]{indri_gwas()}}.}
 }
 \value{
-A number between 1 and \code{ncol(Y)}.
+Numeric scalar between 1 and \code{ncol(Y)}.
 }
 \description{
-Galwey's (2009) effective number of tests, from the eigenvalues
+Computes Galwey's (2009) effective number of tests from the eigenvalues
 \code{lambda} of the Spearman correlation matrix of the traits:
-\code{(sum(sqrt(lambda)))^2 / sum(lambda)}. It is 1 for perfectly correlated
-traits and \code{ncol(Y)} for independent ones, and is the factor
-\code{adjust = "effective"} multiplies single-trait p-values by in
-\code{\link[=indri_gwas]{indri_gwas()}}.
+\code{(sum(sqrt(lambda)))^2 / sum(lambda)}. The value equals 1 for perfectly
+correlated traits and \code{ncol(Y)} for independent traits, and is used as the
+multiplier when \code{adjust = "effective"} in \code{\link[=indri_gwas]{indri_gwas()}}.
 }
 \details{
-With a design \code{X}, the correlation is that of the residuals of \code{Y} on \code{X}:
-the single-trait tests see the traits after the fixed effects, and
-covariates shared by the traits (sex, age, line) would otherwise make
-them look more correlated than they are to the tests.
+When a design matrix \code{X} is supplied, correlations are computed from the
+residuals of \code{Y} after removing \code{X}, matching the scale seen by the
+single-trait tests and avoiding artificial correlation induced by shared
+covariates such as sex, age, or line.
 }
 \references{
 Galwey, N. W. (2009). A new measure of the effective number of

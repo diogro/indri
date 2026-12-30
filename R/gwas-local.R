@@ -10,12 +10,13 @@
 # (E -> I, G -> diag(d)) and rotating the individuals by the eigenvectors Q of
 # A makes the covariance block-diagonal over the whitened traits c:
 #   V_c = diag(lambda d_c + delta) + tau d_c Lt Lt',   Lt = Q' L_w.
-# For a given delta, one eigendecomposition per trait of the r x r matrix
-#   M_c = Lt' D_c^-1 Lt = U diag(mu) U'
-# gives, by the Woodbury identity with f = tau d_c / (1 + tau d_c mu),
-#   a' V_c^-1 b = a' D_c^-1 b - (U' Lt' D_c^-1 a)' diag(f) (U' Lt' D_c^-1 b),
-#   log |V_c|   = sum log D_c + sum log(1 + tau d_c mu),
-# so each evaluation of the REML criterion in tau costs O(P r J^2), whatever N.
+# For a given delta everything goes through the r x r matrix
+#   M_c = Lt' D_c^-1 Lt,
+# by the Woodbury identity with w = tau d_c and u_a = Lt' D_c^-1 a,
+#   a' V_c^-1 b = a' D_c^-1 b - w u_a' (I + w M_c)^-1 u_b,
+#   log |V_c|   = sum log D_c + log |I + w M_c|.
+# With M_c reduced once to tridiagonal form, each evaluation of the REML
+# criterion in tau costs O(P r J^2), whatever N (src/scan_local.cpp).
 # With background = "refit", delta moves with tau and M_c is redone at each
 # evaluation (O(N r^2 + r^3) per trait).
 #
@@ -26,102 +27,100 @@
 
 #' Window variance-component scan (experimental)
 #'
-#' Tests, window by window along the genome, whether the local relationship of
-#' the individuals (their sharing of haplotypes in the window) explains
-#' variance in the traits beyond the genome-wide polygenic background. This is
-#' the test of combined linkage-disequilibrium and linkage analysis (cLDLA),
-#' run in the linear mixed models of [indri_gwas()]: a random-effects
-#' counterpart of [indri_gwas_haplotypes()] for populations without known
-#' founders.
+#' Tests sequentially across genomic windows whether local haplotype sharing
+#' explains trait variance beyond the genome-wide polygenic background. This
+#' implements combined linkage-disequilibrium and linkage analysis (cLDLA)
+#' within the linear mixed-model framework of [indri_gwas()], providing a
+#' random-effects counterpart to [indri_gwas_haplotypes()] when founder
+#' identities are unknown.
 #'
-#' @param Y Numeric matrix, individuals by traits, with no missing values.
-#' @param haplotypes Phased haplotypes: an array, individuals by 2 by markers,
-#'   of allele codes (0/1, or any codes compared for equality). Windows of
-#'   `window` consecutive markers, moved by `step`, are built within each
-#'   chromosome of `snp_info$chrom`.
-#' @param windows Instead of `haplotypes`, a list of window loadings: matrices
-#'   with one row per individual such that `L %*% t(L)` is the local
-#'   relationship of the window (for example a factor of an IBD matrix from
-#'   another program). `window_info`, a data frame with one row per window,
-#'   is carried into the results.
+#' @param Y Numeric matrix with individuals in rows and traits in columns,
+#'   containing no missing values.
+#' @param haplotypes Phased haplotype array (individuals by 2 by markers) of
+#'   allele codes (0/1 or any values compared for equality). Sliding windows of
+#'   `window` consecutive markers advancing by `step` are constructed within
+#'   each chromosome defined by `snp_info$chrom`.
+#' @param windows Alternative to `haplotypes`: a list of window loading
+#'   matrices with one row per individual such that `L %*% t(L)` equals the
+#'   local relationship matrix (for example, factors of externally computed IBD
+#'   matrices). `window_info` is a data frame with one row per window carried
+#'   into the results.
 #' @param window_info See `windows`.
-#' @param founders Instead of `haplotypes` or `windows`, expected founder
-#'   dosages of a multi-parent cross: an array, individuals by founders by
-#'   positions, as for [indri_gwas_haplotypes()]. A window's local
-#'   relationship is the weighted expected sharing of founder haplotypes,
-#'   `sum_m w_m D_m D_m'` over its positions (`D_m` the dosages at position
-#'   `m`); `window = 1` tests each position alone. The dosages are rotated
-#'   once per chromosome and the windows built from the rotated columns,
-#'   which is much faster than passing the same loadings as `windows`.
-#' @param weights With `founders`, the relative weights of the positions of
-#'   a window (length `window`); by default they rise linearly to the middle
-#'   (1-2-3-2-1 for five positions).
+#' @param founders Alternative to `haplotypes` and `windows`: expected founder
+#'   dosages from a multi-parent cross (individuals by founders by positions),
+#'   as in [indri_gwas_haplotypes()]. Local sharing in a window is computed as
+#'   the weighted cross-product `sum_m w_m D_m D_m'` across positions (`window =
+#'   1` tests each position individually). Dosages are rotated once per
+#'   chromosome before forming windows, which is substantially faster than
+#'   supplying precomputed loadings via `windows`.
+#' @param weights Relative weights across positions within each founder window
+#'   (length `window`); defaults to symmetric linear weights peaking at the
+#'   centre (for example 1-2-3-2-1 for five positions).
 #' @param fit,G,E,A,X As for [indri_gwas()]. `A` is required.
-#' @param snp_info Data frame with one row per marker of `haplotypes`
-#'   (`snp`, `chrom`, `pos`); windows are reported at their middle marker.
-#' @param window,step Window width and step, in markers (in positions with
-#'   `founders`).
-#' @param kernel How haplotypes are compared within a window:
-#'   `"identical"` (two haplotypes share an effect when identical at every
-#'   marker of the window, so the window term is a random effect of the
-#'   distinct haplotypes) or `"match"` (the share is the proportion of
-#'   matching alleles, weighted towards the middle of the window).
-#' @param mode `"multi_trait"` (one test per window, all traits) or
-#'   `"single_trait"` (one test per window and trait).
-#' @param test `"lrt"`, a restricted likelihood-ratio test of `tau = 0`, or
-#'   `"score"`, a variance-component score test (no fit per window).
-#' @param background `"fixed"` holds the null `delta` for every window;
-#'   `"refit"` fits `delta` again with the window term (with `"lrt"` only).
-#'   For one trait, `"refit"` refits every variance component, as cLDLA does.
+#' @param snp_info Data frame with one row per marker of `haplotypes` (`snp`,
+#'   `chrom`, `pos`); windows are indexed by their middle marker.
+#' @param window,step Window width and step size, measured in markers (or
+#'   positions when using `founders`).
+#' @param kernel Haplotype similarity kernel within a window: `"identical"`
+#'   treats distinct haplotypes as independent levels of a random effect,
+#'   whereas `"match"` computes the proportion of matching alleles weighted
+#'   toward the window centre.
+#' @param mode `"multi_trait"` (one joint test per window) or `"single_trait"`
+#'   (separate tests per window and trait).
+#' @param test `"lrt"` for a restricted likelihood-ratio test of `tau = 0`, or
+#'   `"score"` for a variance-component score test that avoids per-window
+#'   optimisation.
+#' @param background `"fixed"` holds the null `delta` constant across windows,
+#'   whereas `"refit"` re-estimates `delta` jointly with the window component
+#'   (supported with `"lrt"` only; for a single trait this refits all variance
+#'   components, matching cLDLA).
 #' @param single_trait_variance,delta As for [indri_gwas()].
-#' @param random,random_cov Extra random effects (a litter, nurse or cage),
-#'   as in [indri_gwas()]: named lists of factors and of their trait
-#'   covariances (or `fit$random`). Only with `background = "fixed"`. The
-#'   window term is then tested against `V = G (x) A + sum_r C_r (x) Z_r Z_r' +
-#'   delta E (x) I`.
-#' @param cores Number of forked processes over windows (not on Windows).
+#' @param random,random_cov Optional extra random effects (such as litter,
+#'   nurse, or cage), as in [indri_gwas()], supported with
+#'   `background = "fixed"` only. The window term is tested against
+#'   `V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I`.
+#' @param cores Number of forked processes across windows (single-threaded on
+#'   Windows).
 #'
-#' @return An object of class `c("indri_gwas_local", "indri_gwas")`:
-#'   `pvalues` (windows, or windows by traits), `stat` (the likelihood-ratio
-#'   or score statistic), `tau` (the window variance relative to the
-#'   polygenic one, per unit of the window's mean local relationship;
-#'   `NA` for the score test; it grows without bound when a trait has little
-#'   polygenic variance), `share` (windows by traits: the window's share of
-#'   each trait's variance at the estimate, the readable version of `tau`),
-#'   `delta` (the null `delta`, or per window with
-#'   `"refit"`), `rank` and `n_haplotypes` per window, `snp_info` (one row
-#'   per window: middle marker, `start`, `end`), and the scan's settings.
+#' @return An object of class `c("indri_gwas_local", "indri_gwas")` containing
+#'   `pvalues` (windows, or windows by traits), `stat` (LRT or score
+#'   statistic), `tau` (window variance relative to polygenic variance per unit
+#'   mean local relationship; `NA` for the score test, and potentially large
+#'   when a trait has near-zero polygenic variance), `share` (windows by
+#'   traits, giving each window's estimated share of total trait variance),
+#'   `delta` (null scalar, or per window under `"refit"`), `rank` and
+#'   `n_haplotypes` per window, `snp_info` (one row per window with middle
+#'   marker, `start`, and `end`), and scan metadata.
 #'
 #' @details
-#' The model for window `w` is
+#' For window `w`, the model is
 #' `vec(Y) ~ N(vec(X B), sigma^2 (G (x) A + tau G (x) K_w + delta E (x) I))`,
-#' with `K_w` the local relationship of the window scaled to a mean diagonal
-#' of one. The window term has the trait covariance shape of the polygenic
-#' term, so every test has one parameter. `G` and `E` set the shapes and are
-#' held fixed; `delta` is fitted once by REML under the null, or again in
-#' every window with `background = "refit"`.
+#' where `K_w` is the window's local relationship matrix scaled to unit mean
+#' diagonal. Constraining the window term to share the trait covariance shape
+#' of `G` yields a single variance-ratio parameter `tau` per window. `G` and
+#' `E` are held fixed; `delta` is estimated once under the null or re-fitted
+#' per window when `background = "refit"`.
 #'
-#' The likelihood-ratio p-value uses the 50:50 mixture of a point mass at
-#' zero and a chi-square with one degree of freedom, the large-sample null of
-#' a variance on its boundary. The score statistic is referred to its
-#' weighted chi-square null by the moment matching of Liu, Tang and Zhang
-#' (2009). Both are approximations whose calibration in a given design should
-#' be checked, by permutation or simulation, before trusting small p-values.
+#' Likelihood-ratio p-values are computed from the asymptotic 50:50 mixture of
+#' a point mass at zero and a chi-square(1) distribution, corresponding to a
+#' variance component tested on its lower boundary. Score-test p-values use the
+#' weighted chi-square moment-matching approximation of Liu, Tang and Zhang
+#' (2009). Both approximations should be checked via permutation or simulation
+#' for a given study design before interpreting extreme p-values.
 #'
-#' **Relationship matrices.** The window test asks whether the window
-#' explains variance that `A` does not. With a leave-one-chromosome-out `A`
-#' (as from [indri_gemma_kinship()]), the scanned chromosome's own polygenic
-#' variance is not in `A`, so a window test picks it up wherever the window
-#' tags it, as a SNP or founder scan does, and somewhat more readily: in
-#' traits drawn from a fitted polygenic model with no QTL in a mouse
-#' intercross, LOCO scans had about a quarter of the windows at p < 0.001,
-#' and the scans with the genome-wide `A` that generated the traits were
-#' calibrated. Read windows that pass a threshold under LOCO as regions with
-#' genetic variance, not necessarily single QTL.
+#' **Relationship matrices.** Window tests detect variance not captured by
+#' `A`. Under a leave-one-chromosome-out (LOCO) relationship matrix (such as
+#' from [indri_gemma_kinship()]), the scanned chromosome's polygenic variance
+#' is absent from `A` and therefore registers as window signal. In null traits
+#' simulated from a fitted polygenic model in a mouse intercross, LOCO scans
+#' produced `p < 0.001` at roughly one quarter of windows, whereas scans using
+#' the full genome-wide `A` remained calibrated. Significant windows under
+#' LOCO should therefore be interpreted as regions carrying genetic variance
+#' rather than necessarily isolated QTLs.
 #'
-#' Each window costs an SVD of its loadings, their rotation by the
-#' eigenvectors of `A` (`O(N^2 r)` for rank `r`), and, with the fixed
-#' background, one eigendecomposition of an r-by-r matrix per trait.
+#' Computational cost per window consists of an SVD of its loadings, rotation
+#' by the eigenvectors of `A` (`O(N^2 r)` for rank `r`), and under the fixed
+#' background one `r`-by-`r` eigendecomposition per trait.
 #'
 #' @references Liu H, Tang Y, Zhang HH (2009). A new chi-square approximation
 #'   to the distribution of non-negative definite quadratic forms in
@@ -234,15 +233,15 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   # ---- whitening, rotation and the null fit -----------------------------------
   rot <- .indri_gwas_rotation(A)
   Xs <- .indri_gwas_rotate(rot$Q, X)
-  XsXinv <- solve(crossprod(Xs))
   if (!is.null(terms)) {
+    Zt <- lapply(terms, function(tm) .indri_gwas_rotate(rot$Q, tm$Z, cores))
     groups <- if (mode == "multi_trait") {
-      list(.indri_local_random_group(Y, Xs, G, E, terms, rot, delta))
+      list(.indri_local_random_group(Y, Xs, G, E, terms, rot, Zt, delta, cores))
     } else lapply(seq_len(P), function(c) {
-      one <- lapply(terms, function(tm) list(Z = tm$Z, C = tm$C[c, c, drop = FALSE]))
+      one <- lapply(terms, function(tm) list(C = tm$C[c, c, drop = FALSE]))
       d_c <- if (!is.null(delta)) delta[c] else if (single_trait_variance == "fit") 1 else NULL
       .indri_local_random_group(Y[, c, drop = FALSE], Xs, G[c, c, drop = FALSE],
-                                E[c, c, drop = FALSE], one, rot, d_c)
+                                E[c, c, drop = FALSE], one, rot, Zt, d_c)
     })
     delta <- vapply(groups, `[[`, 0, "delta")
     if (mode == "single_trait") names(delta) <- traits
@@ -252,12 +251,12 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
     eg <- eigen((Gw + t(Gw)) / 2, symmetric = TRUE)
     d <- pmax(eg$values, 0)
     Tm <- backsolve(t(Lc), eg$vectors)
-    Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm)
+    Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm, cores)
     if (is.null(delta))
-      delta <- .indri_gwas_reml_delta(Ys, Xs, function(dl) outer(rot$lambda, d) + dl)
+      delta <- .indri_gwas_reml_delta(Ys, Xs, rot$lambda, d, threads = cores)
     groups <- list(list(Ys = Ys, d = d, delta = delta))
   } else {
-    Ys <- .indri_gwas_rotate(rot$Q, Y)
+    Ys <- .indri_gwas_rotate(rot$Q, Y, cores)
     if (is.null(delta)) {
       delta <- if (single_trait_variance == "fit") {
         if (is.null(G) || is.null(E) || any(diag(G) <= 0))
@@ -265,36 +264,28 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
                "genetic variances.", call. = FALSE)
         diag(E) / diag(G)
       } else {
-        vapply(seq_len(P), function(k)
-          .indri_gwas_reml_delta(Ys[, k, drop = FALSE], Xs,
-                                 function(dl) matrix(rot$lambda + dl, ncol = 1L)),
-          numeric(1))
+        .indri_gwas_reml_delta(Ys, Xs, rot$lambda, rep(1, P), each = TRUE,
+                               threads = cores)
       }
       names(delta) <- traits
     }
     groups <- lapply(seq_len(P), function(k)
       list(Ys = Ys[, k, drop = FALSE], d = 1, delta = unname(delta[k])))
   }
-  n_reml <- function(g) length(g$Ys) - ncol(g$Ys) * ncol(Xs)
-  if (is.null(terms)) for (j in seq_along(groups)) {
-    groups[[j]]$null <- .indri_local_null(groups[[j]]$Ys, Xs, rot$lambda,
-                                          groups[[j]]$d, groups[[j]]$delta)
-    groups[[j]]$n <- n_reml(groups[[j]])
-  }
+  groups <- lapply(groups, function(g) {
+    g$n <- length(g$Ys) - ncol(g$Ys) * ncol(Xs)
+    g
+  })
 
   # ---- the scan ---------------------------------------------------------------
   # Each block of windows has a getter for a window's rotated loadings. With
   # founders, a block is a chromosome whose dosages are rotated in one product.
   test_window <- function(Lt) {
-    Lt <- .indri_local_prepare(Lt, Xs, XsXinv)
-    if (is.null(Lt))
-      return(list(stat = rep(NA_real_, length(groups)), tau = rep(NA_real_, length(groups)),
-                  delta = rep(NA_real_, length(groups)), rank = 0L))
-    out <- lapply(groups, function(g)
-      .indri_local_test(Lt, g, Xs, rot$lambda, test, background))
-    list(stat = vapply(out, `[[`, 0, "stat"), p = vapply(out, `[[`, 0, "p"),
-         tau = vapply(out, `[[`, 0, "tau"), delta = vapply(out, `[[`, 0, "delta"),
-         rank = ncol(Lt))
+    out <- .Call(C_indri_local_test, Lt, Xs, rot$lambda, groups,
+                 test == "score", background == "refit")
+    if (test == "score" && out$rank > 0L)
+      out$p <- mapply(.indri_liu_pvalue, out$stat, out$nu)
+    out
   }
   run <- function(ws, get) {
     one <- function(w) tryCatch(test_window(get(w)), error = function(e)
@@ -310,7 +301,8 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
     Fn <- dim(founders)[2]
     for (ws in split(seq_len(W), factor(fw$block, levels = unique(fw$block)))) {
       pos <- min(fw$starts[ws]):max(fw$ends[ws])
-      Ht <- .indri_gwas_rotate(rot$Q, matrix(founders[, , pos], N, Fn * length(pos)))
+      Ht <- .indri_gwas_rotate(
+        rot$Q, matrix(as.double(founders[, , pos]), N, Fn * length(pos)), cores)
       res[ws] <- run(ws, function(w) {
         k <- fw$starts[w]:fw$ends[w]
         cols <- as.vector(outer(seq_len(Fn), (k - pos[1]) * Fn, `+`))
@@ -509,137 +501,20 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
   }))
 }
 
-# Centre the rotated loadings on X (REML does not see the part in the span of
-# X; Q is orthogonal, so Q'(I - H_X) L = Lt - Xs (Xs'Xs)^-1 Xs' Lt), reduce them
-# to their rank, and scale K = L L' to a mean diagonal of one (rotation keeps
-# both). NULL for a window with no variation left.
-.indri_local_prepare <- function(Lt, Xs, XsXinv) {
-  Lt <- Lt - Xs %*% (XsXinv %*% crossprod(Xs, Lt))
-  if (!any(abs(Lt) > 0)) return(NULL)
-  s <- svd(Lt, nv = 0L)
-  keep <- s$d > 1e-8 * max(s$d)
-  if (!any(keep)) return(NULL)
-  Lt <- s$u[, keep, drop = FALSE] %*% diag(s$d[keep], sum(keep))
-  Lt / sqrt(sum(Lt^2) / nrow(Lt))
-}
+# ---- the window tests ---------------------------------------------------------
 
-# ---- the null model and the per-window tests ---------------------------------
-
-# Everything the window tests reuse under tau = 0, for one group of whitened
-# traits (all of them in multi-trait mode, one in single-trait mode).
-.indri_local_null <- function(Ys, Xs, lambda, d, delta) {
-  P <- ncol(Ys)
-  Dinv <- 1 / (outer(lambda, d) + delta)
-  per <- lapply(seq_len(P), function(c) {
-    XX <- crossprod(Xs, Xs * Dinv[, c])
-    b <- solve(XX, crossprod(Xs, Ys[, c] * Dinv[, c]))
-    r <- drop(Ys[, c] - Xs %*% b)
-    list(XXinv = solve(XX), r = r, q = sum(r^2 * Dinv[, c]))
-  })
-  list(Dinv = Dinv, per = per, q0 = sum(vapply(per, `[[`, 0, "q")))
-}
-
-# Per-trait pieces of the Woodbury REML at a given delta: eigen of
-# M = Lt' D^-1 Lt, and the projections of y and X on its eigenvectors.
-.indri_local_pieces <- function(Lt, Ys, Xs, lambda, d, delta) {
-  P <- ncol(Ys)
-  lapply(seq_len(P), function(c) {
-    Dc <- lambda * d[c] + delta
-    Dinv <- 1 / Dc
-    LD <- Lt * Dinv
-    e <- eigen(crossprod(Lt, LD), symmetric = TRUE)
-    U <- e$vectors
-    list(d = d[c], mu = pmax(e$values, 0), logD = sum(log(Dc)),
-         ay = drop(crossprod(U, crossprod(LD, Ys[, c]))),
-         Ax = crossprod(U, crossprod(LD, Xs)),
-         yy = sum(Ys[, c]^2 * Dinv),
-         Xy = drop(crossprod(Xs, Ys[, c] * Dinv)),
-         XX = crossprod(Xs, Xs * Dinv))
-  })
-}
-
-# REML criterion (half of minus twice the restricted log-likelihood, up to a
-# constant, sigma^2 profiled) at tau, from the pieces of one delta.
-.indri_local_reml <- function(pieces, tau, n) {
-  q <- 0; ld <- 0
-  for (pc in pieces) {
-    wv <- tau * pc$d
-    f <- wv / (1 + wv * pc$mu)
-    yy <- pc$yy - sum(f * pc$ay^2)
-    Xy <- pc$Xy - drop(crossprod(pc$Ax, f * pc$ay))
-    XX <- pc$XX - crossprod(pc$Ax, pc$Ax * f)
-    R <- chol((XX + t(XX)) / 2)
-    z <- backsolve(R, Xy, transpose = TRUE)
-    q <- q + yy - sum(z^2)
-    ld <- ld + pc$logD + sum(log1p(wv * pc$mu)) + 2 * sum(log(diag(R)))
-  }
-  0.5 * (ld + n * log(q / n))
-}
-
-.indri_local_test <- function(Lt, g, Xs, lambda, test, background) {
-  if (isTRUE(g$random)) {
-    rp <- .indri_local_random_pieces(Lt, g, Xs)
-    if (test == "score") return(.indri_local_random_score(rp, g))
-    pieces0 <- rp$pieces
-  } else {
-    if (test == "score") return(.indri_local_score(Lt, g, Xs, lambda))
-    pieces0 <- .indri_local_pieces(Lt, g$Ys, Xs, lambda, g$d, g$delta)
-  }
-  n <- g$n
-  crit0 <- .indri_local_reml(pieces0, 0, n)
-  # tau = k delta / max(d): k is the largest window variance relative to the
-  # residual one over the whitened traits, which stays bounded when the
-  # polygenic variance is small (and tau, relative to it, does not).
-  dm <- max(g$d)
-  if (!(dm > 0)) return(list(stat = NA_real_, p = NA_real_, tau = NA_real_, delta = g$delta))
-  opt <- stats::optimize(function(lk) .indri_local_reml(pieces0, exp(lk) * g$delta / dm, n),
-                         c(-15, 6), tol = 1e-8)
-  tau <- exp(opt$minimum) * g$delta / dm; crit1 <- opt$objective; dl <- g$delta
-  if (background == "refit") {
-    # V / delta = a (A-part) + (k / max(d)) (K-part) + I, with a = 1 / delta:
-    # finite at a polygenic variance of zero, where delta and tau are not.
-    f2 <- function(par) {
-      a <- exp(par[1]); k <- exp(par[2])
-      .indri_local_reml(.indri_local_pieces(Lt, g$Ys, Xs, lambda, g$d * a, 1),
-                        k / (a * dm), n)
-    }
-    o2 <- stats::optim(c(-log(g$delta), log(max(tau * dm / g$delta, 1e-3))), f2,
-                       method = "Nelder-Mead", control = list(reltol = 1e-12, maxit = 1000))
-    if (o2$value < crit1) {
-      crit1 <- o2$value; dl <- exp(-o2$par[1]); tau <- exp(o2$par[2]) * dl / dm
-    }
-  }
-  if (crit1 >= crit0) { crit1 <- crit0; tau <- 0; dl <- g$delta }
-  stat <- 2 * (crit0 - crit1)
-  p <- if (stat <= 0) 1 else 0.5 * stats::pchisq(stat, 1, lower.tail = FALSE)
-  list(stat = stat, p = p, tau = tau, delta = dl)
-}
-
-# Variance-component score test of tau = 0 at the null delta. With P_c the
-# REML projection of whitened trait c, the statistic
+# src/scan_local.cpp centres the rotated loadings on X, reduces them to their
+# rank, scales K = L L' to a mean diagonal of one, and tests the window.
+#
+# The variance-component score test of tau = 0 is made at the null delta. With
+# P_c the REML projection of whitened trait c, the statistic
 #   Q = sum_c d_c |Lt' P_c y_c|^2 / sigma^2
-# is, under the null, a weighted sum of chi-squares with weights the
+# is, under the null, a weighted sum of chi-squares with weights `nu`, the
 # eigenvalues of d_c Lt' P_c Lt (P_c V_c P_c = P_c).
-.indri_local_score <- function(Lt, g, Xs, lambda) {
-  nl <- g$null
-  s2 <- nl$q0 / g$n
-  Q <- 0; nu <- numeric(0)
-  for (c in seq_len(ncol(g$Ys))) {
-    if (g$d[c] <= 0) next
-    LD <- Lt * nl$Dinv[, c]
-    u <- crossprod(LD, nl$per[[c]]$r)
-    LX <- crossprod(LD, Xs)
-    LPL <- crossprod(Lt, LD) - LX %*% nl$per[[c]]$XXinv %*% t(LX)
-    Q <- Q + g$d[c] * sum(u^2) / s2
-    nu <- c(nu, g$d[c] * eigen((LPL + t(LPL)) / 2, symmetric = TRUE,
-                               only.values = TRUE)$values)
-  }
-  nu <- nu[nu > 1e-10 * max(nu)]
-  list(stat = Q, p = .indri_liu_pvalue(Q, nu), tau = NA_real_, delta = g$delta)
-}
 
 # P(sum_j nu_j chi2_1 > q) by the moment matching of Liu, Tang and Zhang (2009).
 .indri_liu_pvalue <- function(q, nu) {
+  nu <- nu[nu > 1e-10 * max(nu, 0)]
   if (!length(nu)) return(NA_real_)
   c1 <- sum(nu); c2 <- sum(nu^2); c3 <- sum(nu^3); c4 <- sum(nu^4)
   s1 <- c3 / c2^1.5; s2 <- c4 / c2^2
@@ -658,69 +533,16 @@ indri_gwas_local <- function(Y, haplotypes = NULL, windows = NULL, window_info =
 # gwas-random.R), which couples the whitened traits. The window then adds
 #   tau Lw Lw',  Lw = [e_c (x) sqrt(d_c) Lt]_c   (NP x Pr),
 # and the Woodbury identity is applied a second time, on V0: with
-# M = Lw' V0^-1 Lw = U diag(mu) U', every quadratic form under V0 + tau Lw Lw'
+# M = Lw' V0^-1 Lw, every quadratic form under V0 + tau Lw Lw'
 # is the one under V0 minus a correction through U, as in the diagonal case.
-# V0^-1 acts through the null fit of gwas-random.R (one Cholesky factor R of
-# width P sum_r L_r), so each window costs O(N r P sum_r L_r) on top of the
-# rotation of its loadings.
+# V0^-1 acts through the null model of src/scan_random.h.
 
-.indri_local_random_group <- function(Y, Xs, G, E, terms, rot, delta) {
-  L <- .indri_gwas_chol(E, "E")
-  Gw <- backsolve(L, t(backsolve(L, G, upper.tri = FALSE)), upper.tri = FALSE)
-  eg <- eigen((Gw + t(Gw)) / 2, symmetric = TRUE)
-  d <- pmax(eg$values, 0)
-  Tm <- backsolve(t(L), eg$vectors)
-  Ys <- .indri_gwas_rotate(rot$Q, Y %*% Tm)
-  Zt <- lapply(terms, function(tm) .indri_gwas_rotate(rot$Q, tm$Z))
-  Lc <- lapply(terms, function(tm) .indri_psd_factor(crossprod(Tm, tm$C %*% Tm)))
-  D_of <- function(dl) outer(rot$lambda, d) + dl
-  if (is.null(delta))
-    delta <- exp(stats::optimize(function(ld) .indri_lr_null(Ys, Xs, D_of(exp(ld)), Zt, Lc)$reml,
-                                 c(-12, 12), tol = 1e-9)$minimum)
-  D <- D_of(delta)
-  nl <- .indri_lr_null(Ys, Xs, D, Zt, Lc)
-  list(random = TRUE, Ys = Ys, d = d, delta = unname(delta), Zt = Zt, Lc = Lc, nl = nl,
-       n = length(Ys) - ncol(Ys) * ncol(Xs),
-       logdet0 = sum(log(D)) + 2 * sum(log(diag(nl$R))))
-}
-
-.indri_local_random_pieces <- function(Lt, g, Xs) {
-  P <- ncol(g$Ys); J <- ncol(Xs); r <- ncol(Lt); nl <- g$nl
-  Om <- do.call(cbind, lapply(seq_len(P), function(c)
-    backsolve(nl$R, .indri_lr_m(Lt * sqrt(g$d[c]), nl$Dinv[, c], c, g$Zt, g$Lc),
-              transpose = TRUE)))                                  # w x Pr
-  M <- -crossprod(Om)
-  Ly <- -drop(crossprod(Om, nl$oy))
-  LX <- -crossprod(Om, nl$Ox)                                      # Pr x PJ
-  for (c in seq_len(P)) {
-    if (g$d[c] <= 0) next
-    i <- (c - 1L) * r + seq_len(r)
-    LD <- Lt * nl$Dinv[, c]
-    M[i, i] <- M[i, i] + g$d[c] * crossprod(Lt, LD)
-    Ly[i] <- Ly[i] + sqrt(g$d[c]) * drop(crossprod(LD, g$Ys[, c]))
-    cols <- (c - 1L) * J + seq_len(J)
-    LX[i, cols] <- LX[i, cols] + sqrt(g$d[c]) * crossprod(LD, Xs)
-  }
-  M <- (M + t(M)) / 2
-  e <- eigen(M, symmetric = TRUE)
-  U <- e$vectors
-  list(pieces = list(list(d = 1, mu = pmax(e$values, 0), logD = g$logdet0,
-                          ay = drop(crossprod(U, Ly)), Ax = crossprod(U, LX),
-                          yy = nl$yy, Xy = nl$Xy, XX = nl$XX)),
-       M = M, Ly = Ly, LX = LX)
-}
-
-# Score test with random terms: Lw' P y = Ly - LX XX^-1 Xy, and the weights
-# are the eigenvalues of Lw' P Lw = M - LX XX^-1 LX'.
-.indri_local_random_score <- function(rp, g) {
-  nl <- g$nl
-  s2 <- nl$q0 / g$n
-  u <- rp$Ly - drop(rp$LX %*% (nl$XXinv %*% nl$Xy))
-  LPL <- rp$M - rp$LX %*% nl$XXinv %*% t(rp$LX)
-  nu <- eigen((LPL + t(LPL)) / 2, symmetric = TRUE, only.values = TRUE)$values
-  nu <- nu[nu > 1e-10 * max(nu)]
-  Q <- sum(u^2) / s2
-  list(stat = Q, p = .indri_liu_pvalue(Q, nu), tau = NA_real_, delta = g$delta)
+.indri_local_random_group <- function(Y, Xs, G, E, terms, rot, Zt, delta,
+                                      threads = 1L) {
+  pb <- .indri_random_problem(Y, Xs, G, E, terms, rot, Zt, threads)
+  if (is.null(delta)) delta <- .indri_random_delta(pb, threads)
+  list(random = .indri_random_background(pb, delta, threads), Ys = pb$Ys,
+       d = pb$d, delta = unname(delta))
 }
 
 # ---- methods -------------------------------------------------------------------
@@ -776,18 +598,18 @@ as.data.frame.indri_gwas_local <- function(x, row.names = NULL, optional = FALSE
 
 #' Summarise a window variance-component scan
 #'
-#' The windows with the smallest p-values, and for the likelihood-ratio test
-#' the share of tests whose estimate is on the boundary (`tau = 0`; about half
-#' under the null). Genomic inflation (`lambda_gc`) is not reported: the
-#' p-values of a variance on its boundary are not chi-square, and more than
-#' half are exactly one under the null.
+#' Reports the windows with the smallest p-values and, for likelihood-ratio
+#' tests, the proportion of windows estimated on the lower boundary (`tau = 0`,
+#' expected to be roughly 0.5 under the null). Genomic inflation (`lambda_gc`)
+#' is omitted because boundary-variance p-values follow a mixture distribution
+#' rather than a chi-square distribution.
 #'
-#' @param object An `indri_gwas_local` scan.
-#' @param n Number of windows to show.
+#' @param object An `indri_gwas_local` object.
+#' @param n Number of top windows to display.
 #' @param ... Unused.
-#' @return An object of class `summary.indri_gwas_local`: `top` (a data
-#'   frame), `n_tested`, `boundary` (share of tests with `tau = 0`, or `NA`
-#'   for the score test) and the scan's description.
+#' @return An object of class `summary.indri_gwas_local` containing `top` (a
+#'   data frame), `n_tested`, `boundary` (proportion of tests with `tau = 0`,
+#'   or `NA` for the score test), and the scan metadata.
 #' @seealso [indri_gwas_local()]
 #' @export
 summary.indri_gwas_local <- function(object, n = 10L, ...) {

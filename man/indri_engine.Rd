@@ -18,34 +18,34 @@ An engine list.
 \code{indri_engines()} returns the names of the implemented engines.
 }
 \description{
-The per-subset fit is a plugin. An engine is a list with a \code{name}, a
-\code{capabilities} list and a \code{fit} function with the signature
-\code{fit(Y, X, a_forms, control)} returning at least \code{G} and \code{E} (on the
-standardised scale, in the column order of \code{Y}), plus either posterior
-\code{draws} (an \code{s} by \code{s} by \code{D} array; stanimal) or \code{se} and \code{vcov}, the joint
-sampling covariance of the lower-triangle G entries (the REML engines), from
-which \code{\link[=fit_G]{fit_G()}} draws.
+Per-subset model fitting is delegated to an interchangeable engine object
+containing a \code{name}, a \code{capabilities} list, and a \code{fit(Y, X, a_forms, control)} function. \code{fit()} returns at least \code{G} and \code{E} on the
+standardised scale in the column order of \code{Y}, together with either posterior
+\code{draws} (an \code{s} by \code{s} by \code{D} array, for \code{stanimal}) or \code{se} and \code{vcov} (the
+joint sampling covariance of the lower-triangle entries of \code{G}, used by
+\code{\link[=fit_G]{fit_G()}} to generate normal draws for REML engines).
 }
 \details{
-LiMMBo delegates its subset fits to limix. indri fits them with its own
-REML code by default, or delegates to stanimal, sommer, ASReml-R or the
-WOMBAT program, because the right engine also depends on the relationship
-matrix and on whether the caller wants a posterior or a likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
-for academic use); the \code{"wombat"} engine finds it through
-\verb{engine_args = list(wombat = <path>)}, \verb{options(indri.wombat = <path>)} or
-the PATH, \verb{engine_args = list(wombat_dir = <dir>)} keeps a block's
-WOMBAT files for inspection, and \code{engine_args = list(wombat_rank = q)}
-fits G at reduced rank q (the residual stays full rank).
+Whereas LiMMBo delegates subset fits solely to limix, \code{indri} provides a
+built-in \code{"reml"} engine (the default) alongside interfaces to \code{stanimal},
+\code{sommer}, ASReml-R, and WOMBAT, accommodating different relationship-matrix
+structures and inferential goals. WOMBAT is a standalone REML program for
+Linux and Windows (free for academic use). The \code{"wombat"} engine locates the
+executable via \verb{engine_args = list(wombat = <path>)},
+\verb{options(indri.wombat = <path>)}, or \code{PATH}; \code{wombat_dir} retains temporary
+files for inspection, and \code{wombat_rank = q} fits \code{G} at reduced rank \code{q}
+while keeping the residual covariance full rank.
 
-The \code{"reml"} engine, the default, is built in. It rotates the data by the eigenvectors of
-\code{A}, which makes the individuals independent, and gives the same estimates
-and standard errors as sommer and asreml in a small fraction of the time.
-Gaps in \code{Y} and \code{random} terms are handled exactly, as extra columns next to
-the rotated model: a fit costs the cube of the number of gaps in a block
-plus its traits times the levels of the random terms, so it is fast while
-those are well below the number of records. A singular \code{A} is accepted. Each
-pair of traits in a block must be observed together in some individual.
-\code{engine_args} takes \code{init} and \code{max_iter} (200).
+The built-in \code{"reml"} engine rotates the data by the eigenvectors of \code{A} to
+decorrelate individuals and matches the estimates and standard errors of
+\code{sommer} and \code{asreml} at substantially lower runtime in most dense-\code{A}
+settings. Missing values in \code{Y} and extra \code{random} terms are handled exactly
+as additional columns alongside the rotated model; cost scales with the cube
+of missing cells plus traits times total random-effect levels, remaining fast
+when those dimensions are small relative to the number of records. Singular
+\code{A} matrices are supported, provided every pair of traits in a block is
+observed together in at least one individual. \code{engine_args} accepts \code{init}
+and \code{max_iter} (default 200).
 }
 \examples{
 # Inspect the registry without fitting a model or loading an engine.

@@ -7,18 +7,20 @@
 indri_gemma_kinship(genotypes, groups = NULL)
 }
 \arguments{
-\item{genotypes}{Numeric matrix, individuals by SNPs (dosages).}
+\item{genotypes}{Numeric matrix of dosages with individuals in rows and SNPs
+in columns.}
 
-\item{groups}{Optional vector, one value per SNP (typically the
-chromosome).}
+\item{groups}{Optional vector of length \code{ncol(genotypes)} defining groups
+(such as chromosomes).}
 }
 \value{
-A relationship matrix (individuals by individuals), or with
-\code{groups} a list of them named by group.
+A symmetric relationship matrix (individuals by individuals), or a
+list of matrices named by group when \code{groups} is supplied.
 }
 \description{
-The centred relationship matrix of GEMMA's \verb{-gk 1}: \eqn{Z Z' / M}, where
-\code{Z} holds the \code{M} SNP dosages each centred on its mean (missing dosages
-set to the mean). With \code{groups}, one matrix per group (chromosome) from the
-SNPs of all other groups, the leave-one-chromosome-out (LOCO) matrices.
+Computes GEMMA's centred genomic relationship matrix (\verb{-gk 1}),
+\eqn{Z Z' / M}, where \code{Z} contains the \code{M} mean-centred SNP dosages (with
+missing entries imputed at the SNP mean). When \code{groups} is provided, returns
+one leave-one-group-out (typically leave-one-chromosome-out, LOCO) matrix
+per group using all remaining SNPs.
 }

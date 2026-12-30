@@ -1,9 +1,8 @@
 # Developing indri
 
-This is the maintainer's guide: how the repository is laid out, how to build
-and test it, why the estimator is built the way it is, what has been measured
-and what is still open. If you are *using* the package rather than changing
-it, read `AGENTS.md` instead.
+This guide documents the repository layout, build and test commands, design
+rationale, empirical benchmarks, and open issues for maintaining `indri`. For
+usage guidance, see `AGENTS.md`.
 
 ## Layout
 
@@ -21,7 +20,9 @@ it, read `AGENTS.md` instead.
 | `R/a_forms.R` | forms of `A`: dense, inverse, sparse inverse, eigen |
 | `R/engines.R` | registry, `init` checks, normal draws from `vcov` |
 | `R/engine-stanimal.R`, `engine-sommer.R`, `engine-asreml.R`, `engine-wombat.R`, `engine-reml.R` | the engines |
-| `src/reml.cpp` | the fit of a `reml` block: likelihood, derivatives and optimiser (C++, Eigen headers from RcppEigen; `init.cpp` registers the routines) |
+| `src/reml.cpp` | the fit of a `reml` block: likelihood, derivatives and optimiser |
+| `src/scan.cpp`, `src/scan_random.cpp`, `src/scan_local.cpp`, `src/mgp.cpp` | the scans: rotation, REML `delta` and nested tests; the same with extra random effects; the window tests; the permutations of `indri_mgp()` |
+| `src/common.h`, `src/regression.h`, `src/indri.h`, `src/init.cpp` | shared helpers (conversions, errors, threads, Brent's minimiser), the small regressions of the scans, declarations and registration. C++ with the Eigen headers of RcppEigen, called through `.Call` |
 | `R/methods.R` | `print`, `summary`, `plot` for fits |
 | `R/gwas.R` | `indri_gwas()`: rotation, REML `delta`, dominance, GxE, permutations and q-values; `indri_effective_tests()` |
 | `R/gwas-methods.R` | `plot()` (ggplot2 Manhattan/QQ) and `summary()` for scans |
@@ -77,46 +78,49 @@ blocks**: PSOCK workers load the installed package.
 
 ## Design
 
-Scope decision of record: `G` (and the `E` the scans need) from `Y`, `X` and a
-known `A`, with **pluggable block engines**, and association scans that use
-them. Out of scope: reporting `P` or `h2`, uncertainty on `E`, breeding
-values, imputation, model comparison, and CLI parity with `limmbo`.
+Scope decision of record: `G` (and the `E` required by association scans)
+from `Y`, `X`, and a known `A`, fitted through interchangeable block engines,
+together with association scans built on those estimates. Out of scope:
+reporting `P` or `h2`, uncertainty on `E`, breeding values, imputation, model
+comparison, and CLI parity with `limmbo`.
 
-indri combines two parents. **LiMMBo** (Python, `../limmbo`) fits REML on many
-small trait subsets and reassembles the blocks into one matrix: cheap, but
-with no uncertainty. **stanimal** (`../stanimal`) fits full Bayesian animal
-models in Stan: a posterior, but expensive in the number of traits. indri
-takes the subsetting from the first and makes the block fit a plugin.
+`indri` draws on two existing packages. **LiMMBo** (Python, `../limmbo`) fits
+REML on overlapping trait subsets and reassembles them into one matrix without
+uncertainty estimates. **stanimal** (`../stanimal`) fits full Bayesian animal
+models in Stan, providing posterior draws at high computational cost in the
+number of traits. `indri` combines LiMMBo's subsetting architecture with
+interchangeable Bayesian and REML block engines.
 
 ### Why the estimator must be two-stage
 
-The load-bearing argument, independent of the engine; re-read it before
-changing the architecture.
+This constraint holds independently of the chosen engine.
 
-LiMMBo's speed does not come from fitting fewer columns. It comes from
-**decentralising E**: each subset gets its own small residual covariance and its
-own small optimisation, so the cost is `b * O(N s^4 + s^5)` with `s` small and
-fixed.
+LiMMBo's runtime advantage comes from **decentralising `E`**: each subset fits
+its own small residual covariance and optimisation problem, yielding total
+cost `b * O(N s^4 + s^5)` for small fixed `s`.
 
-The tempting alternative, one global `E` with the likelihood evaluated on
-subsets (a composite likelihood), buys nothing. Covering every pair needs
-`b ~ K^2 / s^2` subsets, so the total is `sum_j O(N s^2 + s^3) ~ O(N K^2)`: the
-cost of the full model, with a noisier objective and the same parameters.
+The alternative—maintaining one global `E` while evaluating the likelihood on
+subsets (a composite likelihood)—does not reduce complexity. Covering all
+pairs requires `b ~ K^2 / s^2` subsets, giving total cost
+`sum_j O(N s^2 + s^3) ~ O(N K^2)`, matching the full model while introducing
+a noisier objective over the same parameters.
 
-So a faithful translation decentralises `E` too, which forces two stages:
+A faithful implementation therefore decentralises `E` as well, enforcing a
+two-stage structure:
 
 ```
 stage 1   b independent small fits (any engine)   ->  G_j, E_j, + uncertainty
 stage 2   assemble the blocks into one K x K       ->  G, corrG, draws
 ```
 
-Stage 2 (averaging, PSD projection, draw assembly) is indri's; stage 1 is the
-engine's. The engine is interchangeable; stage 2 is not.
+Stage 2 (averaging, PSD projection, and draw assembly) belongs to `indri`;
+stage 1 is delegated to the selected engine.
 
-**What the output is.** `G` is a least-squares PSD fit to the block estimates,
-the estimand LiMMBo targets. The draws (`G_draws`, `corrG_draws`) are an
-*assembled* spread, not a posterior over the joint matrix: blocks share traits
-and data, so they are dependent. Their coverage is measured, not assumed.
+**Output interpretation.** `G` is a least-squares PSD fit to the subset
+estimates, targeting LiMMBo's estimand. Because subsets share traits and data,
+`G_draws` and `corrG_draws` represent an *assembled* marginal spread rather
+than a joint posterior over the full matrix; their empirical coverage is
+evaluated via simulation below.
 
 ### The pipeline
 
@@ -148,7 +152,10 @@ Properties the design relies on:
 2. **A is prepared once.** Each engine declares the form it needs (`dense`,
    `inverse`, `sparse_inverse`, `eigen`), and each form is built once per call,
    not per block. The stanimal engine shares one eigendecomposition of `A`
-   across all blocks.
+   across all blocks. Eigendecompositions are also kept between calls
+   (`.indri_eigen_A()`), for repeated fits and for the scans after a fit: the
+   last five, up to `options(indri.eigen_cache)`
+   megabytes, matched by `identical()` on the values of `A`, not by a hash.
 3. **`cores` is a budget, not a worker count.** A stanimal block brings its own
    chains, so `per_block_cores = engine_args$cores %||% min(chains, cores)` and
    `blocks_in_parallel = floor(cores / per_block_cores)`. `chains` is a
@@ -305,7 +312,7 @@ in `fit()`.
   stationary at a singular `L` whatever the likelihood does; a fit that fails
   it restarts from a step in that direction. `nlminb()`'s own code is ignored:
   it can report false convergence at a singular covariance. Certified means a
-  stationary point, not the global maximum. A pair of traits never observed
+  stationary point rather than a guaranteed global maximum. A pair of traits never observed
   together is refused (WOMBAT holds that residual covariance at zero), which
   rules out `fit_G_env()`. `engine_args` takes `init` and `max_iter`.
 - **Single-trait blocks** are fitted by sommer and asreml with formulas that
@@ -321,28 +328,30 @@ in `fit()`.
   closest to all blocks at once, `sum_j || W_j * (C[I_j, I_j] - G_j) ||^2`,
   over the free entries of `L` by L-BFGS-B with an **analytic gradient**.
   `assembly = "average"` keeps the average, nudged onto the PSD cone.
-- **Weights**: `"inverse_variance"` weights both the average and the
-  projection, by `se` (REML) or posterior variance (stanimal). Measured as a
-  wash; equal weights stay the default.
-- **Draws.** Every engine ends with draws for each block: posterior draws from
-  stanimal, and for the REML engines `n_draws` (1000) joint normal draws from
-  each block's `vcov`, drawn in the main process from a seed derived from
-  `seed`, so the result does not depend on the number of workers.
-- **Assemble by mixture, never by average.** Blocks are fitted to the same
-  individuals, so their errors are nearly perfectly correlated, while their
-  chains are independent; averaging draw `d` over the `c` blocks covering an
-  entry shrinks its spread by about `sqrt(c)` (measured: 40% coverage at
-  nominal 95%). The mixture (`spread = "mixture"`, default) takes each entry
-  of each draw from one randomly chosen covering block. `corrG_draws` mixes
-  each block's own correlation draws, so every entry is a correlation. Mixed
-  draws are **pointwise**: a draw need not be PSD.
-- **`E` is not assembled from the blocks.** Their average is strongly
-  indefinite at many traits (smallest eigenvalue -2.9 at 30), its projection
-  has eigenvalues near zero, and the multi-trait scan ran at 66x its nominal
-  rate at 1e-4. `fit_G()`'s `E` is the residual covariance after `X` minus
-  `c G` (`c = tr(M A) / (n - J)`) and minus each random term's covariance,
-  floored at 1e-3 of the largest eigenvalue; `E_bar` keeps the block average
-  for reference.
+- **Weights**: `"inverse_variance"` weights both averaging and projection by
+  `se` (REML) or posterior variance (stanimal). Because it showed no clear
+  advantage over equal weighting in benchmarks, equal weights remain the
+  default.
+- **Draws.** Every engine yields per-block draws: posterior draws for
+  `stanimal`, and `n_draws` (1000) joint normal draws from each block's `vcov`
+  for REML engines. Normal draws are generated in the main process using a
+  seed derived from `seed`, keeping results independent of worker count.
+- **Assemble by mixture rather than average.** Because blocks are fitted to
+  the same individuals, their estimation errors are strongly correlated while
+  their Monte Carlo draws are independent. Averaging draw `d` across `c`
+  covering blocks narrows interval width by roughly `sqrt(c)` (measured: 40%
+  coverage at nominal 95%). Under `spread = "mixture"` (the default), each
+  entry of each draw is sampled from a single covering block chosen at random.
+  `corrG_draws` mixes each block's correlation draws directly so all entries
+  lie in `[-1, 1]`. Mixed draws are pointwise and need not be PSD.
+- **`E` is computed directly from residuals rather than block averages.** The
+  average of block residual covariances is strongly indefinite at high trait
+  counts (smallest eigenvalue `-2.9` at 30 traits), its PSD projection has
+  near-zero eigenvalues, and multi-trait scans using it ran at 66x the nominal
+  false-positive rate at `1e-4`. `fit_G()` therefore computes `E` as the
+  residual covariance after `X` minus `c G` (`c = tr(M A) / (n - J)`) and
+  minus random-term covariances, floored at `1e-3` of the largest eigenvalue;
+  `E_bar` retains the block average for reference.
 
 ### The scan computation
 
@@ -365,28 +374,51 @@ diagonalises once for the whole scan:
    ratio `NP log(q0 / q1)`. Re-fitting `delta` keeps the test calibrated
    when `G` and `E` are off scale; with indri's own fit it is near 1.
 
+**The compiled scans.** Everything that runs per marker, window, permutation or
+evaluation of `delta` is C++ (`src/scan*.cpp`, `src/mgp.cpp`); R checks the
+input, whitens the traits, decomposes `A` and collects the results.
+
+- **Products use Eigen, never the BLAS.** On one core Eigen multiplies matrices
+  about 15 times faster than the reference BLAS that R comes with on macOS
+  (6 times on a Linux server). The eigendecompositions of `A` and of the
+  environment scan stay in R's `eigen()`: Eigen's was at most twice as fast.
+- **Threads:** `cores` is the number of `std::thread`s of a scan. Each block of
+  markers is computed alone and written to its own place, so the results are
+  identical for any number. Inside forked processes (permutations, windows) the
+  kernels get one thread. No R function is called from a thread.
+- **Collinear markers:** every term is first projected off `X` without weights.
+  A marker with less than 1e-12 of its sum of squares left lies in the span of
+  `X` and gets `NA`. The R version divided two rounding errors there and
+  returned an arbitrary p-value.
+- **`delta`:** `minimise()` in `common.h` takes the same steps as R's
+  `optimize()`, so the estimates agree to the tolerance of the search.
+- **Not compiled:** `indri_locus_G()` (a few loci), `indri_gemma()` (an external
+  program) and the cross-validation of `indri_mgp()` (LAPACK's SVD).
+
 The single-trait LMM is the same rotation with `P = 1`. In single-trait mode
 with `random`, `delta` is the multiplier of `E` (not `E / G`), so that
 `single_trait_variance = "fit"` means `delta = 1`.
 
-**Extra random effects in scans** (0.9.0, `R/gwas-random.R`) are a low-rank
-update of the rotation, with the variance components fixed:
+**Extra random effects in scans** (0.9.0, `R/gwas-random.R`) use a low-rank
+update on top of the rotation, with variance components held fixed:
 
-- **Why random and not fixed:** a third covariance term (a litter, nurse or
-  cage) breaks the single rotation, so it used to enter scans as fixed
-  dummies. With whole-litter fostering, though, every nurse level is one
-  full-sib family. The dummies then absorb the family means, which in the
-  Atchley F5/F6 is 52% of the genotype variance, leaving a within-family
-  test.
-- **Why not a dense whitening:** a full whitening of the NP x NP covariance
-  (one Cholesky per chromosome) was considered and dropped. It costs
-  O((NP)^3) and O((NP)^2) memory: 460 MB at NP = 7572, and slow with R's
+- **Rationale for random rather than fixed effects:** a third covariance term
+  (litter, nurse, or cage) breaks the single Kronecker rotation, so earlier
+  scans entered it as fixed dummies. Under whole-litter cross-fostering,
+  however, each nurse level coincides with a full-sib family, so dummies
+  absorb family means (52% of genotype variance in Atchley F5/F6) and leave
+  only within-family variation.
+- **Rationale against dense whitening:** dense whitening of the `NP x NP`
+  covariance (one Cholesky per chromosome) scales as `O((NP)^3)` time and
+  `O((NP)^2)` memory (460 MB at `NP = 7572`), which is slow under R's
   reference BLAS.
-- **The method:** the random terms are a low-rank matrix of width
-  `P sum_r L_r`. The Woodbury identity keeps the rotation and corrects every
-  quadratic form with one Cholesky factor of that width, so REML for `delta`
-  stays cheap as well. `G`, `C_r` and `E` come from the null model and are
-  held fixed for every marker; only `delta` is refitted.
+- **Implementation:** random terms form a low-rank matrix of width
+  `P sum_r L_r`. Applying the Woodbury identity preserves the rotation and
+  adjusts quadratic forms via one Cholesky factor of that width, keeping REML
+  evaluation of `delta` inexpensive. Marker tests compute `F S^-1 F'` rather
+  than factoring directly (`src/scan_random.h`), reducing per-term cost from
+  `O(P^2 l^2)` to `O(P l^2)` for `l` levels. `G`, `C_r`, and `E` remain fixed
+  at their null-model estimates while `delta` is refitted.
 
 **Window variance-component scans** (`R/gwas-local.R`, experimental) test
 a variance, not a fixed effect: the variance explained by local haplotype
@@ -399,8 +431,8 @@ full refit per window).
   has the trait covariance shape of `G`, so every test has one parameter and
   the whitened traits stay independent: `V_c = diag(lambda d_c + delta) +
   tau d_c Lt Lt'`, with `K_w = L L'` low rank and `Lt = Q' L`. One `r x r`
-  eigendecomposition per trait then makes each REML evaluation in `tau` cost
-  `O(P r J^2)`. A free window covariance would add `P(P+1)/2` parameters per
+  tridiagonalisation per trait then makes each REML evaluation in `tau` cost
+  `O(P r J^2)`, without eigenvectors. A free window covariance would add `P(P+1)/2` parameters per
   window; not tried.
 - **Parametrisation:** the search is over the window variance relative to
   the residual one (`tau d / delta`, bounded), not over `tau`. With a trait
@@ -427,9 +459,9 @@ full refit per window).
   through `windows` as loadings.
 - **Extra random effects:** with a nurse or litter term the null covariance
   `V0 = D + W W'` couples the whitened traits, so the window update is
-  applied by a second Woodbury step on `V0`, through the Cholesky factor of
-  the null fit of `gwas-random.R`; `M = Lw' V0^-1 Lw` (`Pr x Pr`) is
-  decomposed once per window. Fixed background only. Checked against a dense
+  applied by a second Woodbury step on `V0`, through the null fit of
+  `src/scan_random.h`; `M = Lw' V0^-1 Lw` (`Pr x Pr`) is reduced once per
+  window. Fixed background only. Checked against a dense
   REML with the nurse term in `test-gwas-local.R`.
 - **Tests:** a restricted LRT referred to the 50:50 mixture of 0 and
   chi-square(1), with `delta` held (`"fixed"`) or refitted (`"refit"`, which
@@ -451,7 +483,7 @@ out of user documentation.
 | `min_cooccurrence` | 3 (stanimal), 1 (REML) | for REML, three distinct contexts matched one in accuracy and coverage at twice the blocks |
 | stanimal `lkj_prior` | 1 (stanimal's own default is 2) | LKJ 2 shrank correlations, undercovered and understated integration more |
 | `spread` | `"mixture"` | averaging is overconfident by about `sqrt(c)` |
-| `weights` | `"none"` | inverse-variance was a wash |
+| `weights` | `"none"` | inverse-variance weighting showed no advantage over equal weights |
 | `assembly` | `"ls"` | guarantees a PSD `G`; no measured alternative is better on every metric |
 | asreml workers | 2, or 1 if asreml is already loaded | the licence allows two processes on one machine |
 | non-converged REML blocks | reported, not refitted | they are uncertified optima, as accurate as the rest; no refit helped |
@@ -773,8 +805,9 @@ true correlations, boundaries), and are reported in `fit$diagnostics`.
 
 ### Weights
 
-12 traits, seed 1: inverse-variance (median error 0.0894, q90 0.209) vs equal
-weights (0.0866, 0.213), a wash; equal weights stay the default.
+12 traits, seed 1: inverse-variance (median error 0.0894, q90 0.209) versus
+equal weights (0.0866, 0.213) performed comparably; equal weights remain the
+default.
 
 ### Shared eigendecomposition of A (`eigen_A_timing.R`)
 
@@ -852,10 +885,11 @@ with the effective-tests adjustment):
 | 100, 300 | same, shrunk E | 0.883 | 0.00025 / 0.00001 / 0 | 0.96 |
 | 100, 300 | multi-trait LMM, true G and E | 1.006 | 0.0116 / 0.0013 / 0.0001 | 0.99 |
 
-- **Shrinking E buys nothing.** At 30 traits both are calibrated; at 100
-  traits and 300 individuals both are very conservative (1% of the nominal
-  rate at 1e-2) while the truth is calibrated, so the loss is in `G`, which
-  is noise-dominated at that size (below).
+- **Shrinking `E` does not resolve conservatism at high `K / N`.** At 30
+  traits both are calibrated; at 100 traits and 300 individuals both are very
+  conservative (1% of the nominal rate at `1e-2`) while the true `G` and `E`
+  are calibrated, indicating that the conservatism stems from estimation noise
+  in `G` (below).
 - Power with the LKJ `G`: the joint test still leads in every pattern, by
   less for a single trait (30 traits, h = 0.25%: 0.87 against 0.675; 100
   traits, h = 0.1%: 0.66 against 0.38), and keeps its power at 100 traits
@@ -888,11 +922,49 @@ N = 300; Ledoit-Wolf intensity from the per-entry variance of
   2.2x (35 traits) to 3.9x (100 traits): the opposite of the strong-`G`
   case above ("Integration", 0.75-0.85). The intensity goes to 1 for
   every target, so "shrinkage" is replacement, and the phenotypic
-  correlations beat the assembled `G` on median and Frobenius error. That
-  is a statement about these data sizes, not a reason to report `P`.
+  correlations beat the assembled `G` on median and Frobenius error at these
+  sample sizes (though `P` remains a different estimand).
 - **No shrinkage option for now.** A useful one would need an intensity
   that is not overconservative for strong structure, and a check of what it
   does to the association tests at K close to N.
+
+### The compiled scans (measured 2026-12-30)
+
+Seconds on an Apple M1 Pro, one thread, R's reference BLAS. Each row is one
+simulated data set and one run, with several processes running at once, so read
+the ratios as approximate.
+
+| scan | R version | compiled |
+|---|---|---|
+| multi-trait, 100 traits | 5.4 | 0.29 |
+| single-trait, 100 traits | 5.2 | 0.30 |
+| dominance, 20 traits | 3.2 | 0.23 |
+| `gxe`, 20 traits | 1.2 | 0.07 |
+| permutations, 20 traits | 16.1 | 1.2 |
+| `fit_G_env()` fit, 4 traits | 13.9 | 4.8 |
+| haplotypes, 10 traits | 2.0 | 0.17 |
+| nurse term, 10 traits | 12.0 | 0.66 |
+| nurse term, single-trait | 7.2 | 0.25 |
+| `indri_gls()`, 10 traits | 9.9 | 0.69 |
+| windows, LRT | 6.5 | 0.51 |
+| windows, LRT with `"refit"` | 23.5 | 1.1 |
+| windows, score test | 5.6 | 0.49 |
+
+- p-values differ from the R version's by less than 1e-5 in log10 in all of
+  them. The differences come from the search for `delta`.
+- `indri_mgp()` with 500 individuals, 1000 loci and 50 traits: 100 permutations
+  take about 0.6 s instead of 10. The cross-validation did not change.
+- Mapping eQTLs for two groups of 100 traits, 10,000 SNPs, `fit_G()` included:
+
+| N | scan, R | scan, compiled | both groups, R | both groups, compiled |
+|---|---|---|---|---|
+| 1000 | 23 | 1.3 | 59 | 16 |
+| 2000 | 66 | 4 | 155 | 32 |
+
+  The fits now take most of the time. The type I error at 0.01 is 0.0064 to
+  0.0067, the same as before.
+- Threads, N = 2000, 100 traits, 10,000 SNPs: 3.2, 1.9, 1.2 and 1.1 s with 1, 2,
+  4 and 8.
 
 ### Genotype-by-environment tests (`gwas_gxe_calibration.R`, 2026-11-09)
 
@@ -912,10 +984,10 @@ covariance has no background GxE. Interaction test (`pvalues_gxe`):
 - Without background GxE the interaction tests are calibrated, and a
   residual variance that differs between the sexes does no harm here
   (balanced sexes, genotypes independent of sex).
-- **Unmodelled polygenic GxE inflates the interaction test** (lambda ~1.15,
-  3-6x the nominal rate at 1e-4), and the joint test less (lambda
-  1.06-1.08). The polygenic GxE is in the residual of the interaction: SNPs
-  that track relatedness pick it up, the classic GxE-GWAS problem.
+- **Unmodelled polygenic G×E inflates the interaction test** (`lambda` ~1.15,
+  3-6x nominal at `1e-4`), and inflates the joint test to a lesser degree
+  (`lambda` 1.06-1.08), because markers tagging relatedness absorb residual
+  background G×E variance.
 
 **With the environment-specific background** (`fit_G_env()` on each
 scenario's phenotypes, then `indri_gwas(fit = fit_env, gxe = "sex")`; same
@@ -1066,9 +1138,9 @@ clumps at FDR 5%, family-wise p < 0.05 / 523.
 | window LRT, five positions | 28 | 18 | 24 / 32 (15 / 16) |
 | window score, five positions | 29 | 20 | 24 / 32 (15 / 16) |
 
-The window LRT's -log10 p correlates 0.97 with the founder scan's along the
-genome: with six founders the variance-component test and the 5-df fixed
-test say the same thing. Null traits drawn from the fitted model (`G` on the
+The window LRT's `-log10 p` correlates at 0.97 with the founder scan's along the
+genome: with six founders, the variance-component test and the 5-df fixed
+test produce closely aligned results. Null traits drawn from the fitted model (`G` on the
 genome-wide kinship, nurse, `E`; no QTL), four draws:
 
 | kinship in the scan | test | rate 0.05 | rate 0.001 | family-wise peaks per draw |
@@ -1133,10 +1205,10 @@ F3 mice of `lgsm_f3` (standardised; sex, cohort and both litter sizes in
 | 320 | 97% | 0.61 | 0.54 | 0.25 / -0.01 | 0.998 |
 
 - Dimension 1 is general size (every trait positive, body weight largest).
-  Its `b` does not move with the components; its `a` does (correlation
-  0.41-1 with the 80-component one). Past 80-160 components `r2` keeps
-  rising while `r2_cv` falls: the overfitting the paper's Appendix B warns
-  about. Leave-one-out `r2` at 80: 0.32 / 0.16 / 0.05 / 0.10 for
+  Its `b` vector remains stable across component counts; its `a` vector varies (correlation
+  0.41-1 with the 80-component one). Past 80-160 components `r2` continues
+  rising while `r2_cv` declines, reflecting the overfitting described in the
+  paper's Appendix B. Leave-one-out `r2` at 80: 0.32 / 0.16 / 0.05 / 0.10 for
   dimensions 1-4.
 - Approaches i and iv found the same first two `b` (cosines >= 0.99);
   iii departed most (0.91), as the paper found.
@@ -1179,8 +1251,9 @@ abbreviations of the map are shared by two chromosomes.
    stanimal's imputation against REML on the same gapped data. A trait with
    many gaps is weakly estimated in every block it enters, and pair coverage
    does not see it.
-2. **The stanimal `lkj_prior` default on thin data.** LKJ 1 won on the
-   simulations and lost on ratones (above); a data-size rule may be needed.
+2. **The `stanimal` `lkj_prior` default on small samples.** LKJ(1) outperformed
+   LKJ(2) in simulations but exhibited poor mixing on the `ratones` dataset
+   (above); a sample-size-dependent rule may be warranted.
 3. **Large-N overhead.** With the decomposition shared, about 12 s per block
    remains at N = 4000, probably CmdStan reading the N x N `Q` as JSON per
    block. Measure before optimising.
@@ -1262,11 +1335,11 @@ Traps:
 - **Write stdout and data streams separately**: anything a remote command prints
   corrupts a `ssh host 'tar cf - ...' | tar xf -` transfer. Batch transfers into
   one connection; many connections can trip SSH rate limits.
-- **Results**: the summary tables listed in `.gitignore` are tracked,
-  everything else under `results/` is ignored. On a remote checkout, copy
-  them back and commit locally, then discard the remote copies before the
-  next fast-forward. A rename step must check its source exists, or a failed
-  run passes off an old file as new.
+- **Results**: summary tables listed in `.gitignore` are tracked; all other
+  files under `results/` are ignored. After remote runs, copy summary tables
+  back and commit locally, then discard remote copies before the next
+  fast-forward. Rename steps should verify that source files exist so a
+  failed run cannot silently retain a stale output file.
 
 ## Conventions
 

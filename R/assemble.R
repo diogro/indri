@@ -22,29 +22,29 @@ indri_inflate <- function(small, index, K, fill = NA_real_) {
   out
 }
 
-#' Average the subset estimates into one matrix
+#' Average subset estimates into a single matrix
 #'
-#' Every entry of the assembled matrix is a weighted mean over the subsets that
-#' contain both of its traits. With `weights = "none"` all subsets count
-#' equally, which is what LiMMBo does; `"inverse_variance"` weights each
-#' estimate by the inverse of its reported uncertainty. REML engines report a
-#' per-entry standard error; the stanimal engine reports posterior draws, whose
-#' per-entry variance supplies the weight.
+#' Each entry of the assembled matrix is a weighted mean across all subsets
+#' containing both corresponding traits. With `weights = "none"` (as in
+#' LiMMBo), all subsets receive equal weight. With
+#' `weights = "inverse_variance"`, each estimate is weighted by the inverse of
+#' its reported variance: squared standard errors for REML engines, or
+#' posterior variance across draws for `stanimal`.
 #'
-#' This is the averaging step, not the estimate: the average of overlapping
-#' blocks is generally not positive semi-definite. `indri_project_psd()` is what
-#' turns it into a covariance matrix.
+#' Because the average of overlapping subset matrices is generally indefinite,
+#' [indri_project_psd()] is used subsequently to obtain a valid positive
+#' semi-definite covariance matrix.
 #'
-#' @param blocks List of subset fits, each with a `G` matrix and optionally a
-#'   `se` matrix of the same shape.
-#' @param subsets Integer matrix of trait indices, one subset per row.
+#' @param blocks List of subset fits, each containing a `G` matrix and
+#'   optionally a `se` matrix of the same dimensions.
+#' @param subsets Integer matrix of trait indices with one subset per row.
 #' @param K Number of traits; inferred from `subsets` when `NULL`.
-#' @param weights `"none"` or `"inverse_variance"`. The latter needs each block
-#'   to carry a `se` matrix or a `draws` array (used for its per-entry variance
-#'   when `se` is absent); blocks that carry neither are treated as weight 1.
+#' @param weights `"none"` or `"inverse_variance"`. The latter requires each
+#'   block to provide a `se` matrix or a `draws` array (used when `se` is
+#'   absent); blocks lacking both receive weight 1.
 #'
-#' @return A list with `G` (the averaged matrix) and `counts` (how many subsets
-#'   contributed to each entry).
+#' @return A list containing `G` (the averaged matrix) and `counts` (the number
+#'   of subsets contributing to each entry).
 #'
 #' @examples
 #' # Two estimates of traits 1 and 2, plus blocks covering trait 3.
@@ -120,38 +120,40 @@ indri_assemble <- function(blocks, subsets, K = NULL,
 
 #' Assemble block draws into one array
 #'
-#' Combines the per-block draws (posterior draws, or the REML engines' normal
-#' draws) into a `K` by `K` by `D` array. [fit_G()] uses `"mixture"`; the
-#' default here is `"average"` only for backward compatibility. Either
-#' way the result carries block-level uncertainty through; it is **not** a
-#' posterior over the joint matrix, because subsets share traits and data and
-#' are therefore dependent. See `DEVELOPMENT.md` in the repository.
+#' Combines per-block draws (posterior draws from `stanimal`, or normal draws
+#' from REML sampling covariances) into a `K` by `K` by `D` array. [fit_G()]
+#' defaults to `"mixture"`; `"average"` remains the default here solely for
+#' backward compatibility. Because overlapping subsets share traits and
+#' individuals, the assembled array reflects block-level uncertainty rather
+#' than a joint posterior over the full matrix. See `DEVELOPMENT.md` in the
+#' repository for empirical coverage results.
 #'
-#' `method = "average"` averages draw `d` across every block that covers an
-#' entry, exactly as the means are averaged. Because the block chains are
-#' independent, this shrinks the spread of an entry covered `c` times by about
-#' `1 / sqrt(c)`, while the block estimates themselves, fitted to the same
-#' individuals, have nearly perfectly correlated errors: the band is too narrow
-#' and gets narrower the better a pair is covered.
+#' Under `method = "average"`, draw `d` is averaged across all blocks covering
+#' each entry. Because independent block draws have uncorrelated Monte Carlo
+#' variation while the underlying block estimates share the same data and
+#' therefore have correlated estimation errors, averaging shrinks interval
+#' widths by roughly `1 / sqrt(c)` for coverage count `c`, yielding
+#' under-covering intervals that narrow further as coverage increases.
 #'
-#' `method = "mixture"` instead takes each entry of draw `d` from one covering
-#' block chosen at random, so an entry's draws are a mixture of its block
-#' posteriors: the spread is the average within-block spread plus the spread
-#' between blocks. Entries are drawn independently of one another, so a mixed
-#' covariance draw need not be positive semi-definite; mix per-block
-#' correlation draws (pass them as `draws`) when correlations are the target.
+#' Under `method = "mixture"`, each entry of draw `d` is sampled from a single
+#' covering block chosen at random, producing a mixture of the covering block
+#' distributions whose variance equals the average within-block variance plus
+#' the between-block variance. Because entries are sampled independently, a
+#' single mixed covariance draw need not be positive semi-definite; pass
+#' per-block correlation draws to obtain correlation intervals bounded in
+#' `[-1, 1]`.
 #'
 #' @param draws List of `s` by `s` by `D` arrays, one per subset.
-#' @param subsets Integer matrix of trait indices, one subset per row.
-#' @param K Number of traits; inferred from `subsets` when `NULL`, which is only
-#'   right when the subsets happen to reach the last trait.
-#' @param method `"average"` or `"mixture"`; see Details. Use `"mixture"` for
-#'   intervals: `"average"` is overconfident.
-#' @param seed Optional seed for the block choice in `"mixture"`. The caller's
-#'   random state is left untouched.
+#' @param subsets Integer matrix of trait indices with one subset per row.
+#' @param K Number of traits; inferred from `subsets` when `NULL`, which is
+#'   accurate only if at least one subset contains the last trait.
+#' @param method `"average"` or `"mixture"`. Use `"mixture"` for interval
+#'   estimation, because `"average"` understates uncertainty.
+#' @param seed Optional seed for selecting blocks under `"mixture"`. The
+#'   caller's random state is restored afterwards.
 #'
-#' @return A `K` by `K` by `D` array. Entries no subset covers are 0 for
-#'   `"average"` and `NA` for `"mixture"`.
+#' @return A `K` by `K` by `D` array. Uncovered entries are `0` under
+#'   `"average"` and `NA` under `"mixture"`.
 #'
 #' @examples
 #' # Illustrative draws for the same two-trait subset from two block fits.

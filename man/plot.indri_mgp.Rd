@@ -12,14 +12,15 @@
 )
 }
 \arguments{
-\item{x}{An \code{indri_mgp} from \code{\link[=indri_mgp]{indri_mgp()}}.}
+\item{x}{An \code{indri_mgp} object returned by \code{\link[=indri_mgp]{indri_mgp()}}.}
 
-\item{type}{\code{"scree"} (the fraction of the association per dimension),
-\code{"phenotypic"} (the trait coefficients \code{b}, one panel per dimension in
-\code{dims}) or \code{"genetic"} (the SNP coefficients along the genome, additive
-and, with dominance, dominance, one panel per dimension).}
+\item{type}{\code{"scree"} (fraction of association per dimension),
+\code{"phenotypic"} (trait coefficients \code{b} faceted by dimension), or
+\code{"genetic"} (SNP coefficients along the genome, including dominance when
+present, faceted by dimension).}
 
-\item{dims}{Dimensions to show, for \code{"phenotypic"} and \code{"genetic"}.}
+\item{dims}{Integer vector of dimensions to plot for \code{"phenotypic"} and
+\code{"genetic"}.}
 
 \item{...}{Unused.}
 }
@@ -27,11 +28,12 @@ and, with dominance, dominance, one panel per dimension).}
 A \code{ggplot} object.
 }
 \description{
-Draws the dimensions of an \code{\link[=indri_mgp]{indri_mgp()}} fit with ggplot2 and returns a
-\code{ggplot} object to print, save or extend.
+Plots dimensions from an \code{\link[=indri_mgp]{indri_mgp()}} object using \code{ggplot2} and returns a
+\code{ggplot} object that can be printed, saved, or modified.
 }
 \details{
-The genetic plot places SNPs by \code{chrom} and a position from
-\code{snp_info} (\code{pos}, else \code{cM}, else \code{bp}, else the order within the
-chromosome), chromosomes end to end; without \code{chrom}, in column order.
+When \code{snp_info} contains \code{chrom}, the genetic plot orders
+chromosomes end to end using \code{pos}, \code{cM}, \code{bp}, or within-chromosome order
+(whichever is available first); otherwise SNPs are plotted in column
+order.
 }

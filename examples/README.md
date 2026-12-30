@@ -9,75 +9,79 @@ R CMD INSTALL .
 Rscript examples/six_traits.R
 ```
 
-Scripts that fork or run in parallel need BLAS and OpenMP limited to one
-thread before R starts (`OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-MKL_NUM_THREADS=1 Rscript ...`); a multithreaded BLAS otherwise starts
-hundreds of threads per worker. Scripts with settings document them in their
-header as `INDRI_*` environment variables; the main ones are below. `*_CORES` is a process budget for
-`fit_G()`, not a worker count.
+Scripts that fork or run in parallel require BLAS and OpenMP thread limits to
+be set before R starts (`OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+MKL_NUM_THREADS=1 Rscript ...`), preventing each worker from spawning hundreds
+of threads. Configurable scripts document `INDRI_*` environment variables in
+their headers; the table below lists the main options. `*_CORES` sets the
+total process budget passed to `fit_G()`.
 
-| script | what it does | settings |
+| script | description | settings |
 |---|---|---|
-| `six_traits.R` | the whole pipeline on six traits against a known G: coverage, per-pair correlations, variances, a plot. About three minutes | none |
-| `gwas.R` | a genome scan on simulated sibs: `fit_G()` (sommer) for G and E, then `indri_gwas()` multi-trait, single-trait and with dominance, on four planted SNPs; calibration, permutations, and Manhattan/QQ plots from `plot()`. Under a minute | `INDRI_GWAS_CORES`, `_SEED` |
-| `gwas_calibration.R` | null scans of simulated sibs: genomic inflation and type-I error of every test, with indri's G and E and the truth | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_CORES` |
-| `gwas_power.R` | power of the multi-trait test against single-trait tests, by the pattern of a SNP's effects across traits, and of the dominance test | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_REPS`, `_H`, `_CORES` |
-| `gwas_random_calibration.R` | scans with a litter effect (each litter one full-sib family, families related across a two-generation pedigree): the litter ignored, as fixed dummies, or as a random effect (`random =`); type-I error, genomic inflation, QTL power and the estimated G of each. About 3 minutes per seed | `INDRI_GWAS_RANDOM_SEEDS`, `_N_FAM`, `_SIZE`, `_M`, `_QTL` |
-| `local_vc_study.R` | window variance-component scans (`indri_gwas_local()`): type-I error, and power against the SNP scan at genome-wide thresholds, for a multi-allelic or two-class QTL in a population descended from few founders. About 20 s per seed and scenario | `INDRI_LOCAL_REPS`, `_N`, `_F`, `_M`, `_GEN`, `_NE`, `_WINDOW`, `_STEP`, `_H`, `_REFIT`, `_CORES`, `_TAG` |
-| `gwas_gxe_calibration.R` | null genotype-by-sex scans when the background has GxE the scan does not model (residual variance or polygenic effects differing by sex) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_G`, `_CORES` |
-| `shrinkage_G.R` | Schafer-Strimmer shrinkage of the assembled genetic correlations towards zero, the phenotypic correlations or their mean, scored against the truth (error, strongest correlations, integration) | `INDRI_SHRINK_K`, `_N_FAM`, `_SEEDS`, `_G`, `_CORES` |
-| `ratones_G.R` | real data: the ratones mice shipped with stanimal (329 mice, 35 skull traits, pedigree), G against P | `INDRI_RATONES_ENGINE`, `_CORES`, `_ITER`, `_CHAINS`, `_SEED`, `_TAG` |
-| `compare_engines.R` | one simulated dataset on stanimal, sommer and asreml, against the truth and each other | `INDRI_ENGINE_K`, `_CORES`, `_CORES_SOMMER`, `_CORES_ASREML`, `_S*`, `_SOMMER`, `_ASREML` |
-| `engine_reml.R` | the built-in REML engine against sommer on the same data and subsets: time, uncertified blocks, agreement, error and interval width. Under a minute per seed | `INDRI_REML_K`, `_N`, `_H2`, `_LEVELS`, `_GAPS`, `_SEEDS` |
-| [`gwas_engines.R`](gwas_engines.R) | the reml and stanimal engines for mapping: accuracy of `G`, calibration and power of the scan (behind the default engine) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_REPS`, `_H`, `_G`, `_TAG`, `_CORES` |
+| `six_traits.R` | full pipeline on six simulated traits with known `G`: coverage, pairwise correlations, variances, and plot (~3 min) | none |
+| `gwas.R` | simulated sibship scan using `fit_G()` (`sommer`) for `G` and `E`, followed by multi-trait, single-trait, and dominance scans on four simulated causal SNPs, permutations, and Manhattan/QQ plots (<1 min) | `INDRI_GWAS_CORES`, `_SEED` |
+| `gwas_calibration.R` | null scans of simulated sibships comparing genomic inflation and type-I error across tests using estimated versus true `G` and `E` | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_CORES` |
+| `gwas_power.R` | power comparison of multi-trait, single-trait, and dominance tests across effect patterns | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_REPS`, `_H`, `_CORES` |
+| `gwas_random_calibration.R` | litter-effect benchmark (each litter is one full-sib family in a two-generation pedigree) comparing ignored, fixed-dummy, and random-effect litter models on type-I error, inflation, QTL power, and estimated `G` (~3 min per seed) | `INDRI_GWAS_RANDOM_SEEDS`, `_N_FAM`, `_SIZE`, `_M`, `_QTL` |
+| `local_vc_study.R` | window variance-component scans (`indri_gwas_local()`): type-I error and power relative to SNP scans at matched genome-wide thresholds for multi-allelic and biallelic QTLs (~20 s per seed and scenario) | `INDRI_LOCAL_REPS`, `_N`, `_F`, `_M`, `_GEN`, `_NE`, `_WINDOW`, `_STEP`, `_H`, `_REFIT`, `_CORES`, `_TAG` |
+| `gwas_gxe_calibration.R` | null genotype-by-sex scans under unmodelled background G×E (heteroscedastic residuals or polygenic G×E) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_G`, `_CORES` |
+| `shrinkage_G.R` | evaluates Schafer-Strimmer shrinkage of assembled genetic correlations toward zero, phenotypic correlations, or the mean correlation | `INDRI_SHRINK_K`, `_N_FAM`, `_SEEDS`, `_G`, `_CORES` |
+| `ratones_G.R` | real-data analysis of `ratones` mice shipped with `stanimal` (329 mice, 35 skull traits, pedigree), comparing `G` against `P` | `INDRI_RATONES_ENGINE`, `_CORES`, `_ITER`, `_CHAINS`, `_SEED`, `_TAG` |
+| `compare_engines.R` | compares `stanimal`, `sommer`, and `asreml` on a single simulated dataset against truth and each other | `INDRI_ENGINE_K`, `_CORES`, `_CORES_SOMMER`, `_CORES_ASREML`, `_S*`, `_SOMMER`, `_ASREML` |
+| `engine_reml.R` | compares the built-in REML engine with `sommer` on identical data and subsets (runtime, uncertified blocks, agreement, error, interval width; <1 min per seed) | `INDRI_REML_K`, `_N`, `_H2`, `_LEVELS`, `_GAPS`, `_SEEDS` |
+| [`gwas_engines.R`](gwas_engines.R) | compares `reml` and `stanimal` for association mapping (`G` accuracy, scan calibration, and power) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_REPS`, `_H`, `_G`, `_TAG`, `_CORES` |
 
-The studies used to choose indri's defaults (validation against the full
-model, uncertainty coverage, block sizes, REML convergence, eigendecomposition
-timing) are no longer here; their results are in [DEVELOPMENT.md](../DEVELOPMENT.md)
-and the scripts in git history at `7b67eab`.
+Earlier benchmark scripts used to select package defaults (validation against
+the full model, uncertainty coverage, block sizes, REML convergence, and
+eigendecomposition timing) have been removed; their summaries remain in
+[DEVELOPMENT.md](../DEVELOPMENT.md) and the scripts are preserved in git
+history at `7b67eab`.
 
 ## Reading `six_traits.R`
 
-- **Pair coverage**: every trait pair is estimated in several distinct subsets.
-  A pair no subset covers has no estimate, which is why `indri_subsets()` is
-  built around coverage rather than random subsets.
-- **The correlations** track the truth in sign and magnitude, sitting slightly
-  closer to zero: the block fits carry a prior on the correlations, and at a
-  few hundred individuals some shrinkage remains.
-- **`min eigenvalue of G`** is positive: the average of overlapping blocks is
-  not a covariance matrix, and `indri_project_psd()` makes it one.
-- **The genetic variances**: `fit$G` is in the units of the traits, so its
-  diagonal compares directly with the true variances.
+- **Pair coverage:** every trait pair appears in multiple distinct subsets.
+  `indri_subsets()` constructs subsets deterministically around pair coverage
+  rather than random sampling so no pair is left unestimated.
+- **Correlations:** estimates track true correlations in sign and magnitude,
+  with slight shrinkage toward zero due to the block correlation prior at
+  moderate sample sizes.
+- **Minimum eigenvalue of `G`:** remains non-negative after
+  `indri_project_psd()` projects the generally indefinite block average onto
+  the positive semi-definite cone.
+- **Genetic variances:** because `fit$G` is returned in the units of `Y`, its
+  diagonal is directly comparable with the simulated variances.
 
 ## Reading `gwas.R`
 
-- **`delta` near 1** says the `G` and `E` from `fit_G()` describe the data
-  being scanned. The scan re-fits this one ratio under the null, so a `G` and
-  `E` off in scale would still give a calibrated test, but a value far from 1
-  is worth a look.
-- **Genomic inflation near 1** on the null SNPs: the tests are calibrated
-  with relatives in the sample, because `A` is in the model.
-- **Each test has its SNP.** The joint test is strongest for small effects on
-  many traits, especially against their correlation (`rs_pleio`); the
-  single-trait tests for a large effect on one trait (`rs_one`, where the
-  joint test spends 10 degrees of freedom); the dominance test for an effect
-  the additive coding cannot see (`rs_dom`).
-- **Dominance needs all three genotypes in numbers.** At low allele frequency
-  the minor homozygote is rare, the dominance and additive codings are nearly
-  collinear, and both effects become noisy.
+- **Null variance ratio (`delta`):** values near 1 indicate that `G` and `E`
+  from `fit_G()` match the scanned data. Because `delta` is re-estimated under
+  the null, scale offsets leave the test calibrated, though values far from 1
+  indicate a mismatch worth inspecting.
+- **Genomic inflation:** values near 1 on null SNPs confirm that including `A`
+  accounts for relatedness in the sample.
+- **Test specificity:** the multi-trait joint test is strongest for pleiotropic
+  effects across multiple traits, especially when effects oppose the trait
+  correlations (`rs_pleio`); single-trait tests are stronger for a large
+  effect restricted to one trait (`rs_one`), where the joint test spends 10
+  degrees of freedom; the dominance test detects overdominant effects missed
+  by additive coding (`rs_dom`).
+- **Dominance estimability:** low minor allele frequencies yield rare minor
+  homozygotes, making additive and dominance codings nearly collinear and
+  inflating estimation variance.
 
-## Making a fit faster or slower
+## Adjusting runtime
 
 ```r
-# fewer subsets, quicker, noisier: each pair in at least one subset
+# Fewer subsets (faster, noisier): cover each pair in at least one subset.
 fit_G(Y, A = A, min_cooccurrence = 1L, ...)
 
-# a REML engine instead of the sampler, much faster at large N
+# Use a REML engine instead of the Bayesian sampler for faster fits at large N.
 fit_G(Y, A = A, engine = "sommer", cores = 8)
 
-# parallel blocks; for stanimal, one chain per block lets cores go to blocks
+# Run blocks in parallel; for stanimal, one chain per block allocates cores across blocks.
 fit_G(Y, A = A, cores = 16, engine_args = list(chains = 1, refresh = 0))
 ```
 
-The block fits are the cost. `cores` at the `fit_G()` level is shared between
-blocks and, for stanimal, the chains inside each block.
+Runtime is dominated by the subset fits. `cores` in `fit_G()` sets the total
+process budget shared across concurrent blocks and, for `stanimal`, concurrent
+chains within each block.

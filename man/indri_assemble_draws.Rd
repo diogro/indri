@@ -15,43 +15,45 @@ indri_assemble_draws(
 \arguments{
 \item{draws}{List of \code{s} by \code{s} by \code{D} arrays, one per subset.}
 
-\item{subsets}{Integer matrix of trait indices, one subset per row.}
+\item{subsets}{Integer matrix of trait indices with one subset per row.}
 
-\item{K}{Number of traits; inferred from \code{subsets} when \code{NULL}, which is only
-right when the subsets happen to reach the last trait.}
+\item{K}{Number of traits; inferred from \code{subsets} when \code{NULL}, which is
+accurate only if at least one subset contains the last trait.}
 
-\item{method}{\code{"average"} or \code{"mixture"}; see Details. Use \code{"mixture"} for
-intervals: \code{"average"} is overconfident.}
+\item{method}{\code{"average"} or \code{"mixture"}. Use \code{"mixture"} for interval
+estimation, because \code{"average"} understates uncertainty.}
 
-\item{seed}{Optional seed for the block choice in \code{"mixture"}. The caller's
-random state is left untouched.}
+\item{seed}{Optional seed for selecting blocks under \code{"mixture"}. The
+caller's random state is restored afterwards.}
 }
 \value{
-A \code{K} by \code{K} by \code{D} array. Entries no subset covers are 0 for
-\code{"average"} and \code{NA} for \code{"mixture"}.
+A \code{K} by \code{K} by \code{D} array. Uncovered entries are \code{0} under
+\code{"average"} and \code{NA} under \code{"mixture"}.
 }
 \description{
-Combines the per-block draws (posterior draws, or the REML engines' normal
-draws) into a \code{K} by \code{K} by \code{D} array. \code{\link[=fit_G]{fit_G()}} uses \code{"mixture"}; the
-default here is \code{"average"} only for backward compatibility. Either
-way the result carries block-level uncertainty through; it is \strong{not} a
-posterior over the joint matrix, because subsets share traits and data and
-are therefore dependent. See \code{DEVELOPMENT.md} in the repository.
+Combines per-block draws (posterior draws from \code{stanimal}, or normal draws
+from REML sampling covariances) into a \code{K} by \code{K} by \code{D} array. \code{\link[=fit_G]{fit_G()}}
+defaults to \code{"mixture"}; \code{"average"} remains the default here solely for
+backward compatibility. Because overlapping subsets share traits and
+individuals, the assembled array reflects block-level uncertainty rather
+than a joint posterior over the full matrix. See \code{DEVELOPMENT.md} in the
+repository for empirical coverage results.
 }
 \details{
-\code{method = "average"} averages draw \code{d} across every block that covers an
-entry, exactly as the means are averaged. Because the block chains are
-independent, this shrinks the spread of an entry covered \code{c} times by about
-\code{1 / sqrt(c)}, while the block estimates themselves, fitted to the same
-individuals, have nearly perfectly correlated errors: the band is too narrow
-and gets narrower the better a pair is covered.
+Under \code{method = "average"}, draw \code{d} is averaged across all blocks covering
+each entry. Because independent block draws have uncorrelated Monte Carlo
+variation while the underlying block estimates share the same data and
+therefore have correlated estimation errors, averaging shrinks interval
+widths by roughly \code{1 / sqrt(c)} for coverage count \code{c}, yielding
+under-covering intervals that narrow further as coverage increases.
 
-\code{method = "mixture"} instead takes each entry of draw \code{d} from one covering
-block chosen at random, so an entry's draws are a mixture of its block
-posteriors: the spread is the average within-block spread plus the spread
-between blocks. Entries are drawn independently of one another, so a mixed
-covariance draw need not be positive semi-definite; mix per-block
-correlation draws (pass them as \code{draws}) when correlations are the target.
+Under \code{method = "mixture"}, each entry of draw \code{d} is sampled from a single
+covering block chosen at random, producing a mixture of the covering block
+distributions whose variance equals the average within-block variance plus
+the between-block variance. Because entries are sampled independently, a
+single mixed covariance draw need not be positive semi-definite; pass
+per-block correlation draws to obtain correlation intervals bounded in
+\verb{[-1, 1]}.
 }
 \examples{
 # Illustrative draws for the same two-trait subset from two block fits.

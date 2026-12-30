@@ -5,9 +5,9 @@
 \alias{lgsm_pedigree}
 \title{LG/SM F3 intercross: pedigree}
 \format{
-A data frame: \code{ID}, \code{Sire}, \code{Dam} (\code{NA} for the 391 F2
-founders), \code{generation} (\code{"F2"} or \code{"F3"}) and \code{sire_inferred} (the four
-sires found from the markers; see \link{lgsm_f3}).
+A data frame with columns \code{ID}, \code{Sire}, \code{Dam} (\code{NA} for the 391 F2
+founders), \code{generation} (\code{"F2"} or \code{"F3"}), and \code{sire_inferred} (flagging
+the four sires inferred from markers; see \link{lgsm_f3}).
 }
 \source{
 Built by \code{data-raw/lgsm.R} from \link{lgsm_f3}.
@@ -16,9 +16,10 @@ Built by \code{data-raw/lgsm.R} from \link{lgsm_f3}.
 lgsm_pedigree
 }
 \description{
-The F3 mice of \link{lgsm_f3} and their F2 parents. The P strains are fully
-inbred and the F1 all heterozygous, so the F2 are unrelated founders and
-have no recorded parents.
+Pedigree linking the F3 mice of \link{lgsm_f3} to their F2 parents. Because the
+parental strains are fully inbred and F1 individuals are uniformly
+heterozygous, the F2 generation is treated as unrelated founders with no
+recorded parents.
 }
 \seealso{
 \link{lgsm_A}

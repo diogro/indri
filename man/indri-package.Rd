@@ -6,10 +6,11 @@
 \alias{indri-package}
 \title{indri: scalable additive genetic covariance estimation}
 \description{
-Fits a multivariate animal model on many small trait subsets and reassembles
-the subset estimates into one positive semi-definite additive genetic
-covariance matrix. Start with \code{\link[=fit_G]{fit_G()}}; \code{DEVELOPMENT.md} in the repository
-describes the estimator, the engine contract and the defaults.
+Fits a multivariate animal model on overlapping trait subsets and reassembles
+the subset estimates into a single positive semi-definite additive genetic
+covariance matrix. See \code{\link[=fit_G]{fit_G()}} for the main interface and
+\code{DEVELOPMENT.md} in the repository for details on the estimator, engine
+contract, and default settings.
 }
 \references{
 Meyer, H. V., Casale, F. P., Stegle, O., and Birney, E. (2018). LiMMBo:

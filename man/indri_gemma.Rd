@@ -21,70 +21,69 @@ indri_gemma(
 )
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits, with no missing values.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.}
 
-\item{genotypes}{Numeric matrix, individuals by SNPs: dosages (0 to 2) of
-the allele the effects refer to. GEMMA replaces missing values by the
-SNP's mean.}
+\item{genotypes}{Numeric matrix of SNP dosages (0 to 2, individuals by SNPs)
+counting the effect allele. GEMMA imputes missing values with the SNP
+mean.}
 
-\item{A}{Relationship matrix of the individuals (in the row order of \code{Y}),
-or, with \code{loco = TRUE}, a list of them named by chromosome. \code{NULL} (the
-default) computes GEMMA's centred genomic relationship matrix from
-\code{genotypes}, \eqn{Z Z' / M} with each SNP centred on its mean (\verb{-gk 1});
-with \code{loco = TRUE}, one per chromosome from the SNPs on the other
-chromosomes.}
+\item{A}{Relationship matrix of the individuals ordered to match \code{Y}, or a
+chromosome-named list of matrices when \code{loco = TRUE}. When \code{NULL}, GEMMA's
+centred genomic relationship matrix (\verb{-gk 1}, \eqn{Z Z' / M}) is computed
+from \code{genotypes} (or one per chromosome excluding that chromosome's SNPs
+when \code{loco = TRUE}).}
 
-\item{X}{Fixed-effects design with full column rank, including the
-intercept (GEMMA adds none when covariates are given); defaults to an
-intercept.}
+\item{X}{Full-rank fixed-effects design matrix including an intercept
+(GEMMA omits an automatic intercept when covariates are supplied); defaults
+to an intercept.}
 
-\item{snp_info}{Data frame with one row per column of \code{genotypes} and
-columns \code{snp}, \code{chrom} and \code{pos}; required for \code{loco = TRUE}.}
+\item{snp_info}{Data frame with one row per column of \code{genotypes} containing
+\code{snp}, \code{chrom}, and \code{pos}; required when \code{loco = TRUE}.}
 
-\item{mode}{\code{"multi_trait"} for GEMMA's multivariate LMM (one joint test of
-all traits per SNP), \code{"single_trait"} for a univariate LMM per trait.}
+\item{mode}{\code{"multi_trait"} for GEMMA's multivariate LMM (one joint test per
+SNP across all traits), or \code{"single_trait"} for univariate LMMs per trait.}
 
-\item{test}{GEMMA's test: \code{"wald"} (\verb{-lmm 1}), \code{"lrt"} (\verb{-lmm 2}) or
-\code{"score"} (\verb{-lmm 3}).}
+\item{test}{GEMMA test statistic: \code{"wald"} (\verb{-lmm 1}), \code{"lrt"} (\verb{-lmm 2}),
+or \code{"score"} (\verb{-lmm 3}).}
 
-\item{loco}{If \code{TRUE}, test the SNPs of each chromosome with a relationship
-matrix that leaves that chromosome out.}
+\item{loco}{Logical; if \code{TRUE}, tests each chromosome using a relationship
+matrix constructed without that chromosome's SNPs.}
 
-\item{maf, miss}{GEMMA's SNP filters: minimum minor allele frequency and
-maximum missingness. SNPs that fail them get \code{NA}.}
+\item{maf, miss}{GEMMA's minimum minor allele frequency and maximum
+missingness thresholds. Filtered SNPs return \code{NA}.}
 
-\item{gemma}{Path to the GEMMA executable; by default
-\code{getOption("indri.gemma")}, then \code{gemma} on the PATH.}
+\item{gemma}{Path to the GEMMA executable; defaults to
+\code{getOption("indri.gemma")}, then \code{gemma} on \code{PATH}.}
 
-\item{cores}{Number of GEMMA runs at a time (forked; one on Windows).}
+\item{cores}{Number of concurrent GEMMA runs (forked; forced to 1 on
+Windows).}
 
-\item{keep_dir}{Directory in which to keep GEMMA's input and output files,
-one subdirectory per run; by default they are written to a temporary
-directory and removed.}
+\item{keep_dir}{Optional directory to retain GEMMA input and output files
+(one subdirectory per run); by default temporary directories are removed
+after reading.}
 }
 \value{
-An object of class \code{indri_gwas}, as from \code{\link[=indri_gwas]{indri_gwas()}}: \code{pvalues}
-(a vector over SNPs, or SNPs by traits), \code{a} (the effects, SNPs by traits,
-in the units of \code{Y} per copy of the allele \code{genotypes} counts),
-\code{snp_info}, \code{mode}, \code{model} (\code{"lmm"}), \code{traits}, \code{n_individuals} and
-\code{call}; and from GEMMA, \code{engine = "gemma"}, \code{test}, \code{se} (standard errors
-of \code{a}) and \code{null}, GEMMA's REML estimates of the genetic (\code{Vg}) and
-residual (\code{Ve}) covariances under the null model, one per run.
+An object of class \code{indri_gwas} containing \code{pvalues} (vector over
+SNPs, or matrix of SNPs by traits), \code{a} (effects in the units of \code{Y} per
+copy of the counted allele), \code{snp_info}, \code{mode}, \code{model} (\code{"lmm"}),
+\code{traits}, \code{n_individuals}, \code{call}, \code{engine = "gemma"}, \code{test}, \code{se}
+(standard errors of \code{a}), and \code{null} (list of GEMMA's null-model REML
+estimates \code{Vg} and \code{Ve} per run).
 }
 \description{
-Runs the linear mixed model association tests of GEMMA (Zhou and Stephens
-2012, 2014) from R and returns them as an \code{indri_gwas} scan, so that the
-\code{plot()}, \code{summary()} and \code{\link[=indri_locus_G]{indri_locus_G()}} methods work on its results as
-on those of \code{\link[=indri_gwas]{indri_gwas()}}. GEMMA fits the genetic and residual covariances
-itself, by REML under the null model, for each relationship matrix; no
-\code{\link[=fit_G]{fit_G()}} is needed.
+Calls GEMMA's linear mixed-model association tests (Zhou and Stephens 2012,
+2014) from R and returns the output as an \code{indri_gwas} object compatible
+with \code{plot()}, \code{summary()}, and \code{\link[=indri_locus_G]{indri_locus_G()}}. GEMMA estimates the
+genetic and residual covariances internally by REML under the null model for
+each relationship matrix, so no prior \code{\link[=fit_G]{fit_G()}} call is needed.
 }
 \details{
-Each run (one per chromosome with \code{loco = TRUE}, one per trait in
-single-trait mode) writes its own BIMBAM files to its own directory, so runs
-in parallel cannot read each other's results. Effects are per copy of the
-allele that \code{genotypes} counts: the BIMBAM files list it as GEMMA's effect
-allele.
+Each run (one per chromosome under \code{loco = TRUE}, or one per trait in
+single-trait mode) writes BIMBAM input and output files into an isolated
+subdirectory so parallel runs do not collide. Effects correspond to one copy
+of the allele counted in \code{genotypes}, which is designated as the effect
+allele in the BIMBAM files.
 }
 \references{
 Zhou X, Stephens M (2012) Genome-wide efficient mixed-model

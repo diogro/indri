@@ -20,58 +20,64 @@ indri_gwas_haplotypes(
   baseline = NULL,
   chunk_size = 500L,
   random = NULL,
-  random_cov = NULL
+  random_cov = NULL,
+  cores = 1L
 )
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits, with no missing values.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.}
 
-\item{haplotypes}{Numeric array, individuals by founders by positions, of
-founder dosages (each individual's dosages sum to 2 at every position).
-The founder and position names are carried into the results.}
+\item{haplotypes}{Numeric array of founder dosages with dimensions
+individuals by founders by positions (dosages per individual sum to 2 at
+each position). Founder and position names are carried into the output.}
 
-\item{fit, G, E, A, X, mode, model, single_trait_variance, delta, random, random_cov}{As for \code{\link[=indri_gwas]{indri_gwas()}}; with \code{random}, see its Extra random effects
-section (a litter or nurse term, for instance).}
+\item{fit, G, E, A, X, mode, model, single_trait_variance, delta, random, random_cov}{As for \code{\link[=indri_gwas]{indri_gwas()}}. When using \code{random}, see the Extra random effects
+section of \code{\link[=indri_gwas]{indri_gwas()}}.}
 
 \item{snp_info}{Optional data frame with one row per position (for example
-\code{snp}, \code{chrom}, \code{pos}), carried into the results.}
+\code{snp}, \code{chrom}, \code{pos}), carried into the output object.}
 
-\item{baseline}{Founder whose dosage is left out of the model (dosages sum
-to 2, so one is redundant with the intercept); by default the founder with
-the largest mean dosage. Effects are reported for every founder, centred
-on their mean, so the choice does not change them or the test.}
+\item{baseline}{Founder whose dosage is omitted from the design matrix
+because dosages sum to 2 and are therefore collinear with the intercept;
+defaults to the founder with the highest mean dosage. Returned effects are
+centred on the unweighted founder mean and are therefore invariant to this
+choice.}
 
-\item{chunk_size}{Number of positions rotated at a time.}
+\item{chunk_size}{Number of positions rotated per batch.}
+
+\item{cores}{Number of threads. Results are independent of \code{cores}.}
 }
 \value{
-An object of class \code{indri_gwas}, so that \code{plot()}, \code{summary()} and
-\code{as.data.frame()} work on it: \code{pvalues} (a vector over positions, or
-positions by traits), \code{effects} (positions by founders by traits: founder
-effects on each trait, in the units of \code{Y} per copy of the founder's
-haplotype, centred on the mean founder), \code{a} (positions by traits: the
-spread of the founder effects, largest minus smallest), \code{df} (degrees of
-freedom of each test), \code{delta}, \code{snp_info}, \code{mode}, \code{model}, \code{founders},
-\code{baseline}, \code{traits}, \code{n_individuals}, \code{haplotypes = TRUE} and \code{call},
-and with \code{random}, \code{random_terms}.
+An object of class \code{indri_gwas} compatible with \code{plot()},
+\code{summary()}, and \code{as.data.frame()}, containing \code{pvalues} (vector over
+positions, or matrix of positions by traits), \code{effects} (positions by
+founders by traits, in the units of \code{Y} per copy of each founder's
+haplotype, centred on the founder mean), \code{a} (positions by traits, giving
+the range of founder effects), \code{df} (degrees of freedom per test),
+\code{delta}, \code{snp_info}, \code{mode}, \code{model}, \code{founders}, \code{baseline}, \code{traits},
+\code{n_individuals}, \code{haplotypes = TRUE}, \code{call}, and (when \code{random} is set)
+\code{random_terms}.
 }
 \description{
-Tests each position for an association between the traits in \code{Y} and the
-founder haplotypes of the individuals (multi-parent crosses: advanced
-intercrosses, the Diversity Outbred, MAGIC, heterogeneous stocks), in the
-same linear mixed models as \code{\link[=indri_gwas]{indri_gwas()}}. At each position the dosages of
-the founders (expected copies of each founder's haplotype, for example
-from \code{qtl2::genoprob_to_alleleprob()} times 2) enter together, so the test
-has \code{F - 1} degrees of freedom per trait for \code{F} founders.
+Tests each genomic position for association between the traits in \code{Y} and
+founder haplotype dosages in multi-parent crosses (such as advanced
+intercrosses, Diversity Outbred, MAGIC, or heterogeneous stocks) using the
+same linear mixed models as \code{\link[=indri_gwas]{indri_gwas()}}. At each position, all founder
+dosages (expected copies of each founder's haplotype, such as
+\code{2 * qtl2::genoprob_to_alleleprob()}) enter jointly, giving \code{F - 1} degrees
+of freedom per trait for \code{F} founders.
 }
 \details{
-The model is that of \code{\link[=indri_gwas]{indri_gwas()}} with the single dosage replaced by the
-\code{F - 1} founder dosages: for the multi-trait LMM,
-\verb{vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))}, and a
-likelihood-ratio test of \code{Beta = 0} with \code{P (F - 1)} degrees of freedom.
-The variance ratio \code{delta} is fitted once under the null by REML and held
-fixed, as in \code{\link[=indri_gwas]{indri_gwas()}}. A position where the founder dosages are
-collinear in some rotated column (a founder absent, or two founders never
-told apart) gets \code{NA}.
+This function uses the same mixed-model formulation as \code{\link[=indri_gwas]{indri_gwas()}},
+replacing the single SNP dosage with the \code{F - 1} founder dosages: in the
+multi-trait LMM,
+\verb{vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))}, tested
+via a likelihood-ratio test of \code{Beta = 0} with \code{P (F - 1)} degrees of
+freedom. The null variance ratio \code{delta} is estimated once by REML and held
+fixed across positions. Positions with collinear rotated founder columns
+(for example, an absent founder or indistinguishable founder pairs) return
+\code{NA}.
 }
 \seealso{
 \code{\link[=indri_gwas]{indri_gwas()}} for SNP scans, \code{\link[=indri_locus_G]{indri_locus_G()}}.

@@ -5,18 +5,18 @@
 \alias{lgsm_f3}
 \title{LG/SM F3 intercross: phenotypes}
 \format{
-A data frame with one row per mouse, in this column order:
+A data frame with one row per mouse:
 \describe{
-\item{ID}{mouse identifier; matches the row names of the \link{lgsm_genotypes} matrices and of \link{lgsm_A} (as character).}
+\item{ID}{mouse identifier matching row names of \link{lgsm_genotypes} matrices and \link{lgsm_A} (as character).}
 \item{FAMILY}{full-sib family.}
-\item{Sire}{father (an F2 mouse, genotyped in \link{lgsm_genotypes}); four missing in the source were inferred from the markers, see \code{sire_inferred}.}
+\item{Sire}{father (an F2 mouse genotyped in \link{lgsm_genotypes}); four missing entries were inferred from marker genotypes (see \code{sire_inferred}).}
 \item{Dam}{mother (an F2 mouse).}
-\item{NURSE}{the dam that reared the mouse (pups were cross-fostered, see \code{xfostpair}).}
+\item{NURSE}{dam that reared the mouse (see \code{xfostpair} for cross-fostering).}
 \item{SEX}{\code{"F"} or \code{"M"}.}
 \item{LSB}{litter size at birth.}
 \item{LSW}{litter size at weaning.}
 \item{COHORT}{rearing cohort.}
-\item{xfostpair}{cross-fostering indicator, as in the source.}
+\item{xfostpair}{cross-fostering indicator from the source file.}
 \item{growth12}{weight gain from week 1 to week 2, \code{WEEK2 - WEEK1} (growth).}
 \item{growth23}{weight gain from week 2 to week 3, \code{WEEK3 - WEEK2} (growth).}
 \item{growth34}{weight gain from week 3 to week 4, \code{WEEK4 - WEEK3} (growth).}
@@ -36,22 +36,22 @@ A data frame with one row per mouse, in this column order:
 \item{WEEK8}{body weight at week 8 (weight).}
 \item{WEEK9}{body weight at week 9 (weight).}
 \item{WEEK10}{body weight at week 10 (weight).}
-\item{FATPAD}{fat pad weight at necropsy (necropsy); a few missing.}
-\item{HEART}{heart weight at necropsy (necropsy); a few missing.}
-\item{KIDNEY}{kidney weight at necropsy (necropsy); a few missing.}
-\item{SPLEEN}{spleen weight at necropsy (necropsy); a few missing.}
-\item{LIVER}{liver weight at necropsy (necropsy); a few missing.}
-\item{area1}{mandible area 1 (area); \code{NA} for the 95 mice without areas.}
-\item{area2}{mandible area 2 (area); \code{NA} for the 95 mice without areas.}
-\item{area3}{mandible area 3 (area); \code{NA} for the 95 mice without areas.}
-\item{area4}{mandible area 4 (area); \code{NA} for the 95 mice without areas.}
-\item{area5}{mandible area 5 (area); \code{NA} for the 95 mice without areas.}
-\item{area6}{mandible area 6 (area); \code{NA} for the 95 mice without areas.}
-\item{area7}{mandible area 7 (area); \code{NA} for the 95 mice without areas.}
-\item{sire_inferred}{\code{TRUE} for the four mice whose sire is missing in the source and was found by Mendelian exclusion: 1133, 1139 and 1140 (family 199, dam 135) are sired by 165, and 1109 (dam 207) by 229. Each inferred sire is consistent with the offspring and dam at every marker; the next best candidate fails at 12 or more (on mice with a recorded sire, the recorded one always had none and the next best 12 or more).}
+\item{FATPAD}{fat pad weight at necropsy (necropsy); contains a few missing values.}
+\item{HEART}{heart weight at necropsy (necropsy); contains a few missing values.}
+\item{KIDNEY}{kidney weight at necropsy (necropsy); contains a few missing values.}
+\item{SPLEEN}{spleen weight at necropsy (necropsy); contains a few missing values.}
+\item{LIVER}{liver weight at necropsy (necropsy); contains a few missing values.}
+\item{area1}{mandible area 1 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{area2}{mandible area 2 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{area3}{mandible area 3 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{area4}{mandible area 4 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{area5}{mandible area 5 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{area6}{mandible area 6 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{area7}{mandible area 7 (area); \code{NA} for the 95 mice without mandible measurements.}
+\item{sire_inferred}{\code{TRUE} for the four mice whose missing sire was inferred by Mendelian exclusion: 1133, 1139, and 1140 (family 199, dam 135) are assigned to sire 165, and 1109 (dam 207) to sire 229. Each assigned sire shows zero marker incompatibilities, whereas the next closest candidate fails at 12 or more markers (matching the separation observed for recorded sires).}
 }
-Values are as in the source files, apart from the gains computed from
-them: no transformation, no correction for the rearing covariates.
+Except for the derived weekly weight gains, all trait values are untransformed
+and unadjusted for rearing covariates, matching the source files.
 }
 \source{
 Melo, D., Marroig, G. and Wolf, J. B. (2019). Genomic perspective
@@ -63,18 +63,18 @@ Built by \code{data-raw/lgsm.R} from that study's analysis files.
 lgsm_f3
 }
 \description{
-Phenotypes of 1611 mice from the F3 generation of an intercross of the
-LG/J and SM/J inbred strains, with their pedigree and rearing. The traits
-fall in four classes, listed in \link{lgsm_traits}: growth (weekly weight
-gains), weight (the raw weekly body weights), area (mandible areas) and
-necropsy (organ and fat pad weights).
-Genotypes are in \link{lgsm_genotypes}, the markers in \link{lgsm_markers}, and the
-relationship matrix in \link{lgsm_A}.
+Phenotypes for 1611 mice from the F3 generation of an intercross between
+the inbred LG/J and SM/J strains, together with pedigree and rearing
+covariates. Traits fall into four classes indexed by \link{lgsm_traits}: growth
+(weekly weight gains), weight (raw weekly body weights), area (mandible
+areas), and necropsy (organ and fat pad weights). Genotypes are stored in
+\link{lgsm_genotypes}, marker positions in \link{lgsm_markers}, and the relationship
+matrix in \link{lgsm_A}.
 }
 \details{
-The cross: the parental (P) strains are fully inbred, the F1 are all
-heterozygous, and the F2 parents of these F3 mice are unrelated. The F2
-are the founders of the pedigree (\link{lgsm_pedigree}).
+Because the parental (P) strains are fully inbred and the F1 generation is
+uniformly heterozygous, the F2 parents of these F3 mice are treated as
+unrelated founders in \link{lgsm_pedigree}.
 }
 \seealso{
 \link{lgsm_traits}, \link{lgsm_genotypes}, \link{lgsm_markers}

@@ -25,110 +25,105 @@ indri_mgp(
 )
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits, with no missing values.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.}
 
-\item{genotypes}{Numeric matrix, individuals by SNPs (0/1/2 dosages, or
-any numeric scores, such as founder probabilities or imputed loci).
-Missing values are replaced by the column mean; columns with no
-variation left after \code{X} get \code{NA} coefficients.}
+\item{genotypes}{Numeric matrix of genotype scores with individuals in rows
+and markers in columns (0/1/2 dosages, founder probabilities, or imputed
+values). Missing entries are imputed with the column mean; columns with no
+residual variance after \code{X} receive \code{NA} coefficients.}
 
-\item{X}{Covariates partialled out of both \code{Y} and the genotype scores,
-with full column rank and able to represent a constant, as for
-\code{\link[=fit_G]{fit_G()}}; defaults to an intercept. The coefficients are then
-conditional on them.}
+\item{X}{Full-rank covariate design matrix able to represent a constant, as
+in \code{\link[=fit_G]{fit_G()}}, partialled out of both \code{Y} and \code{genotypes}; defaults to an
+intercept.}
 
-\item{A}{Optional relationship matrix of the individuals, for the
-generalised least-squares variant; see the Relatedness section. Must be
-positive definite.}
+\item{A}{Optional positive-definite relationship matrix for the GLS variant;
+see the Relatedness section.}
 
-\item{approach}{Which association to maximise; see the Approaches
-section. \code{"variance"} (the default) is the one the paper used.}
+\item{approach}{Criterion to maximise; see the Approaches section. Defaults
+to \code{"variance"} (reduced-rank regression).}
 
-\item{dominance}{If \code{TRUE}, each SNP also enters as a heterozygote
-indicator (1 for genotype 1, 0 for both homozygotes), and the
-coefficients are split into additive (\code{a}) and dominance (\code{d}) parts.
-Needs genotypes coded 0, 1 and 2.}
+\item{dominance}{Logical; if \code{TRUE}, adds a heterozygote indicator (1 for
+genotype 1, 0 for homozygotes) for each SNP and returns separate additive
+(\code{a}) and dominance (\code{d}) coefficients. Requires 0/1/2 coding.}
 
-\item{n_components}{Optional number of principal components of the
-genotype scores kept in \verb{(Z'Z)^-1} and \verb{(Z'Z)^-1/2}.}
+\item{n_components}{Optional number of genotype principal components
+retained in \verb{(Z'Z)^-1} and \verb{(Z'Z)^-1/2}.}
 
-\item{ridge}{Optional ridge constant \code{gamma >= 0} added to the
-eigenvalues of \verb{Z'Z}.}
+\item{ridge}{Optional ridge penalty \code{gamma >= 0} added to the eigenvalues of
+\verb{Z'Z}.}
 
-\item{n_components_Y}{Optional number of principal components of \code{Y} kept
-in \verb{(Y'Y)^-1/2}, for \code{approach = "heritability"}.}
+\item{n_components_Y}{Optional number of trait principal components retained
+in \verb{(Y'Y)^-1/2} for \code{approach = "heritability"}.}
 
-\item{n_dim}{Number of dimensions returned; all of them by default.
-\code{fraction} always refers to all of them.}
+\item{n_dim}{Number of dimensions to return (all by default). \code{fraction} is
+always normalised over all dimensions.}
 
-\item{scale}{If \code{TRUE}, each trait is divided by its residual standard
-deviation after \code{X} before the analysis. \code{b}, the scores and the
-quantities in \code{dims} then refer to the standardised traits;
-\code{G_markers} is returned in the units of \code{Y} either way.}
+\item{scale}{Logical; if \code{TRUE}, standardises each trait by its residual
+standard deviation after \code{X}. \code{b}, scores, and summaries in \code{dims} reflect
+the standardised scale, while \code{G_markers} is always returned in the units
+of \code{Y}.}
 
-\item{n_permutations}{Number of permutations for the test of each
-dimension (\code{0}, the default, for none).}
+\item{n_permutations}{Number of permutations for sequential dimension tests
+(\code{0} by default).}
 
-\item{strata}{Optional factor (one value per individual) within whose
-levels the permutations are restricted.}
+\item{strata}{Optional factor aligned with rows of \code{Y} restricting
+permutations within levels.}
 
-\item{cv}{\code{NULL} (no cross-validation), a number of folds, or \code{"loo"} for
-leave-one-out.}
+\item{cv}{Cross-validation scheme: \code{NULL} (none), integer number of folds,
+or \code{"loo"} for leave-one-out.}
 
-\item{seed}{Optional seed for the permutations and folds; the caller's
-random stream is restored afterwards.}
+\item{seed}{Optional seed for permutations and cross-validation folds; the
+caller's random state is restored afterwards.}
 
-\item{cores}{Number of processes for permutations and folds (forked; one
-on Windows).}
+\item{cores}{Number of forked processes used for permutations and
+cross-validation (forced to 1 on Windows).}
 
-\item{snp_info}{Optional data frame with one row per column of
-\code{genotypes} (for example \code{snp}, \code{chrom}, \code{pos}), carried into the result
-and used by \code{plot(type = "genetic")}.}
+\item{snp_info}{Optional data frame with one row per column of \code{genotypes}
+(for example \code{snp}, \code{chrom}, \code{pos}), carried into the output and used by
+\code{plot(type = "genetic")}.}
 }
 \value{
-An object of class \code{indri_mgp}:
+An object of class \code{indri_mgp} containing:
 \itemize{
-\item \code{dims}: one row per dimension, with \code{singular_value}, the approach's
-quantity (\code{effect}, \code{genetic_variance}, \code{heritability} or
-\code{covariance}), \code{fraction} (\code{lambda^2} over the sum over all
-dimensions, as in the paper's scree plots), \code{phenotypic_variance}
-(\code{Var(Yb)}), \code{r2} (\code{Cor(Za, Yb)^2}, the share of \code{Var(Yb)} the
-genetic latent variable explains), and with the options \code{p_value} and
-\code{r2_cv};
-\item \code{b}: traits by dimensions, the phenotypic coefficients;
-\item \code{a}, \code{d}: SNPs by dimensions, the genetic (additive, and dominance)
-coefficients, in units of the phenotypic latent variable per unit of
-the genotype score;
-\item \code{scores_genetic}, \code{scores_phenotypic}: individuals by dimensions,
-\code{Za} and \code{Yb} on the residualised (and whitened) scale;
-\item \code{G_markers}: for \code{"variance"}, the marker-implied genetic covariance
-of the traits, in the units of \code{Y};
-\item \code{n_components}, \code{component_variance} (the share of the variation in
-the genotype scores the retained components hold), \code{ridge}, \code{df},
-\code{y_sd} (with \code{scale}), \code{permuted_values} (with permutations: the
-permuted statistic, permutations by dimensions),
-\code{snp_info}, \code{approach}, \code{dominance}, \code{traits}, \code{n_individuals},
-\code{call}.
+\item \code{dims}: data frame with one row per dimension, holding \code{singular_value},
+the approach-specific criterion (\code{effect}, \code{genetic_variance},
+\code{heritability}, or \code{covariance}), \code{fraction} (\code{lambda^2} divided by the
+sum over all dimensions), \code{phenotypic_variance} (\code{Var(Yb)}), \code{r2}
+(\code{Cor(Za, Yb)^2}), and (when requested) \code{p_value} and \code{r2_cv};
+\item \code{b}: traits-by-dimensions matrix of phenotypic coefficients;
+\item \code{a}, \code{d}: SNPs-by-dimensions matrices of additive (and dominance)
+coefficients in units of the phenotypic latent variable per unit of
+genotype score;
+\item \code{scores_genetic}, \code{scores_phenotypic}: individuals-by-dimensions
+matrices of \code{Za} and \code{Yb} on the residualised (and whitened) scale;
+\item \code{G_markers}: under \code{"variance"}, the marker-implied genetic covariance
+matrix in the units of \code{Y};
+\item \code{n_components}, \code{component_variance} (proportion of genotype variation
+captured by retained components), \code{ridge}, \code{df}, \code{y_sd} (when \code{scale = TRUE}), \code{permuted_values} (permutations-by-dimensions matrix of test
+statistics), \code{snp_info}, \code{approach}, \code{dominance}, \code{traits},
+\code{n_individuals}, and \code{call}.
 }
 
-The signs of a dimension are arbitrary; each is set so that the
-largest phenotypic coefficient is positive.
+Dimension signs are arbitrary and oriented so the largest-magnitude
+phenotypic coefficient in each dimension is positive.
 }
 \description{
-Finds pairs of latent variables, a combination of genotype scores \code{Za}
-and a combination of traits \code{Yb}, with maximal association, by a singular
-value decomposition of a markers-by-traits association matrix
-(Mitteroecker, Cheverud and Pavlicev 2016). Instead of one test per SNP
-and trait, the genotype-phenotype map is summarised by a few dimensions,
-each of which can be tested as a whole by permutation.
+Extracts orthogonal pairs of latent variables (a linear combination of
+genotype scores \code{Za} and a linear combination of traits \code{Yb}) maximising
+their association via a singular value decomposition (SVD) of a
+marker-by-trait association matrix (Mitteroecker, Cheverud and Pavlicev
+2016). Rather than testing each SNP and trait individually, this summarises
+the genotype-phenotype map in a small number of dimensions that can each be
+tested sequentially by permutation.
 }
 \section{Approaches}{
 
-With \code{Z} the genotype scores (additive 0/1/2 dosages, and with
-\code{dominance = TRUE} also heterozygote indicators) and \code{Y} the traits, both
-with the covariates in \code{X} partialled out, each approach maximises one
-measure of association between \code{Za} and \code{Yb}, through the singular value
-decomposition \verb{U Lambda V'} of its matrix:\tabular{lllll}{
+Let \code{Z} denote the genotype scores (additive 0/1/2 dosages, plus
+heterozygote indicators when \code{dominance = TRUE}) and \code{Y} the traits, both
+after partialling out the covariates in \code{X}. Each approach decomposes its
+association matrix as \verb{U Lambda V'}, maximising a distinct association
+criterion between \code{Za} and \code{Yb}:\tabular{lllll}{
    \code{approach} \tab maximises \tab matrix \tab \code{a}, \code{b} \tab quantity \cr
    \code{"effect"} (i) \tab slope \code{Cov(Za, Yb) / Var(Za)} \tab \verb{(Z'Z)^-1 Z'Y} \tab \code{u}, \code{v} \tab \code{lambda} \cr
    \code{"variance"} (ii) \tab \code{Cov(Za, Yb)^2 / Var(Za)} \tab \verb{(Z'Z)^-1/2 Z'Y} \tab \verb{(Z'Z)^-1/2 u}, \code{v} \tab \code{lambda^2 / df} \cr
@@ -137,85 +132,82 @@ decomposition \verb{U Lambda V'} of its matrix:\tabular{lllll}{
 }
 
 
-\code{df} is the number of individuals minus the columns of \code{X} (\code{n - 1} in
-the paper, whose only covariate is the mean). Each later dimension is the
-next singular pair. \code{"variance"} is reduced-rank regression; its quantity
-is the genetic variance of \code{Yb} (additive, or additive plus dominance
-with \code{dominance = TRUE}), and its dimensions decompose the marker-implied
-genetic covariance \verb{G_markers = Y'Z(Z'Z)^-1 Z'Y / df} (the paper's
-Eq. B2). \code{"heritability"} is canonical correlation analysis and
-\code{"covariance"} partial least squares.
+Here \code{df} equals the number of individuals minus \code{ncol(X)} (\code{n - 1} when
+only an intercept is fitted). Subsequent dimensions correspond to successive
+singular pairs. \code{"variance"} corresponds to reduced-rank regression, whose
+criterion equals the genetic variance of \code{Yb} (additive, or additive plus
+dominance when \code{dominance = TRUE}), decomposing the marker-implied genetic
+covariance \verb{G_markers = Y'Z(Z'Z)^-1 Z'Y / df} (Eq. B2 of the paper).
+\code{"heritability"} corresponds to canonical correlation analysis and
+\code{"covariance"} to partial least squares.
 
-\code{"effect"}, \code{"variance"} and \code{"covariance"} constrain \code{b} to unit length,
-so they need traits on commensurate scales: use \code{scale = TRUE} for traits
-in different units (the paper standardised its traits). \code{"heritability"}
-is invariant to the scale of the traits, and \code{"variance"} and
-\code{"heritability"} are invariant (in their singular values and \code{b}) to
-linear transformations of the genotype scores, so allele coding and
-linkage disequilibrium do not change them (as long as no components are
-dropped).
+Because \code{"effect"}, \code{"variance"}, and \code{"covariance"} constrain \code{b} to unit
+length, traits should be placed on commensurate scales (set \code{scale = TRUE}
+when units differ). \code{"heritability"} is scale-invariant with respect to
+\code{Y}. When no genotype components are truncated, singular values and \code{b}
+under \code{"variance"} and \code{"heritability"} are invariant to linear
+transformations of \code{Z} (such as allele recoding or collinearity).
 }
 
 \section{More markers than individuals}{
 
 Approaches i-iii invert \verb{Z'Z}, which is singular when markers are
-collinear or outnumber the individuals. \code{n_components} keeps the first
-principal components of \code{Z} (a truncated Moore-Penrose inverse, as the
-paper did with 80 components), and \code{ridge = gamma} replaces \verb{Z'Z} by
-\verb{Z'Z + gamma I}. By default every non-null component is kept: the exact
-least-squares solution when \code{Z} has full column rank, the minimum-norm
-one otherwise. When the retained components span all \code{df} residual
-dimensions, every trait combination is "explained" perfectly and the
-function warns. The results depend on this choice; the paper suggests
-looking for a range of components over which they are stable, and
-cross-validation (\code{cv}) to check for overfitting. \code{"covariance"} needs no
-inverse and ignores both. With \code{"heritability"}, \code{n_components_Y} does
-the same for \verb{(Y'Y)^-1/2} (the paper used four of 11 trait components).
+collinear or outnumber individuals. Setting \code{n_components} retains the first
+principal components of \code{Z} (a truncated Moore-Penrose inverse, as in the
+paper's 80-component analysis), while \code{ridge = gamma} substitutes
+\verb{Z'Z + gamma I}. By default all non-null components are retained, giving the
+ordinary least-squares solution for full-rank \code{Z} and the minimum-norm
+solution otherwise. When retained components span all \code{df} residual degrees
+of freedom, the in-sample fit is trivially exact and a warning is issued.
+Because estimates depend on regularisation strength, the paper recommends
+evaluating stability across component counts and checking overfitting with
+cross-validation (\code{cv}). \code{"covariance"} requires no inversion and ignores
+both arguments. For \code{"heritability"}, \code{n_components_Y} similarly truncates
+\verb{(Y'Y)^-1/2}.
 }
 
 \section{Relatedness}{
 
-With \code{A}, the analysis is the paper's generalised least-squares variant:
-\code{Y}, \code{Z} and \code{X} are premultiplied by \code{L^-1}, with \verb{A = L L'}, so that
-every \verb{Z'Z} above becomes \verb{Z' A^-1 Z} (Appendix B). \code{A} is used as given
-(as the paper's \code{Omega}): pass \verb{A + delta I} for a phenotypic rather than
-a genetic covariance between individuals. Permutations and
-cross-validation then act on the whitened rows.
+Supplying \code{A} applies the paper's generalised least-squares (GLS)
+formulation by premultiplying \code{Y}, \code{Z}, and \code{X} by \code{L^-1}, where \verb{A = L L'},
+replacing \verb{Z'Z} with \verb{Z' A^-1 Z} (Appendix B). Because \code{A} is used directly
+as \code{Omega}, pass \verb{A + delta I} to reflect phenotypic covariance among
+relatives rather than purely genetic covariance. Permutations and
+cross-validation operate on the whitened rows.
 }
 
 \section{Testing and cross-validation}{
 
-The approaches are exploratory: the paper argues against tests per marker
-and tests each dimension as a whole. With \code{n_permutations}, the rows of
-the (residualised) traits are permuted and the singular values
-recomputed. The test is sequential: for dimension \code{k}, the trait
-directions of dimensions \verb{1, ..., k - 1} are removed from the association
-matrix, observed and permuted, and the statistic is the first singular
-value of what is left (for the observed data, \code{lambda_k}). \code{p_value} is
-\verb{(1 + #\{permuted statistic >= lambda_k\}) / (n_permutations + 1)}: the
-test of association beyond the first \code{k - 1} dimensions.
+These methods are exploratory and test each dimension as a whole rather than
+marker by marker. When \code{n_permutations > 0}, rows of the residualised traits
+are permuted and singular values recomputed sequentially: for dimension \code{k},
+trait directions from dimensions \verb{1, ..., k - 1} are projected out of both
+observed and permuted association matrices, and the test statistic is the
+leading singular value of the remainder (equal to \code{lambda_k} for the
+observed data). \code{p_value} is
+\verb{(1 + #\{permuted statistic >= lambda_k\}) / (n_permutations + 1)}, testing
+association beyond the first \code{k - 1} dimensions.
 
-This departs from the paper, which compared \code{lambda_k} with the \code{k}-th
-singular value of the permuted data. After a strong dimension, the
-observed \code{lambda_2} is the largest of the remaining noise while the
-permuted \code{lambda_2} is only the second largest, so that test rejects too
-often: with one true dimension and noise beyond it (600 individuals, 100
-markers, 6 traits, 100 replicates), dimension 2 had p <= 0.05 in 21\% of
-them, against 3\% for the sequential test.
+This sequential procedure differs from the paper's comparison of \code{lambda_k}
+against the \code{k}-th permuted singular value. Following a strong leading
+dimension, the observed \code{lambda_2} behaves like the largest remaining noise
+singular value whereas the permuted \code{lambda_2} is only the second largest,
+inflating false positives (in 100 simulated replicates with one true
+dimension, 600 individuals, 100 markers, and 6 traits, dimension 2 yielded
+\code{p <= 0.05} in 21\% of replicates under the paper's test versus 3\% under the
+sequential test).
 
-Permuting across relatives treats them as exchangeable; \code{strata} (for
-example the family) restricts the permutations to within its levels, the
-restricted permutation the paper recommends for structured pedigrees.
-Within families the null keeps every association with the family means,
-so it tests segregation within families.
+Because unrestricted permutation assumes exchangeable individuals, \code{strata}
+(such as family) restricts permutations within strata as recommended for
+structured pedigrees, holding family means constant and testing within-family
+segregation.
 
-With \code{cv}, each fold's individuals are predicted from coefficients
-computed without them: the held-out phenotypic latent variable
-\verb{(y - mean) b} against its prediction \verb{slope * (z - mean) a}, with \code{a},
-\code{b} and the slope from the other folds, signs matched to the full fit.
-\code{r2_cv} is \code{1 - PRESS / SS} of those predictions per dimension, the
-out-of-sample counterpart of \code{r2}. \code{cv = "loo"} is the paper's
-leave-one-out; it refits once per individual.
+When \code{cv} is specified, held-out individuals in each fold are predicted from
+parameters estimated on the remaining folds: \verb{(y - mean) b} is compared
+against \verb{slope * (z - mean) a} with signs aligned to the full fit, and
+\code{r2_cv = 1 - PRESS / SS} gives the out-of-sample analogue of \code{r2}.
+\code{cv = "loo"} performs leave-one-out cross-validation by refitting once per
+individual.
 }
 
 \examples{

@@ -1,56 +1,55 @@
 #' Association scan with GEMMA
 #'
-#' Runs the linear mixed model association tests of GEMMA (Zhou and Stephens
-#' 2012, 2014) from R and returns them as an `indri_gwas` scan, so that the
-#' `plot()`, `summary()` and [indri_locus_G()] methods work on its results as
-#' on those of [indri_gwas()]. GEMMA fits the genetic and residual covariances
-#' itself, by REML under the null model, for each relationship matrix; no
-#' [fit_G()] is needed.
+#' Calls GEMMA's linear mixed-model association tests (Zhou and Stephens 2012,
+#' 2014) from R and returns the output as an `indri_gwas` object compatible
+#' with `plot()`, `summary()`, and [indri_locus_G()]. GEMMA estimates the
+#' genetic and residual covariances internally by REML under the null model for
+#' each relationship matrix, so no prior [fit_G()] call is needed.
 #'
-#' @param Y Numeric matrix, individuals by traits, with no missing values.
-#' @param genotypes Numeric matrix, individuals by SNPs: dosages (0 to 2) of
-#'   the allele the effects refer to. GEMMA replaces missing values by the
-#'   SNP's mean.
-#' @param A Relationship matrix of the individuals (in the row order of `Y`),
-#'   or, with `loco = TRUE`, a list of them named by chromosome. `NULL` (the
-#'   default) computes GEMMA's centred genomic relationship matrix from
-#'   `genotypes`, \eqn{Z Z' / M} with each SNP centred on its mean (`-gk 1`);
-#'   with `loco = TRUE`, one per chromosome from the SNPs on the other
-#'   chromosomes.
-#' @param X Fixed-effects design with full column rank, including the
-#'   intercept (GEMMA adds none when covariates are given); defaults to an
-#'   intercept.
-#' @param snp_info Data frame with one row per column of `genotypes` and
-#'   columns `snp`, `chrom` and `pos`; required for `loco = TRUE`.
-#' @param mode `"multi_trait"` for GEMMA's multivariate LMM (one joint test of
-#'   all traits per SNP), `"single_trait"` for a univariate LMM per trait.
-#' @param test GEMMA's test: `"wald"` (`-lmm 1`), `"lrt"` (`-lmm 2`) or
-#'   `"score"` (`-lmm 3`).
-#' @param loco If `TRUE`, test the SNPs of each chromosome with a relationship
-#'   matrix that leaves that chromosome out.
-#' @param maf,miss GEMMA's SNP filters: minimum minor allele frequency and
-#'   maximum missingness. SNPs that fail them get `NA`.
-#' @param gemma Path to the GEMMA executable; by default
-#'   `getOption("indri.gemma")`, then `gemma` on the PATH.
-#' @param cores Number of GEMMA runs at a time (forked; one on Windows).
-#' @param keep_dir Directory in which to keep GEMMA's input and output files,
-#'   one subdirectory per run; by default they are written to a temporary
-#'   directory and removed.
+#' @param Y Numeric matrix with individuals in rows and traits in columns,
+#'   containing no missing values.
+#' @param genotypes Numeric matrix of SNP dosages (0 to 2, individuals by SNPs)
+#'   counting the effect allele. GEMMA imputes missing values with the SNP
+#'   mean.
+#' @param A Relationship matrix of the individuals ordered to match `Y`, or a
+#'   chromosome-named list of matrices when `loco = TRUE`. When `NULL`, GEMMA's
+#'   centred genomic relationship matrix (`-gk 1`, \eqn{Z Z' / M}) is computed
+#'   from `genotypes` (or one per chromosome excluding that chromosome's SNPs
+#'   when `loco = TRUE`).
+#' @param X Full-rank fixed-effects design matrix including an intercept
+#'   (GEMMA omits an automatic intercept when covariates are supplied); defaults
+#'   to an intercept.
+#' @param snp_info Data frame with one row per column of `genotypes` containing
+#'   `snp`, `chrom`, and `pos`; required when `loco = TRUE`.
+#' @param mode `"multi_trait"` for GEMMA's multivariate LMM (one joint test per
+#'   SNP across all traits), or `"single_trait"` for univariate LMMs per trait.
+#' @param test GEMMA test statistic: `"wald"` (`-lmm 1`), `"lrt"` (`-lmm 2`),
+#'   or `"score"` (`-lmm 3`).
+#' @param loco Logical; if `TRUE`, tests each chromosome using a relationship
+#'   matrix constructed without that chromosome's SNPs.
+#' @param maf,miss GEMMA's minimum minor allele frequency and maximum
+#'   missingness thresholds. Filtered SNPs return `NA`.
+#' @param gemma Path to the GEMMA executable; defaults to
+#'   `getOption("indri.gemma")`, then `gemma` on `PATH`.
+#' @param cores Number of concurrent GEMMA runs (forked; forced to 1 on
+#'   Windows).
+#' @param keep_dir Optional directory to retain GEMMA input and output files
+#'   (one subdirectory per run); by default temporary directories are removed
+#'   after reading.
 #'
-#' @return An object of class `indri_gwas`, as from [indri_gwas()]: `pvalues`
-#'   (a vector over SNPs, or SNPs by traits), `a` (the effects, SNPs by traits,
-#'   in the units of `Y` per copy of the allele `genotypes` counts),
-#'   `snp_info`, `mode`, `model` (`"lmm"`), `traits`, `n_individuals` and
-#'   `call`; and from GEMMA, `engine = "gemma"`, `test`, `se` (standard errors
-#'   of `a`) and `null`, GEMMA's REML estimates of the genetic (`Vg`) and
-#'   residual (`Ve`) covariances under the null model, one per run.
+#' @return An object of class `indri_gwas` containing `pvalues` (vector over
+#'   SNPs, or matrix of SNPs by traits), `a` (effects in the units of `Y` per
+#'   copy of the counted allele), `snp_info`, `mode`, `model` (`"lmm"`),
+#'   `traits`, `n_individuals`, `call`, `engine = "gemma"`, `test`, `se`
+#'   (standard errors of `a`), and `null` (list of GEMMA's null-model REML
+#'   estimates `Vg` and `Ve` per run).
 #'
 #' @details
-#' Each run (one per chromosome with `loco = TRUE`, one per trait in
-#' single-trait mode) writes its own BIMBAM files to its own directory, so runs
-#' in parallel cannot read each other's results. Effects are per copy of the
-#' allele that `genotypes` counts: the BIMBAM files list it as GEMMA's effect
-#' allele.
+#' Each run (one per chromosome under `loco = TRUE`, or one per trait in
+#' single-trait mode) writes BIMBAM input and output files into an isolated
+#' subdirectory so parallel runs do not collide. Effects correspond to one copy
+#' of the allele counted in `genotypes`, which is designated as the effect
+#' allele in the BIMBAM files.
 #'
 #' @references Zhou X, Stephens M (2012) Genome-wide efficient mixed-model
 #'   analysis for association studies. Nature Genetics 44: 821-824.
@@ -199,16 +198,18 @@ indri_gemma <- function(Y, genotypes, A = NULL, X = NULL, snp_info = NULL,
 
 #' Genomic relationship matrices as GEMMA computes them
 #'
-#' The centred relationship matrix of GEMMA's `-gk 1`: \eqn{Z Z' / M}, where
-#' `Z` holds the `M` SNP dosages each centred on its mean (missing dosages
-#' set to the mean). With `groups`, one matrix per group (chromosome) from the
-#' SNPs of all other groups, the leave-one-chromosome-out (LOCO) matrices.
+#' Computes GEMMA's centred genomic relationship matrix (`-gk 1`),
+#' \eqn{Z Z' / M}, where `Z` contains the `M` mean-centred SNP dosages (with
+#' missing entries imputed at the SNP mean). When `groups` is provided, returns
+#' one leave-one-group-out (typically leave-one-chromosome-out, LOCO) matrix
+#' per group using all remaining SNPs.
 #'
-#' @param genotypes Numeric matrix, individuals by SNPs (dosages).
-#' @param groups Optional vector, one value per SNP (typically the
-#'   chromosome).
-#' @return A relationship matrix (individuals by individuals), or with
-#'   `groups` a list of them named by group.
+#' @param genotypes Numeric matrix of dosages with individuals in rows and SNPs
+#'   in columns.
+#' @param groups Optional vector of length `ncol(genotypes)` defining groups
+#'   (such as chromosomes).
+#' @return A symmetric relationship matrix (individuals by individuals), or a
+#'   list of matrices named by group when `groups` is supplied.
 #' @export
 indri_gemma_kinship <- function(genotypes, groups = NULL) {
   genotypes <- .indri_gwas_matrix(genotypes, "genotypes")

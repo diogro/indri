@@ -1,39 +1,37 @@
 #' Trait subsets for the block estimator
 #'
-#' Draws the trait subsets on which the small models are fitted. This is the
-#' set-cover construction used by LiMMBo from version 1.0 on: each subset is
-#' built from a window of trait pairs, and the number of subsets is chosen so
-#' that every pair is covered at least `min_cooccurrence` times.
+#' Generates the trait subsets used for the small animal-model fits, following
+#' the set-cover construction introduced in LiMMBo 1.0. Each subset is formed
+#' from a window of trait pairs, and subsets are added until every pair appears
+#' in at least `min_cooccurrence` subsets.
 #'
-#' Three things differ from LiMMBo's implementation. The permutation that
-#' orders the pairs is seeded here, so the result is reproducible (LiMMBo draws
-#' it from the global numpy generator and is not), and the caller's random seed
-#' is restored afterwards. The coverage is guaranteed: LiMMBo's passes cover
-#' each pair only `ceiling(min_cooccurrence / 2)` times by construction and
-#' leave the rest to chance, which often falls short; indri adds greedily built
-#' subsets of the same width until every pair reaches `min_cooccurrence`. And
-#' coverage counts distinct subsets: a subset is never repeated, since a pair
-#' estimated twice in the same trait context adds nothing.
+#' The implementation differs from LiMMBo's in three respects. First, the pair
+#' ordering is seeded explicitly (leaving the caller's random state unchanged)
+#' for reproducibility, whereas LiMMBo draws from the global NumPy generator.
+#' Second, coverage is enforced deterministically: because LiMMBo's passes
+#' cover each pair only `ceiling(min_cooccurrence / 2)` times by construction
+#' and rely on random overlap for the remainder, `indri` appends greedy
+#' subsets of the same width until every pair reaches `min_cooccurrence`.
+#' Third, coverage counts distinct subsets only, avoiding duplicate subsets
+#' that add no new trait context.
 #'
-#' Note that the subset size is not exactly `s`. A subset covers `s - 1` trait
-#' pairs, which is up to `2 * (s - 1)` distinct traits; the subsets therefore
-#' come out larger than `s`, and the assembled blocks use
-#' `ncol(subsets)` rather than `s`.
+#' Each subset spans `s - 1` trait pairs, which can contain up to `2 * (s - 1)`
+#' distinct traits. Consequently, `ncol(subsets)` typically exceeds `s`.
 #'
 #' @param K Number of traits.
-#' @param s Subset size parameter, at least 2. Controls how many trait pairs
+#' @param s Subset size parameter (at least 2), controlling how many trait pairs
 #'   each subset covers.
-#' @param min_cooccurrence Minimum number of distinct subsets every trait pair
-#'   must appear in.
-#' @param seed Optional seed for the subset construction. The caller's random
-#'   state is left untouched.
+#' @param min_cooccurrence Minimum number of distinct subsets in which every
+#'   trait pair must appear.
+#' @param seed Optional seed for subset construction. The caller's random state
+#'   is restored afterwards.
 #'
-#' @return An integer matrix with one distinct subset per row, holding 1-based
-#'   indices of the traits in that subset. Every pair is in at least
-#'   `min_cooccurrence` distinct subsets, capped at the number of distinct
-#'   subsets of this width that contain it (one, for two-trait subsets); the
-#'   coverage reached is stored in the `min_cooccurrence` attribute and the
-#'   pair counts in the `coverage` attribute.
+#' @return An integer matrix with one distinct subset per row containing
+#'   1-based trait indices. Every pair appears in at least `min_cooccurrence`
+#'   distinct subsets, capped at the number of distinct subsets of this width
+#'   containing that pair (1 for two-trait subsets). The attained minimum
+#'   coverage is stored in the `min_cooccurrence` attribute and the pairwise
+#'   counts in the `coverage` attribute.
 #'
 #' @examples
 #' subsets <- indri_subsets(K = 6, s = 3, min_cooccurrence = 3)

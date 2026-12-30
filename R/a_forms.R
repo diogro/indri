@@ -1,19 +1,32 @@
-#' Relationship matrices in the forms the engines want
+#' Relationship matrices formatted for the fitting engines
 #'
-#' The engines do not agree on how the relationship matrix arrives: a Bayesian
-#' model takes it dense or as its eigendecomposition, sommer takes its inverse
-#' marked as such, and ASReml takes a sparse three-column inverse. Build the
-#' forms once per run so that a loop over many trait subsets pays for each one
-#' only once.
+#' Each engine expects the relationship matrix in a specific representation:
+#' `stanimal` and the built-in `"reml"` engine accept a dense matrix or its
+#' eigendecomposition, `sommer` requires its dense inverse with matching
+#' attributes, and ASReml requires a sparse three-column inverse. Constructing
+#' these forms once per run avoids repeating matrix inversions or
+#' decompositions across trait subsets.
 #'
 #' @param A Square relationship matrix.
-#' @param need Which forms to build. `"dense"` is always returned.
+#' @param need Character vector specifying which representations to compute.
+#'   `"dense"` is always returned.
 #'
-#' @return A list with some of `dense`, `inverse`, `sparse_inverse` and
-#'   `eigen`. `eigen` is `list(Q, lambda)`, the eigenvectors and eigenvalues of
-#'   `A` in ascending order, as `stanimal::lmm_animal(eigen_A = )` takes them
-#'   (and in the order stanimal would compute them itself, so a block fitted
-#'   with it is identical to one fitted without).
+#' @return A list containing any requested entries among `dense`, `inverse`,
+#'   `sparse_inverse`, and `eigen`. `eigen` is `list(Q, lambda)`, giving the
+#'   eigenvectors and eigenvalues of `A` in ascending order as expected by
+#'   `stanimal::lmm_animal(eigen_A = )`, producing identical block fits to
+#'   passing `A` directly.
+#'
+#' @section Saved decompositions:
+#' Because eigendecomposition dominates runtime when `N` is in the thousands,
+#' `indri` caches up to five decompositions for the duration of the R session
+#' and reuses them across [fit_G()], [indri_gwas()], and related functions
+#' whenever `A` has identical values in the same order. Cached results are
+#' numerically identical to fresh decompositions. Each cached entry occupies
+#' `16 N^2` bytes (64 MB for 2000 individuals), with a total default limit of
+#' 1024 MB, so matrices larger than roughly 8000 individuals are not stored.
+#' Set `options(indri.eigen_cache = <megabytes>)` to adjust this limit; `0`
+#' disables caching and clears saved entries on the next decomposition.
 #'
 #' @examples
 #' # A relationship matrix for two pairs of full siblings.
@@ -46,12 +59,51 @@ indri_a_forms <- function(A, need = c("dense", "inverse", "sparse_inverse",
     out$sparse_inverse <- .indri_sparse_inverse(A)
   }
   if ("eigen" %in% need) {
-    e <- eigen(A, symmetric = TRUE)
-    ascending <- rev(seq_len(nrow(A)))
-    out$eigen <- list(Q = e$vectors[, ascending, drop = FALSE],
-                      lambda = e$values[ascending])
+    out$eigen <- .indri_eigen_A(A)
   }
   out
+}
+
+# The eigendecompositions of the last few relationship matrices, kept for the
+# session: it takes O(N^3), half of a fit_G() call at 2000 individuals, and
+# repeated fits, and the scans that follow them, usually have the same `A`. A saved one is used only for a
+# matrix with exactly the same values in the same order, so results never
+# depend on what ran before. Most recent first, at most .indri_eigen_max of
+# them and within the memory budget of getOption("indri.eigen_cache").
+.indri_saved <- new.env(parent = emptyenv())
+.indri_saved$eigen_A <- list()
+.indri_eigen_max <- 5L
+
+.indri_eigen_A <- function(A) {
+  attributes(A) <- list(dim = dim(A))              # the names do not matter
+  budget <- .indri_eigen_budget()
+  if (budget == 0) .indri_saved$eigen_A <- list()
+  saved <- .indri_saved$eigen_A
+  hit <- Position(function(entry) identical(entry$A, A), saved)
+  if (!is.na(hit)) {
+    entry <- saved[[hit]]
+    saved <- saved[-hit]
+  } else {
+    e <- eigen(A, symmetric = TRUE)
+    ascending <- rev(seq_len(nrow(A)))
+    entry <- list(A = A,
+                  eigen = list(Q = e$vectors[, ascending, drop = FALSE],
+                               lambda = e$values[ascending]))
+  }
+  saved <- utils::head(c(list(entry), saved), .indri_eigen_max)
+  size <- cumsum(vapply(saved, function(x) 16 * length(x$A), numeric(1)))
+  .indri_saved$eigen_A <- saved[size <= budget]
+  entry$eigen
+}
+
+# The memory budget in bytes; the option is in megabytes, and FALSE is 0.
+.indri_eigen_budget <- function() {
+  size <- getOption("indri.eigen_cache", 1024)
+  if (isFALSE(size)) size <- 0
+  if (!is.numeric(size) || length(size) != 1L || is.na(size) || size < 0)
+    stop("`options(indri.eigen_cache = )` must be a size in megabytes; ",
+         "0 turns it off.", call. = FALSE)
+  size * 2^20
 }
 
 # Three-column sparse inverse in the layout asreml::vm() expects: row, column

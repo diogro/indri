@@ -7,19 +7,19 @@
 \method{summary}{indri_gwas}(object, n = 10L, ...)
 }
 \arguments{
-\item{object}{An \code{indri_gwas} scan.}
+\item{object}{An \code{indri_gwas} object.}
 
 \item{n}{Number of top SNPs (or SNP-trait pairs) to list.}
 
 \item{...}{Unused.}
 }
 \value{
-An object of class \code{summary.indri_gwas} with \code{top} (a data frame),
-\code{lambda_gc} (one value, or one per trait for single-trait scans),
-\code{n_tested} and the scan's description.
+An object of class \code{summary.indri_gwas} containing \code{top} (a data
+frame), \code{lambda_gc} (scalar, or one per trait for single-trait scans),
+\code{n_tested}, and the scan metadata.
 }
 \description{
-The SNPs with the smallest p-values and the genomic inflation factor
-\code{lambda_gc} (the median test statistic over its expectation under the
-null; near 1 for a calibrated scan of mostly null SNPs).
+Reports the SNPs with the smallest p-values alongside the genomic inflation
+factor \code{lambda_gc} (the ratio of the median test statistic to its null
+expectation, which is near 1 for a calibrated scan dominated by null SNPs).
 }

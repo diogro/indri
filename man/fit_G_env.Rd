@@ -7,71 +7,70 @@
 fit_G_env(Y, env, X = NULL, A, engine = "sommer", ...)
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns.}
 
-\item{env}{The environment of each individual: a vector or factor with
-one value per row of \code{Y} and at least two levels, or the name of a
-column of \code{X}.}
+\item{env}{Environment assignment for each individual: a vector or factor of
+length \code{nrow(Y)} with at least two levels, or the name of a column in \code{X}.}
 
-\item{X, A}{As for \code{\link[=fit_G]{fit_G()}}.}
+\item{X, A}{Passed to \code{\link[=fit_G]{fit_G()}}.}
 
-\item{engine}{Block engine; \code{"sommer"} by default (the stanimal engine
-imputes every unobserved character state and is much slower here).
-\code{"wombat"} holds the unidentified residual covariances between
-environments at zero instead of estimating them. \code{"reml"} needs
-every pair of traits observed together and is refused.}
+\item{engine}{Block engine, defaulting to \code{"sommer"} (using \code{"stanimal"} is
+considerably slower because it imputes all unobserved character states).
+\code{"wombat"} fixes the unidentifiable cross-environment residual covariances
+at zero rather than estimating them. \code{"reml"} requires every pair of
+traits to be jointly observed and is therefore rejected.}
 
-\item{...}{Passed to \code{\link[=fit_G]{fit_G()}}.}
+\item{...}{Additional arguments passed to \code{\link[=fit_G]{fit_G()}}.}
 }
 \value{
-An object of class \code{indri_fit_env}: \code{G} and \code{E} (character states
-by character states, in the units of \code{Y}), \code{corr_between} (traits by
-pairs of environments: each trait's genetic correlation between two
-environments), \code{levels}, \code{traits}, \code{states} (the character-state
-names), \code{env} (each individual's environment, named by individual) and
-\code{fit} (the \code{\link[=fit_G]{fit_G()}} fit of the character states). Pass it to
-\code{\link[=indri_gwas]{indri_gwas()}} as \code{fit} to scan with this covariance.
+An object of class \code{indri_fit_env} containing \code{G} and \code{E}
+(character states by character states, in the units of \code{Y}),
+\code{corr_between} (traits by environment pairs, giving each trait's
+cross-environment genetic correlation), \code{levels}, \code{traits}, \code{states},
+\code{env} (named vector of assignments), and \code{fit} (the underlying \code{\link[=fit_G]{fit_G()}}
+object). Pass this object to \code{\link[=indri_gwas]{indri_gwas()}} as \code{fit} to scan under an
+environment-specific background covariance.
 }
 \description{
-Estimates the genetic covariance of a set of traits within and between
-the groups of a discrete environment (sex, diet, site), treating each
-trait in each environment as its own trait ("character states"). Each
-individual is observed only in its own environment, so the genetic
-covariance between environments is identified through relatives in
-different environments, and the residual covariance between environments
-is not identified at all: it is zero by construction.
+Estimates the genetic covariance of a set of traits within and between the
+levels of a discrete environment (such as sex, diet, or site) using a
+character-state formulation in which each trait-by-environment combination is
+treated as a separate trait. Because each individual is observed in only one
+environment, cross-environment genetic covariances are identified solely
+through relatives observed across environments, and cross-environment
+residual covariances are fixed to zero by construction.
 }
 \details{
-The response is reshaped to one column per trait and
-environment (\code{"trait:level"}), each observed only in that environment's
-individuals, and \code{\link[=fit_G]{fit_G()}} fits it with its usual assembly and engines.
-Unless \code{subsets}, \code{s} or \code{min_cooccurrence} is given, the subsets are
-trait-paired: one block per pair of traits, holding both traits in every
-environment (\code{P (P - 1) / 2} blocks of \verb{2 L} states for \code{P} traits in \code{L}
-environments; \code{\link[=fit_G]{fit_G()}}'s usual subsets for fewer than three traits).
-Each cross-environment covariance is then estimated in every block that
-holds the trait, next to its own within-environment variances. \code{G} is the assembled genetic covariance of the character states:
-its diagonal blocks are the within-environment \code{G} and its off-diagonal
-blocks the genetic covariance between environments (a cross-environment
-genetic correlation below 1 is genotype-by-environment interaction in the
-background). \code{E} is block diagonal: within each environment, the residual
-covariance of the traits after \code{X} minus that environment's block of
-\code{G} (scaled for the relatedness within it), floored like \code{\link[=fit_G]{fit_G()}}'s \code{E}.
+The phenotype matrix is reshaped into one column per
+trait-environment state (\code{"trait:level"}), observed only in individuals from
+that environment, and fitted via \code{\link[=fit_G]{fit_G()}}. Unless \code{subsets}, \code{s}, or
+\code{min_cooccurrence} is supplied explicitly, \code{fit_G_env()} uses trait-paired
+subsets: one block per pair of traits containing both traits in every
+environment (\code{P (P - 1) / 2} blocks of \verb{2 L} states for \code{P} traits across
+\code{L} environments; fewer than three traits fall back to the standard subset
+design of \code{\link[=fit_G]{fit_G()}}). Estimating each cross-environment covariance alongside
+the corresponding within-environment variances avoids under-weighting those
+entries during assembly. \code{G} is the assembled covariance across character
+states, with diagonal blocks giving within-environment genetic covariances
+and off-diagonal blocks giving cross-environment genetic covariances (a
+correlation below 1 indicates polygenic genotype-by-environment interaction).
+\code{E} is block diagonal, with each within-environment block computed as the
+residual covariance after \code{X} minus that environment's \code{G} block (scaled for
+within-environment relatedness) and eigenvalue-floored like \code{\link[=fit_G]{fit_G()}}'s \code{E}.
 
-The environment's main effect is carried by the character states' own
-means, so a column of \code{X} named by \code{env} is dropped; every other column
-of \code{X} must vary within each environment.
+Because environment main effects are absorbed into the state-specific
+intercepts, any column of \code{X} named by \code{env} is dropped; all remaining
+columns of \code{X} must vary within each environment.
 
-This is a trial: the cross-environment covariances rest on relatives in
-different environments only. In simulations (900 sibs of both sexes, 10
-and 30 traits; DEVELOPMENT.md) \code{\link[=fit_G]{fit_G()}}'s usual subsets gave cross-environment
-genetic correlations \strong{too low} (0.67-0.77 where the truth was 1,
-0.38-0.45 where it was 0.5): most blocks held a trait in one environment
-only, and the projection onto a positive semi-definite \code{G} pulled the
-few cross-environment entries towards zero. Trait-paired subsets give
-0.84-0.85 and 0.49-0.50. Scans with this covariance (\code{\link[=indri_gwas]{indri_gwas()}} with
-this fit) remain somewhat conservative for interaction tests (genomic
-inflation 0.91-0.99), not anti-conservative.
+This function is experimental. In simulations (900 sibs of both sexes, 10
+and 30 traits; \code{DEVELOPMENT.md}), the standard subset design of \code{\link[=fit_G]{fit_G()}}
+underestimated cross-environment genetic correlations (0.67-0.77 for a true
+correlation of 1, and 0.38-0.45 for 0.5) because most blocks contained a
+trait in only one environment and PSD projection pulled the scarce
+cross-environment entries toward zero. Trait-paired subsets raised those
+estimates to 0.84-0.85 and 0.49-0.50, respectively. Interaction scans using
+this covariance via \code{\link[=indri_gwas]{indri_gwas()}} remain mildly conservative (genomic
+inflation 0.91-0.99).
 }
 \seealso{
 \code{\link[=fit_G]{fit_G()}}, \code{\link[=indri_gwas]{indri_gwas()}}

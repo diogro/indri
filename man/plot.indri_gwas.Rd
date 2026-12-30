@@ -15,23 +15,24 @@
 )
 }
 \arguments{
-\item{x}{An \code{indri_gwas} scan.}
+\item{x}{An \code{indri_gwas} object.}
 
 \item{type}{\code{"manhattan"} or \code{"qq"}.}
 
-\item{which}{The p-values to draw: \code{"joint"} (\code{pvalues}, the default),
-\code{"dominance"} (\code{pvalues_dominance}), \code{"gxe"} (\code{pvalues_gxe}) or
+\item{which}{Which p-values to plot: \code{"joint"} (\code{pvalues}, the default),
+\code{"dominance"} (\code{pvalues_dominance}), \code{"gxe"} (\code{pvalues_gxe}), or
 \code{"empirical"} (\code{pvalues_empirical}).}
 
-\item{trait}{For single-trait scans, the trait to draw; \code{NULL} (the
-default) draws each SNP's smallest p-value over traits, adjusted when
-the scan was (\code{pvalues_adjust}). The QQ plot of a single-trait scan
-uses every SNP and trait when \code{trait} is \code{NULL}.}
+\item{trait}{For single-trait scans, the trait to display; \code{NULL} (the
+default) plots each SNP's smallest p-value across traits (adjusted when
+available in \code{pvalues_adjust}). QQ plots of single-trait scans pool all
+SNP-trait pairs when \code{trait} is \code{NULL}.}
 
-\item{threshold}{Significance line on the Manhattan plot, as a p-value;
-defaults to Bonferroni over the SNPs drawn (\code{0.05 / M}). \code{NA} for none.}
+\item{threshold}{Significance line on the Manhattan plot (as a p-value),
+defaulting to Bonferroni over plotted SNPs (\code{0.05 / M}). Set to \code{NA} to
+omit.}
 
-\item{highlight}{Names of SNPs to mark and label.}
+\item{highlight}{Names of SNPs to highlight and label.}
 
 \item{...}{Unused.}
 }
@@ -39,15 +40,15 @@ defaults to Bonferroni over the SNPs drawn (\code{0.05 / M}). \code{NA} for none
 A \code{ggplot} object.
 }
 \description{
-A Manhattan plot (\code{-log10(p)} along the genome) or a QQ plot (observed
-against expected \code{-log10(p)} under the null), drawn with ggplot2 and
-returned as a \code{ggplot} object to print, save or extend.
+Creates a Manhattan plot (\code{-log10(p)} along the genome) or a QQ plot
+(observed versus expected \code{-log10(p)} under the null) using \code{ggplot2},
+returning a \code{ggplot} object that can be printed, saved, or modified.
 }
 \details{
-The Manhattan plot places SNPs by \code{chrom} and \code{pos} from
-\code{snp_info} when both are there, chromosomes end to end; otherwise in
-column order. SNPs with \code{NA} p-values (monomorphic, or without a
-dominance estimate) are left out.
+When \code{snp_info} contains both \code{chrom} and \code{pos}, the Manhattan plot
+arranges chromosomes end to end; otherwise SNPs are plotted in column
+order. SNPs with \code{NA} p-values (such as monomorphic SNPs or SNPs lacking
+estimable dominance effects) are omitted.
 }
 \seealso{
 \code{\link[=indri_gwas]{indri_gwas()}}

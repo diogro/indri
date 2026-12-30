@@ -5,11 +5,10 @@
 \alias{lgsm_markers}
 \title{LG/SM F3 intercross: marker map}
 \format{
-A data frame: \code{snp} (marker name), \code{chrom} (1 to 19), \code{cM}
-(genetic map position) and \code{bp} (physical position; \code{NA} for
-rs3684333, unknown in the source). Pass it as \code{snp_info} to
-\code{\link[=indri_gwas]{indri_gwas()}} (with \code{pos = bp} or \code{pos = cM}) to place the markers on
-a Manhattan plot.
+A data frame with columns \code{snp} (marker name), \code{chrom} (1 to 19),
+\code{cM} (genetic map position), and \code{bp} (physical position; \code{NA} for
+\code{rs3684333}, which is missing in the source). Pass as \code{snp_info} to
+\code{\link[=indri_gwas]{indri_gwas()}} (with \code{pos = bp} or \code{pos = cM}) for Manhattan plots.
 }
 \source{
 Melo, D., Marroig, G. and Wolf, J. B. (2019). Genomic perspective

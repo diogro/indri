@@ -16,34 +16,13 @@
 // For two traits P_a - P_b = (d_b - d_a) P_a Lambda P_b, and
 // P_a P_b = P_b - d_a P_a Lambda P_b, so the traces of the gradient need no
 // crossproduct beyond S_a and T_a = V'P_a Lambda P_a V.
-//
-// Eigen does the linear algebra, so the speed does not depend on the BLAS R
-// was built with, and no BLAS threads are started.
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
-#include <vector>
-
-#include <Eigen/Dense>
-
-#define R_NO_REMAP
-#define STRICT_R_HEADERS
-#include <R.h>
-#include <Rinternals.h>
-
-#include "reml.h"
+#include "common.h"
+#include "indri.h"
 
 namespace {
 
-using Eigen::Index;
-using Mat = Eigen::MatrixXd;
-using Vec = Eigen::VectorXd;
-using Arr = Eigen::ArrayXd;
-using Eigen::Lower;
-using Eigen::Upper;
-
-const double kInf = std::numeric_limits<double>::infinity();
+using namespace indri;
 
 struct Term {
   Index vectors;   // first of its columns of V
@@ -892,32 +871,6 @@ void tame(std::vector<Mat>& covs, const std::vector<bool>& given, Mat P,
 
 // ---- R interface ----------------------------------------------------------
 
-SEXP element(SEXP list, const char* name) {
-  SEXP names = Rf_getAttrib(list, R_NamesSymbol);
-  for (R_xlen_t i = 0; i < Rf_xlength(list); ++i)
-    if (!std::strcmp(CHAR(STRING_ELT(names, i)), name)) return VECTOR_ELT(list, i);
-  return R_NilValue;
-}
-
-Eigen::Map<const Mat> matrix(SEXP x) {
-  return Eigen::Map<const Mat>(REAL(x), Rf_nrows(x), Rf_ncols(x));
-}
-
-SEXP wrap(const Mat& M) {
-  SEXP out = Rf_allocMatrix(REALSXP, static_cast<int>(M.rows()),
-                            static_cast<int>(M.cols()));
-  std::copy(M.data(), M.data() + M.size(), REAL(out));
-  return out;
-}
-
-SEXP wrap(const std::vector<Mat>& Ms) {
-  SEXP out = PROTECT(Rf_allocVector(VECSXP, static_cast<R_xlen_t>(Ms.size())));
-  for (size_t i = 0; i < Ms.size(); ++i)
-    SET_VECTOR_ELT(out, static_cast<R_xlen_t>(i), wrap(Ms[i]));
-  UNPROTECT(1);
-  return out;
-}
-
 Data read_data(SEXP list) {
   Data D;
   D.Y = matrix(element(list, "Y"));
@@ -953,39 +906,12 @@ std::vector<Mat> read_covs(SEXP list) {
   return out;
 }
 
-// C++ exceptions must not cross into R, nor R errors skip C++ destructors:
-// `body` returns an unprotected SEXP or throws.
-template <typename Body>
-SEXP guarded(Body body) {
-  char message[256] = "";
-  SEXP out = R_NilValue;
-  try {
-    out = body();
-  } catch (const std::exception& e) {
-    std::strncpy(message, e.what(), sizeof(message) - 1);
-  } catch (...) {
-    std::strncpy(message, "unknown C++ error", sizeof(message) - 1);
-  }
-  if (message[0]) Rf_error("reml engine: %s", message);
-  return out;
-}
-
-SEXP named_list(const std::vector<const char*>& names) {
-  SEXP out = PROTECT(Rf_allocVector(VECSXP, static_cast<R_xlen_t>(names.size())));
-  SEXP labels = PROTECT(Rf_allocVector(STRSXP, Rf_xlength(out)));
-  for (size_t i = 0; i < names.size(); ++i)
-    SET_STRING_ELT(labels, static_cast<R_xlen_t>(i), Rf_mkChar(names[i]));
-  Rf_setAttrib(out, R_NamesSymbol, labels);
-  UNPROTECT(2);
-  return out;
-}
-
 }  // namespace
 
 // Fits a block from the starting covariances (G, the random terms, E).
 extern "C" SEXP indri_reml_fit(SEXP data, SEXP start, SEXP given,
                                SEXP residual, SEXP max_iter, SEXP gain_tol) {
-  return guarded([&]() -> SEXP {
+  return guarded("reml engine", [&]() -> SEXP {
     const Data D = read_data(data);
     const Reml reml(D);
     const int iterations = Rf_asInteger(max_iter);
@@ -1026,7 +952,7 @@ extern "C" SEXP indri_reml_fit(SEXP data, SEXP start, SEXP given,
 
 // Everything the optimiser uses at one parameter vector, for the tests.
 extern "C" SEXP indri_reml_at(SEXP data, SEXP par) {
-  return guarded([&]() -> SEXP {
+  return guarded("reml engine", [&]() -> SEXP {
     const Data D = read_data(data);
     const Reml reml(D);
     State s;

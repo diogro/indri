@@ -32,7 +32,7 @@ navbar:
 
 reference:
 - title: Estimating G
-  desc: Split the traits into overlapping subsets, fit each, reassemble.
+  desc: Subset-based estimation of G, environment-specific covariance, and locus-implied covariance.
   contents:
   - fit_G
   - fit_G_env
@@ -52,12 +52,12 @@ reference:
   - indri_effective_tests
   - indri_gls
 - title: Genotype-phenotype maps
-  desc: The association of all markers with all traits, by dimension.
+  desc: Singular value decomposition of marker-trait associations across dimensions.
   contents:
   - indri_mgp
   - plot.indri_mgp
 - title: Building blocks
-  desc: The steps fit_G() runs, for custom pipelines.
+  desc: Lower-level components used by fit_G(), exposed for custom workflows.
   contents:
   - indri_subsets
   - indri_a_forms

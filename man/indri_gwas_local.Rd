@@ -31,118 +31,116 @@ indri_gwas_local(
 )
 }
 \arguments{
-\item{Y}{Numeric matrix, individuals by traits, with no missing values.}
+\item{Y}{Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.}
 
-\item{haplotypes}{Phased haplotypes: an array, individuals by 2 by markers,
-of allele codes (0/1, or any codes compared for equality). Windows of
-\code{window} consecutive markers, moved by \code{step}, are built within each
-chromosome of \code{snp_info$chrom}.}
+\item{haplotypes}{Phased haplotype array (individuals by 2 by markers) of
+allele codes (0/1 or any values compared for equality). Sliding windows of
+\code{window} consecutive markers advancing by \code{step} are constructed within
+each chromosome defined by \code{snp_info$chrom}.}
 
-\item{windows}{Instead of \code{haplotypes}, a list of window loadings: matrices
-with one row per individual such that \code{L \%*\% t(L)} is the local
-relationship of the window (for example a factor of an IBD matrix from
-another program). \code{window_info}, a data frame with one row per window,
-is carried into the results.}
+\item{windows}{Alternative to \code{haplotypes}: a list of window loading
+matrices with one row per individual such that \code{L \%*\% t(L)} equals the
+local relationship matrix (for example, factors of externally computed IBD
+matrices). \code{window_info} is a data frame with one row per window carried
+into the results.}
 
 \item{window_info}{See \code{windows}.}
 
-\item{founders}{Instead of \code{haplotypes} or \code{windows}, expected founder
-dosages of a multi-parent cross: an array, individuals by founders by
-positions, as for \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}}. A window's local
-relationship is the weighted expected sharing of founder haplotypes,
-\verb{sum_m w_m D_m D_m'} over its positions (\code{D_m} the dosages at position
-\code{m}); \code{window = 1} tests each position alone. The dosages are rotated
-once per chromosome and the windows built from the rotated columns,
-which is much faster than passing the same loadings as \code{windows}.}
+\item{founders}{Alternative to \code{haplotypes} and \code{windows}: expected founder
+dosages from a multi-parent cross (individuals by founders by positions),
+as in \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}}. Local sharing in a window is computed as
+the weighted cross-product \verb{sum_m w_m D_m D_m'} across positions (\code{window = 1} tests each position individually). Dosages are rotated once per
+chromosome before forming windows, which is substantially faster than
+supplying precomputed loadings via \code{windows}.}
 
-\item{weights}{With \code{founders}, the relative weights of the positions of
-a window (length \code{window}); by default they rise linearly to the middle
-(1-2-3-2-1 for five positions).}
+\item{weights}{Relative weights across positions within each founder window
+(length \code{window}); defaults to symmetric linear weights peaking at the
+centre (for example 1-2-3-2-1 for five positions).}
 
 \item{fit, G, E, A, X}{As for \code{\link[=indri_gwas]{indri_gwas()}}. \code{A} is required.}
 
-\item{snp_info}{Data frame with one row per marker of \code{haplotypes}
-(\code{snp}, \code{chrom}, \code{pos}); windows are reported at their middle marker.}
+\item{snp_info}{Data frame with one row per marker of \code{haplotypes} (\code{snp},
+\code{chrom}, \code{pos}); windows are indexed by their middle marker.}
 
-\item{window, step}{Window width and step, in markers (in positions with
-\code{founders}).}
+\item{window, step}{Window width and step size, measured in markers (or
+positions when using \code{founders}).}
 
-\item{kernel}{How haplotypes are compared within a window:
-\code{"identical"} (two haplotypes share an effect when identical at every
-marker of the window, so the window term is a random effect of the
-distinct haplotypes) or \code{"match"} (the share is the proportion of
-matching alleles, weighted towards the middle of the window).}
+\item{kernel}{Haplotype similarity kernel within a window: \code{"identical"}
+treats distinct haplotypes as independent levels of a random effect,
+whereas \code{"match"} computes the proportion of matching alleles weighted
+toward the window centre.}
 
-\item{mode}{\code{"multi_trait"} (one test per window, all traits) or
-\code{"single_trait"} (one test per window and trait).}
+\item{mode}{\code{"multi_trait"} (one joint test per window) or \code{"single_trait"}
+(separate tests per window and trait).}
 
-\item{test}{\code{"lrt"}, a restricted likelihood-ratio test of \code{tau = 0}, or
-\code{"score"}, a variance-component score test (no fit per window).}
+\item{test}{\code{"lrt"} for a restricted likelihood-ratio test of \code{tau = 0}, or
+\code{"score"} for a variance-component score test that avoids per-window
+optimisation.}
 
-\item{background}{\code{"fixed"} holds the null \code{delta} for every window;
-\code{"refit"} fits \code{delta} again with the window term (with \code{"lrt"} only).
-For one trait, \code{"refit"} refits every variance component, as cLDLA does.}
+\item{background}{\code{"fixed"} holds the null \code{delta} constant across windows,
+whereas \code{"refit"} re-estimates \code{delta} jointly with the window component
+(supported with \code{"lrt"} only; for a single trait this refits all variance
+components, matching cLDLA).}
 
 \item{single_trait_variance, delta}{As for \code{\link[=indri_gwas]{indri_gwas()}}.}
 
-\item{random, random_cov}{Extra random effects (a litter, nurse or cage),
-as in \code{\link[=indri_gwas]{indri_gwas()}}: named lists of factors and of their trait
-covariances (or \code{fit$random}). Only with \code{background = "fixed"}. The
-window term is then tested against \verb{V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I}.}
+\item{random, random_cov}{Optional extra random effects (such as litter,
+nurse, or cage), as in \code{\link[=indri_gwas]{indri_gwas()}}, supported with
+\code{background = "fixed"} only. The window term is tested against
+\verb{V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I}.}
 
-\item{cores}{Number of forked processes over windows (not on Windows).}
+\item{cores}{Number of forked processes across windows (single-threaded on
+Windows).}
 }
 \value{
-An object of class \code{c("indri_gwas_local", "indri_gwas")}:
-\code{pvalues} (windows, or windows by traits), \code{stat} (the likelihood-ratio
-or score statistic), \code{tau} (the window variance relative to the
-polygenic one, per unit of the window's mean local relationship;
-\code{NA} for the score test; it grows without bound when a trait has little
-polygenic variance), \code{share} (windows by traits: the window's share of
-each trait's variance at the estimate, the readable version of \code{tau}),
-\code{delta} (the null \code{delta}, or per window with
-\code{"refit"}), \code{rank} and \code{n_haplotypes} per window, \code{snp_info} (one row
-per window: middle marker, \code{start}, \code{end}), and the scan's settings.
+An object of class \code{c("indri_gwas_local", "indri_gwas")} containing
+\code{pvalues} (windows, or windows by traits), \code{stat} (LRT or score
+statistic), \code{tau} (window variance relative to polygenic variance per unit
+mean local relationship; \code{NA} for the score test, and potentially large
+when a trait has near-zero polygenic variance), \code{share} (windows by
+traits, giving each window's estimated share of total trait variance),
+\code{delta} (null scalar, or per window under \code{"refit"}), \code{rank} and
+\code{n_haplotypes} per window, \code{snp_info} (one row per window with middle
+marker, \code{start}, and \code{end}), and scan metadata.
 }
 \description{
-Tests, window by window along the genome, whether the local relationship of
-the individuals (their sharing of haplotypes in the window) explains
-variance in the traits beyond the genome-wide polygenic background. This is
-the test of combined linkage-disequilibrium and linkage analysis (cLDLA),
-run in the linear mixed models of \code{\link[=indri_gwas]{indri_gwas()}}: a random-effects
-counterpart of \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}} for populations without known
-founders.
+Tests sequentially across genomic windows whether local haplotype sharing
+explains trait variance beyond the genome-wide polygenic background. This
+implements combined linkage-disequilibrium and linkage analysis (cLDLA)
+within the linear mixed-model framework of \code{\link[=indri_gwas]{indri_gwas()}}, providing a
+random-effects counterpart to \code{\link[=indri_gwas_haplotypes]{indri_gwas_haplotypes()}} when founder
+identities are unknown.
 }
 \details{
-The model for window \code{w} is
+For window \code{w}, the model is
 \verb{vec(Y) ~ N(vec(X B), sigma^2 (G (x) A + tau G (x) K_w + delta E (x) I))},
-with \code{K_w} the local relationship of the window scaled to a mean diagonal
-of one. The window term has the trait covariance shape of the polygenic
-term, so every test has one parameter. \code{G} and \code{E} set the shapes and are
-held fixed; \code{delta} is fitted once by REML under the null, or again in
-every window with \code{background = "refit"}.
+where \code{K_w} is the window's local relationship matrix scaled to unit mean
+diagonal. Constraining the window term to share the trait covariance shape
+of \code{G} yields a single variance-ratio parameter \code{tau} per window. \code{G} and
+\code{E} are held fixed; \code{delta} is estimated once under the null or re-fitted
+per window when \code{background = "refit"}.
 
-The likelihood-ratio p-value uses the 50:50 mixture of a point mass at
-zero and a chi-square with one degree of freedom, the large-sample null of
-a variance on its boundary. The score statistic is referred to its
-weighted chi-square null by the moment matching of Liu, Tang and Zhang
-(2009). Both are approximations whose calibration in a given design should
-be checked, by permutation or simulation, before trusting small p-values.
+Likelihood-ratio p-values are computed from the asymptotic 50:50 mixture of
+a point mass at zero and a chi-square(1) distribution, corresponding to a
+variance component tested on its lower boundary. Score-test p-values use the
+weighted chi-square moment-matching approximation of Liu, Tang and Zhang
+(2009). Both approximations should be checked via permutation or simulation
+for a given study design before interpreting extreme p-values.
 
-\strong{Relationship matrices.} The window test asks whether the window
-explains variance that \code{A} does not. With a leave-one-chromosome-out \code{A}
-(as from \code{\link[=indri_gemma_kinship]{indri_gemma_kinship()}}), the scanned chromosome's own polygenic
-variance is not in \code{A}, so a window test picks it up wherever the window
-tags it, as a SNP or founder scan does, and somewhat more readily: in
-traits drawn from a fitted polygenic model with no QTL in a mouse
-intercross, LOCO scans had about a quarter of the windows at p < 0.001,
-and the scans with the genome-wide \code{A} that generated the traits were
-calibrated. Read windows that pass a threshold under LOCO as regions with
-genetic variance, not necessarily single QTL.
+\strong{Relationship matrices.} Window tests detect variance not captured by
+\code{A}. Under a leave-one-chromosome-out (LOCO) relationship matrix (such as
+from \code{\link[=indri_gemma_kinship]{indri_gemma_kinship()}}), the scanned chromosome's polygenic variance
+is absent from \code{A} and therefore registers as window signal. In null traits
+simulated from a fitted polygenic model in a mouse intercross, LOCO scans
+produced \code{p < 0.001} at roughly one quarter of windows, whereas scans using
+the full genome-wide \code{A} remained calibrated. Significant windows under
+LOCO should therefore be interpreted as regions carrying genetic variance
+rather than necessarily isolated QTLs.
 
-Each window costs an SVD of its loadings, their rotation by the
-eigenvectors of \code{A} (\verb{O(N^2 r)} for rank \code{r}), and, with the fixed
-background, one eigendecomposition of an r-by-r matrix per trait.
+Computational cost per window consists of an SVD of its loadings, rotation
+by the eigenvectors of \code{A} (\verb{O(N^2 r)} for rank \code{r}), and under the fixed
+background one \code{r}-by-\code{r} eigendecomposition per trait.
 }
 \references{
 Liu H, Tang Y, Zhang HH (2009). A new chi-square approximation

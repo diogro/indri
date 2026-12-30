@@ -7,23 +7,23 @@
 \method{summary}{indri_gwas_local}(object, n = 10L, ...)
 }
 \arguments{
-\item{object}{An \code{indri_gwas_local} scan.}
+\item{object}{An \code{indri_gwas_local} object.}
 
-\item{n}{Number of windows to show.}
+\item{n}{Number of top windows to display.}
 
 \item{...}{Unused.}
 }
 \value{
-An object of class \code{summary.indri_gwas_local}: \code{top} (a data
-frame), \code{n_tested}, \code{boundary} (share of tests with \code{tau = 0}, or \code{NA}
-for the score test) and the scan's description.
+An object of class \code{summary.indri_gwas_local} containing \code{top} (a
+data frame), \code{n_tested}, \code{boundary} (proportion of tests with \code{tau = 0},
+or \code{NA} for the score test), and the scan metadata.
 }
 \description{
-The windows with the smallest p-values, and for the likelihood-ratio test
-the share of tests whose estimate is on the boundary (\code{tau = 0}; about half
-under the null). Genomic inflation (\code{lambda_gc}) is not reported: the
-p-values of a variance on its boundary are not chi-square, and more than
-half are exactly one under the null.
+Reports the windows with the smallest p-values and, for likelihood-ratio
+tests, the proportion of windows estimated on the lower boundary (\code{tau = 0},
+expected to be roughly 0.5 under the null). Genomic inflation (\code{lambda_gc})
+is omitted because boundary-variance p-values follow a mixture distribution
+rather than a chi-square distribution.
 }
 \seealso{
 \code{\link[=indri_gwas_local]{indri_gwas_local()}}

@@ -9,41 +9,40 @@ vignette: >
 
 
 
-A genome scan of 6 traits on 353 SNPs, with additive and dominance effects,
-runs over four thousand tests and reports the loci one trait at a time.
-Mitteroecker, Cheverud and Pavlicev (2016) instead look for the few
-combinations of traits under the strongest genetic control, and the
-combinations of loci behind them: one singular value decomposition of the
-association between all markers and all traits, tested dimension by
-dimension. `indri_mgp()` implements it. This vignette runs the paper's
-analyses on the LG/SM F3 mice shipped with indri, and sets the results next
-to the paper's. It was precomputed.
+A marker-by-marker genome scan of 6 traits across 353 SNPs with additive and
+dominance terms involves over four thousand separate tests. Mitteroecker,
+Cheverud and Pavlicev (2016) instead extract orthogonal combinations of traits
+and loci explaining the strongest joint genetic associations using a single
+singular value decomposition (SVD), tested sequentially by dimension.
+`indri_mgp()` implements this approach. This vignette applies the paper's
+analyses to the LG/SM F3 mice shipped with `indri` and compares the outputs
+with those reported in the paper; results are precomputed.
 
 ## The method in brief
 
-With `Z` the genotype scores and `Y` the traits, both centred, approach ii
-of the paper (the default) finds the trait combination `Yb` and the locus
-combination `Za` that maximise the genetic variance of `Yb`,
-`Cov(Za, Yb)^2 / Var(Za)`. The solution is the singular value decomposition
-of `(Z'Z)^-1/2 Z'Y`: `b` is a right singular vector, `a = (Z'Z)^-1/2 u` maps
-the left one back to the loci, and `lambda^2 / df` is the genetic variance.
-Further dimensions are the next singular pairs, so the squared singular
-values split the genetic variance of all traits into independent
-dimensions. Approaches i, iii and iv maximise the genetic effect, the
-heritability (canonical correlation) and the covariance (partial least
-squares) instead; `?indri_mgp` has the four side by side.
+Given centred genotype scores `Z` and centred traits `Y`, approach ii (the
+default) identifies the trait combination `Yb` and locus combination `Za` that
+maximise the genetic variance of `Yb`, `Cov(Za, Yb)^2 / Var(Za)`. The solution
+follows from the SVD of `(Z'Z)^-1/2 Z'Y`: `b` is a right singular vector,
+`a = (Z'Z)^-1/2 u` maps the left singular vector back to the marker space, and
+`lambda^2 / df` gives the associated genetic variance. Subsequent singular
+pairs partition the remaining genetic variance across orthogonal trait
+directions. Approaches i, iii, and iv maximise the genetic effect, heritability
+(canonical correlation), and covariance (partial least squares), respectively,
+as summarised in `?indri_mgp`.
 
 ## The data
 
-The paper analysed 11 traits of the F2 and F3 of the LG/J x SM/J cross:
-four long bones, tail length, body weight and five organ weights. Its data
-are on Dryad, but in that deposit the columns of the weights and of tail
-length are not in the order of the mice: they show no association with the
-markers, or with the long bones of the same rows, while the same weights of
-the same F3 mice in `lgsm_f3` do. So this vignette uses `lgsm_f3`, which has
-the organ weights and body weight (at week 10) of the F3, though not the
-bones or the tail, with the fixed effects of the other vignettes (sex,
-litter size at birth and at weaning, cohort):
+The original study analysed 11 traits measured in the F2 and F3 generations of
+the LG/J × SM/J cross: four long bones, tail length, body weight, and five
+organ weights. Although those data were deposited on Dryad, the weight and
+tail-length columns in that deposit are misaligned with the mouse IDs and show
+no association with either the markers or the long bones on the same rows. By
+contrast, the corresponding weights in `lgsm_f3` match the F3 genotypes. This
+vignette therefore uses the five organ weights and week-10 body weight from
+`lgsm_f3` (long bones and tail length are absent), adjusting for the same
+fixed effects as the other vignettes (sex, litter size at birth and at weaning,
+and cohort):
 
 
 ``` r
@@ -64,15 +63,16 @@ c(mice = nrow(Y), snps = ncol(dosage), families = length(unique(d$FAMILY)))
 #>     1521      353      195
 ```
 
-`X` is partialled out of the traits and the genotypes, as the paper
-corrected its traits for sex, litter size and age; the traits are then
-standardised (`scale = TRUE`), as in the paper.
+Following the original analysis, fixed effects `X` are partialled out of both
+traits and genotypes, and the residualised traits are standardised
+(`scale = TRUE`).
 
 ## Approach ii on the whole genome
 
-Every locus enters as its additive score and its dominance score
-(`dominance = TRUE`, 706 columns), and the inverse square root of `Z'Z` uses
-the first 80 principal components of the genotype scores, as in the paper:
+Each locus enters with both additive and dominance scores (`dominance = TRUE`,
+yielding 706 columns). As in the original paper, the generalised inverse square
+root of `Z'Z` is constructed from the first 80 principal components of the
+genotype scores:
 
 
 ``` r
@@ -97,25 +97,26 @@ fit
 #>    6           7.92           0.0414   0.0250               0.367 0.113   1e-04
 ```
 
-The 80 components hold 75% of the
-variation in the genotype scores (76% in the paper). The first dimension
-takes 67% of the genetic variance of the
-six traits (72% of 11 traits in the paper), and the first three
-88% (87%).
+These 80 components capture 75% of the
+genotype variation (76% in the paper). The first dimension explains
+67% of the genetic variance across the six
+traits (72% across 11 traits in the paper), and the first three together
+explain 88% (87% in the paper).
 
 ### Testing the dimensions
 
-`indri_mgp()` tests each dimension sequentially: the trait directions of
-the earlier dimensions are removed, and the first singular value of what is
-left is compared with the same statistic on permuted traits. The paper
-instead compared the `k`-th singular value with the `k`-th of the permuted
-data, which rejects too often after a strong dimension: the observed second
-value is the largest of the remaining noise, the permuted one only the
-second largest (`?indri_mgp` has a simulation). And permuting traits across
-all mice breaks the link between the markers
-and the polygenic background that sibs share; the paper suggests a
-restricted permutation for structured pedigrees, and `strata` keeps each
-permutation within families, where only segregation among sibs remains:
+`indri_mgp()` tests dimensions sequentially by projecting out the trait
+directions of earlier dimensions and comparing the leading singular value of
+the remaining matrix against the same statistic under permutation. By contrast,
+the paper compared the `k`-th observed singular value directly against the
+`k`-th permuted singular value, which is anti-conservative after a strong
+leading dimension because the observed `k`-th value behaves like the largest
+of the remaining dimensions while the permuted `k`-th value is only the `k`-th
+largest (`?indri_mgp` includes a simulation). In addition, unrestricted
+permutation across all mice disrupts pedigree structure by breaking the link
+between markers and shared polygenic background. Passing `strata = d$FAMILY`
+restricts permutations within families, as suggested by the paper for
+structured pedigrees, isolating segregation among sibs:
 
 
 ``` r
@@ -134,10 +135,12 @@ data.frame(dim = 1:6, fraction = round(fit$dims$fraction, 3),
 #> 6   6    0.025    1e-04    3e-04
 ```
 
-Here all six dimensions pass both, within families included: with six heritable traits and 1521 mice, there is
-genetic signal in every direction of the trait space. Cross-validation
-(below) agrees for the first four. The map is still dominated by one
-dimension, as in the paper, but it is not otherwise low-dimensional.
+All six dimensions reach statistical significance under both unrestricted and
+within-family permutations. With six heritable traits and 1521 mice, detectable
+genetic variation spans the full trait space, and cross-validation (below)
+supports positive out-of-sample prediction for the first four dimensions. While
+the first dimension accounts for most of the genetic variance, the remaining
+directions are not strictly null.
 
 ### The scree plot (Figure 2A)
 
@@ -163,11 +166,12 @@ plot(fit, type = "phenotypic", dims = 1:3)
 <p class="caption">plot of chunk phenotypic</p>
 </div>
 
-Dimension 1 is general size: every trait positive, body weight the
-largest, the organs following it. Dimension 2 contrasts the spleen with the
-kidney and heart, and dimension 3 the fat pad with the organs. The paper's
-first dimension was limb length, which these data do not have; its second
-was body and organ weight, the analogue of the first here.
+Dimension 1 represents general size, with positive loadings on all traits led
+by body weight and followed by the organs. Dimension 2 contrasts spleen with
+kidney and heart, while dimension 3 contrasts fat pad with the remaining
+organs. The paper's first dimension reflected limb length, which is absent from
+this dataset; its second dimension represented body and organ weight,
+corresponding to dimension 1 here.
 
 ### The genetic latent variable of the first dimension (Figure 4)
 
@@ -181,9 +185,9 @@ plot(fit, type = "genetic", dims = 1)
 <p class="caption">plot of chunk genetic</p>
 </div>
 
-The additive (blue) and dominance (red) coefficients of the first dimension
-are the partial effects of each locus on it. The chromosomes of the 40
-largest additive coefficients:
+The additive (blue) and dominance (red) coefficients represent the partial
+effects of each locus on the first dimension. The table below counts the
+chromosomal locations of the 40 largest additive coefficients:
 
 
 ``` r
@@ -193,16 +197,16 @@ table(info$chrom[order(-abs(fit$a[, 1]))[1:40]])
 #>  3  1  7  2  6  3  3  1  5  8  1
 ```
 
-Chromosomes 4, 6, 10 and 11 hold most of them.
+Most of these large coefficients occur on chromosomes 4, 6, 10, and 11.
 
 ### The genetic covariance structure (Figure 5)
 
-Because the `b` of approach ii are an orthonormal basis of the trait space,
-`lambda_k b_k` places each trait in a "genetic" space: the squared length of
-a trait's vector over the first dimensions approximates its genetic
-variance, and the angle between two traits their genetic correlation. Over
-all dimensions this is `G_markers`, the genetic covariance the markers imply
-(the paper's Eq. B2):
+Because the `b` vectors of approach ii form an orthonormal basis of the trait
+space, scaling them by `lambda_k` embeds each trait in a genetic space where
+the squared vector length over the leading dimensions approximates a trait's
+genetic variance and the angle between vectors reflects their genetic
+correlation. Summing over all dimensions yields `G_markers`, the marker-implied
+genetic covariance matrix (Eq. B2 of the paper):
 
 
 ``` r
@@ -247,16 +251,16 @@ round(stats::cov2cor(fit$G_markers), 2)
 #> WEEK10   0.76  0.59   0.69   0.46  0.82   1.00
 ```
 
-Body weight is most closely tied to liver (0.82) and fat pad (0.76), and
-the spleen is the most independent trait, as its own dimension above
-suggests.
+Body weight correlates most strongly with liver (0.82) and fat pad (0.76),
+whereas spleen is the most independent trait, consistent with its prominent
+loading on dimension 2.
 
 ## Overfitting: leave-one-out cross-validation
 
-The `r2` above is in-sample. The paper refitted the coefficients without
-each mouse in turn and predicted it (0.36 for its first dimension, 0.17 for
-its third). Leave-one-out refits the model once per mouse, which took most
-of the time of this vignette:
+Because `r2` is evaluated in sample, the paper also performed leave-one-out
+cross-validation, reporting out-of-sample `r2` values of 0.36 for dimension 1
+and 0.17 for dimension 3. Refitting the model once per mouse accounts for most
+of the runtime of this vignette:
 
 
 ``` r
@@ -270,13 +274,16 @@ round(loo$dims[, c("dim", "r2", "r2_cv")], 3)
 #> 4   4 0.194 0.097
 ```
 
-Out of sample, the first dimension keeps 0.32 of its 0.39 and the second
-0.16 of 0.25: much of the in-sample association is real.
+In leave-one-out cross-validation, dimension 1 achieves `r2_cv = 0.315`
+(compared with an in-sample `r2` of 0.387), and dimension 2 achieves
+`r2_cv = 0.163` (compared with 0.254), showing that most of the in-sample
+variance explained by the leading dimensions generalises out of sample.
 
-The paper also showed that a multiple regression of body weight on all 706
-scores, which explained 47% of its variance in Kramer et al. (1998), fell
-to about 3% out of sample. The same regression for week-10 weight, with 10
-folds:
+The paper also demonstrated severe overfitting in an unregularised multiple
+regression of body weight on all 706 genotype scores, where the 47% in-sample
+`r2` reported by Kramer et al. (1998) fell to roughly 3% under
+cross-validation. Repeating that regression for week-10 body weight with
+10-fold cross-validation gives:
 
 
 ``` r
@@ -288,16 +295,17 @@ round(kramer$dims[, c("r2", "r2_cv")], 3)
 #> 1 0.725 -0.103
 ```
 
-In sample the regression explains 73% of week-10 weight; out of sample its
-predictions are worse than the mean (`r2_cv` is `1 - PRESS / SS`, which
-goes below zero). The 80 components and the reduction to one latent
-variable are what keep `indri_mgp()` from that overfit.
+The full regression yields an in-sample `r2` of 0.725, whereas its 10-fold
+cross-validated `r2_cv` (`1 - PRESS / SS`) drops to -0.103, performing worse
+than predicting the sample mean. Truncating `Z'Z` to 80 principal components
+and extracting low-rank latent variables mitigates this overfitting.
 
-## How many components?
+## Choosing the number of components
 
-The results depend on the number of components in the inverse. The paper
-found the phenotypic coefficients and the scree plot stable over a wide
-range, and the genetic coefficients over small changes:
+Estimates depend on the number of principal components retained when inverting
+`Z'Z`. The paper reported that the phenotypic vectors and scree plot remained
+stable across a wide range of component counts, while genetic coefficients were
+more sensitive:
 
 
 ``` r
@@ -324,19 +332,20 @@ stab
 #> 5        320              0.97       0.61 0.54    0.25   -0.01  0.998   0.41
 ```
 
-`cos_b1` compares the first phenotypic vector with the 80-component one,
-`cor_a1` the first genetic vectors. As in the paper, the phenotypic vector does
-not move (cosine 0.99 or more at every setting), while the genetic
-coefficients change with the number of components (correlation 0.41 to 1).
-The in-sample `r2` rises with every component, while the cross-validated
-one levels off at 80 to 160 components for dimension 1 and peaks at 80 for
-dimension 2: the overfitting Appendix B warns about.
+Here `cos_b1` and `cor_a1` measure similarity to the 80-component first
+phenotypic and genetic vectors, respectively. Consistent with the paper, `b`
+remains nearly invariant across all tested component counts (cosine >= 0.99),
+whereas `a` varies substantially (correlation 0.41 to 1.00). In-sample `r2`
+increases monotonically with the number of components, while cross-validated
+`r2_cv` plateaus between 80 and 160 components for dimension 1 and peaks at 80
+for dimension 2, illustrating the overfitting described in Appendix B of the
+paper.
 
 ## Chromosome 6
 
-The paper's second analysis used chromosome 6 alone, with additive and
-dominance scores at 22 SNPs and 89 loci imputed between them, and 8
-components. `lgsm_genotypes` has the 22 SNPs only:
+The paper's second analysis examined chromosome 6 alone using 8 principal
+components across additive and dominance scores for 22 genotyped SNPs and 89
+imputed intermediate loci. `lgsm_genotypes` contains the 22 genotyped SNPs:
 
 
 ``` r
@@ -362,11 +371,13 @@ round(fit6$b[, 1:2], 2)
 #> WEEK10 0.74 -0.24
 ```
 
-Eight components hold 85% of the variation of the 44 scores (89% of 222 in
-the paper). The first dimension, body weight with liver and the other
-organs but not the spleen, takes 83% of the genetic variance (the paper:
-limb length, 85%); the second, heart against fat pad, 8% (the paper: body
-and organ weight, 8%, p = 0.090), with p = 0.04 by the sequential test.
+Eight components explain 85% of the variance among the 44 marker scores
+(compared with 89% of 222 scores in the paper). Dimension 1 captures body
+weight, liver, and the other organs except spleen, accounting for 83% of the
+genetic variance (versus limb length at 85% in the paper). Dimension 2
+contrasts heart against fat pad and accounts for 8% of the genetic variance
+(versus body and organ weight at 8% and `p = 0.090` in the paper), reaching
+`p = 0.04` under the sequential test.
 
 
 ``` r
@@ -380,10 +391,11 @@ plot(fit6)
 
 ### Bootstrap intervals (Figure 6)
 
-The paper drew 90% bootstrap intervals for the coefficients of both
-dimensions, to show how stable they are (not to test them). The fixed
-effects are partialled out once (a resample can miss a cohort), then mice
-are resampled, with the signs of each replicate matched to the fit:
+To evaluate coefficient stability rather than perform hypothesis testing, the
+paper computed 90% bootstrap intervals for both dimensions. Below, fixed
+effects are partialled out once (preventing resamples from dropping a cohort
+level), mice are resampled with replacement, and signs in each replicate are
+aligned with the original fit:
 
 
 ``` r
@@ -453,17 +465,17 @@ ggplot(ge6, aes(cM, value, colour = effect, fill = effect)) +
 <p class="caption">plot of chunk figure6-genetic</p>
 </div>
 
-The additive effects on dimension 1 (blue) rise towards the distal end of
-the chromosome, and the second dimension's intervals are much wider than
-the first's, most of its phenotypic intervals crossing zero: as in the
-paper's Figure 6, a stable first dimension and an uncertain second.
+For dimension 1, additive coefficients (blue) increase toward the distal end
+of chromosome 6. Consistent with Figure 6 of the paper, dimension 1 has
+relatively narrow bootstrap intervals, whereas dimension 2 has wide intervals
+with most phenotypic loadings overlapping zero.
 
 ## The other three approaches (Appendix C)
 
-The paper's Appendix C applied approaches i, iii and iv to the same data.
-Approach iii needed the traits reduced to their first principal components
-(four of 11 in the paper; three of six here), and approach iv needs no
-inverse at all:
+Appendix C of the paper compared approaches i, iii, and iv on the same data.
+Approach iii required reducing the traits to their leading principal components
+(four of 11 in the paper; three of six here), while approach iv requires no
+matrix inversion:
 
 
 ``` r
@@ -490,19 +502,19 @@ data.frame(
 #> covariance     covariance 0.71 / 0.11 / 0.08          0.997          0.995
 ```
 
-Approaches i and iv find the dimensions of approach ii (cosines 0.99 or
-more for the first two). Approach iii, which maximises heritability, departs
-most (0.91 for the first), as the paper found it the least stable; it also
-scales its vectors differently (`b = (Y'Y)^-1/2 v`), so only their
-direction compares.
+Approaches i and iv recover essentially the same first two dimensions as
+approach ii (cosines >= 0.99). Approach iii, which maximises heritability,
+diverges most (cosine 0.91 for dimension 1), matching the paper's observation
+that it is the least stable variant. Because approach iii scales its vectors
+differently (`b = (Y'Y)^-1/2 v`), only directions are comparable.
 
 ## Relatedness
 
-The paper also ran a generalised least-squares version with a relationship
-matrix as `Omega`, and found that it "had only a limited effect on the
-results". With the F3 relationship matrix, and with `A + I`, the
-covariance between relatives' phenotypes when heritability is about one
-half:
+The paper also evaluated a generalised least-squares (GLS) formulation using a
+relationship matrix as `Omega` and reported that it had a limited effect on the
+results. Below, `indri_mgp()` is fitted using both the F3 relationship matrix
+`A` alone and `A + I` (corresponding to the phenotypic covariance of relatives
+at a heritability near 0.5):
 
 
 ``` r
@@ -524,24 +536,26 @@ t(sapply(gls, function(g) round(abs(colSums(g$b[, 1:3] * fit$b[, 1:3])), 2)))
 #> A_plus_I    1 0.99 0.98
 ```
 
-The dimensions keep their directions (cosines 0.97 or more), and the first
-loses some of its share of the genetic variance, more with `A` itself than
-with `A + I`: the "limited effect" the paper reports. Whitening by `A` alone
-discounts everything that sibs share, as if the traits were fully
-heritable; `A + delta I` is the covariance of relatives' phenotypes.
+The resulting dimensions retain nearly identical directions (cosines >= 0.97).
+The first dimension accounts for a somewhat smaller share of the genetic
+variance under GLS, more noticeably with `A` alone than with `A + I`,
+consistent with the paper's observation of a limited effect. Whitening by `A`
+alone removes all variance shared among sibs as though traits were completely
+heritable, whereas `A + delta I` reflects the phenotypic covariance among
+relatives.
 
 ## Summary
 
 | | paper (F2 and F3, 11 traits) | here (F3, 6 traits) |
 |---|---|---|
 | mice | 1581 | 1521 |
-| 80 components hold | 76% | 75% |
+| variance held by 80 components | 76% | 75% |
 | dimension 1 | limb length, 72% | general size, 67% |
-| `r2` of dimension 1, in sample / leave-one-out | 0.43 / 0.36 | 0.39 / 0.32 |
-| first three dimensions | 87% | 88% |
-| dimensions significant | 1 and 3 (the paper's test, all mice) | all six (sequential test, within families) |
+| `r2` of dimension 1 (in-sample / leave-one-out) | 0.43 / 0.36 | 0.39 / 0.32 |
+| variance in first three dimensions | 87% | 88% |
+| significant dimensions | 1 and 3 (paper's test, all mice) | all six (sequential test, within families) |
 | chromosome 6, dimension 1 | limb length, 85% | general size, 83% |
-| other approaches | similar first two dimensions | the same, iii least stable |
+| other approaches | similar first two dimensions | similar; approach iii least stable |
 | relationship matrix (GLS) | limited effect | limited effect |
 
 ## Reference

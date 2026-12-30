@@ -1,27 +1,28 @@
 #' Plot an association scan
 #'
-#' A Manhattan plot (`-log10(p)` along the genome) or a QQ plot (observed
-#' against expected `-log10(p)` under the null), drawn with ggplot2 and
-#' returned as a `ggplot` object to print, save or extend.
+#' Creates a Manhattan plot (`-log10(p)` along the genome) or a QQ plot
+#' (observed versus expected `-log10(p)` under the null) using `ggplot2`,
+#' returning a `ggplot` object that can be printed, saved, or modified.
 #'
-#' @param x An `indri_gwas` scan.
+#' @param x An `indri_gwas` object.
 #' @param type `"manhattan"` or `"qq"`.
-#' @param which The p-values to draw: `"joint"` (`pvalues`, the default),
-#'   `"dominance"` (`pvalues_dominance`), `"gxe"` (`pvalues_gxe`) or
+#' @param which Which p-values to plot: `"joint"` (`pvalues`, the default),
+#'   `"dominance"` (`pvalues_dominance`), `"gxe"` (`pvalues_gxe`), or
 #'   `"empirical"` (`pvalues_empirical`).
-#' @param trait For single-trait scans, the trait to draw; `NULL` (the
-#'   default) draws each SNP's smallest p-value over traits, adjusted when
-#'   the scan was (`pvalues_adjust`). The QQ plot of a single-trait scan
-#'   uses every SNP and trait when `trait` is `NULL`.
-#' @param threshold Significance line on the Manhattan plot, as a p-value;
-#'   defaults to Bonferroni over the SNPs drawn (`0.05 / M`). `NA` for none.
-#' @param highlight Names of SNPs to mark and label.
+#' @param trait For single-trait scans, the trait to display; `NULL` (the
+#'   default) plots each SNP's smallest p-value across traits (adjusted when
+#'   available in `pvalues_adjust`). QQ plots of single-trait scans pool all
+#'   SNP-trait pairs when `trait` is `NULL`.
+#' @param threshold Significance line on the Manhattan plot (as a p-value),
+#'   defaulting to Bonferroni over plotted SNPs (`0.05 / M`). Set to `NA` to
+#'   omit.
+#' @param highlight Names of SNPs to highlight and label.
 #' @param ... Unused.
 #' @return A `ggplot` object.
-#' @details The Manhattan plot places SNPs by `chrom` and `pos` from
-#'   `snp_info` when both are there, chromosomes end to end; otherwise in
-#'   column order. SNPs with `NA` p-values (monomorphic, or without a
-#'   dominance estimate) are left out.
+#' @details When `snp_info` contains both `chrom` and `pos`, the Manhattan plot
+#'   arranges chromosomes end to end; otherwise SNPs are plotted in column
+#'   order. SNPs with `NA` p-values (such as monomorphic SNPs or SNPs lacking
+#'   estimable dominance effects) are omitted.
 #' @seealso [indri_gwas()]
 #' @export
 plot.indri_gwas <- function(x, type = c("manhattan", "qq"),
@@ -84,16 +85,16 @@ plot.indri_gwas <- function(x, type = c("manhattan", "qq"),
 
 #' Summarise an association scan
 #'
-#' The SNPs with the smallest p-values and the genomic inflation factor
-#' `lambda_gc` (the median test statistic over its expectation under the
-#' null; near 1 for a calibrated scan of mostly null SNPs).
+#' Reports the SNPs with the smallest p-values alongside the genomic inflation
+#' factor `lambda_gc` (the ratio of the median test statistic to its null
+#' expectation, which is near 1 for a calibrated scan dominated by null SNPs).
 #'
-#' @param object An `indri_gwas` scan.
+#' @param object An `indri_gwas` object.
 #' @param n Number of top SNPs (or SNP-trait pairs) to list.
 #' @param ... Unused.
-#' @return An object of class `summary.indri_gwas` with `top` (a data frame),
-#'   `lambda_gc` (one value, or one per trait for single-trait scans),
-#'   `n_tested` and the scan's description.
+#' @return An object of class `summary.indri_gwas` containing `top` (a data
+#'   frame), `lambda_gc` (scalar, or one per trait for single-trait scans),
+#'   `n_tested`, and the scan metadata.
 #' @export
 summary.indri_gwas <- function(object, n = 10L, ...) {
   df <- as.data.frame(object)

@@ -1,0 +1,2 @@
+# std::thread needs it on older Linux systems
+PKG_LIBS = -pthread
