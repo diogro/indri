@@ -158,9 +158,9 @@ data.frame(
     cor(upper(f$corrG), upper(fit_reml$corrG)), numeric(1)),
   row.names = NULL)
 #>     engine seconds blocks mean_abs_corrG corr_with_reml
-#> 1     reml       8     16      0.1844450      1.0000000
-#> 2   asreml      28     16      0.1828312      0.9994078
-#> 3 stanimal    1140     33      0.1761950      0.9904858
+#> 1     reml       4     16      0.1844460      1.0000000
+#> 2   asreml      28     16      0.1828312      0.9994079
+#> 3 stanimal    1140     33      0.1761950      0.9904849
 ```
 
 
@@ -243,7 +243,7 @@ round(sqrt(diag(fit_reml$G)), 2)     # genetic standard deviations, in grams
 #> growth910 
 #>      0.55
 summary(fit_reml)$min_eigenvalue
-#> [1] 0.1430734
+#> [1] 0.143074
 fit_reml$diagnostics$n_unconverged
 #> [1] 0
 ```
@@ -275,7 +275,7 @@ data.frame(pair = c("growth12-growth23", "growth34-growth45", "growth12-growth91
            lower = round(c(lo[1, 2], lo[3, 4], lo[1, 9]), 2),
            upper = round(c(hi[1, 2], hi[3, 4], hi[1, 9]), 2))
 #>                 pair estimate lower upper
-#> 1  growth12-growth23     0.06 -0.14  0.23
+#> 1  growth12-growth23     0.06 -0.13  0.26
 #> 2  growth34-growth45     0.14 -0.06  0.33
 #> 3 growth12-growth910     0.06 -0.15  0.29
 ```
@@ -412,7 +412,7 @@ data.frame(
 integration <- c(G = CalcEigenVar(cov2cor(G)), P = CalcEigenVar(cov2cor(P)))
 integration
 #>          G          P 
-#> 0.04903730 0.01478441
+#> 0.04903731 0.01478441
 ```
 
 `G` and the phenotypic covariance `P` point the same way (random skewers

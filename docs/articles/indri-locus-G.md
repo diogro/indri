@@ -137,7 +137,7 @@ round(rbind(`loci G vs polygenic G` = compare(locus$G, fit$G),
             `loci D vs loci G` = compare(locus$D + diag(1e-8, nrow(locus$D)), locus$G)), 2)
 #>                       random_skewers krzanowski correlation_of_entries
 #> loci G vs polygenic G           0.79       0.75                   0.43
-#> loci D vs loci G                0.56       0.63                   0.34
+#> loci D vs loci G                0.55       0.63                   0.34
 ```
 
 Random skewers compares the responses of the two matrices to the same

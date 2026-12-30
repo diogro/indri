@@ -194,7 +194,7 @@ data.frame(background = c("usual", "environment-specific"),
 #> 1                usual              1.560  1.00
 #> 2 environment-specific              1.284  1.03
 time_env[["elapsed"]]
-#> [1] 24.273
+#> [1] 24.354
 ```
 
 `pvalues_gxe` tests the interaction given the marker's main effect, with nine

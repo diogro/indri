@@ -233,9 +233,9 @@ time:</p>
 <span>    <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>, <span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  row.names <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     engine seconds blocks mean_abs_corrG corr_with_reml</span></span>
-<span><span class="co">#&gt; 1     reml       8     16      0.1844450      1.0000000</span></span>
-<span><span class="co">#&gt; 2   asreml      28     16      0.1828312      0.9994078</span></span>
-<span><span class="co">#&gt; 3 stanimal    1140     33      0.1761950      0.9904858</span></span></code></pre></div>
+<span><span class="co">#&gt; 1     reml       4     16      0.1844460      1.0000000</span></span>
+<span><span class="co">#&gt; 2   asreml      28     16      0.1828312      0.9994079</span></span>
+<span><span class="co">#&gt; 3 stanimal    1140     33      0.1761950      0.9904849</span></span></code></pre></div>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
@@ -315,7 +315,7 @@ the uncertainty of <code>G</code> is the point.</p>
 <span><span class="co">#&gt; growth910 </span></span>
 <span><span class="co">#&gt;      0.55</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">)</span><span class="op">$</span><span class="va">min_eigenvalue</span></span>
-<span><span class="co">#&gt; [1] 0.1430734</span></span>
+<span><span class="co">#&gt; [1] 0.143074</span></span>
 <span><span class="va">fit_reml</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">n_unconverged</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <ul>
@@ -346,7 +346,7 @@ whole matrix:</li>
 <span>           lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">lo</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">]</span>, <span class="va">lo</span><span class="op">[</span><span class="fl">3</span>, <span class="fl">4</span><span class="op">]</span>, <span class="va">lo</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">9</span><span class="op">]</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>           upper <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">hi</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">]</span>, <span class="va">hi</span><span class="op">[</span><span class="fl">3</span>, <span class="fl">4</span><span class="op">]</span>, <span class="va">hi</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">9</span><span class="op">]</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                 pair estimate lower upper</span></span>
-<span><span class="co">#&gt; 1  growth12-growth23     0.06 -0.14  0.23</span></span>
+<span><span class="co">#&gt; 1  growth12-growth23     0.06 -0.13  0.26</span></span>
 <span><span class="co">#&gt; 2  growth34-growth45     0.14 -0.06  0.33</span></span>
 <span><span class="co">#&gt; 3 growth12-growth910     0.06 -0.15  0.29</span></span></code></pre></div>
 <ul>
@@ -478,7 +478,7 @@ explains, is worth a second look.</li>
 <span><span class="va">integration</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>G <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html" class="external-link">CalcEigenVar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">G</span><span class="op">)</span><span class="op">)</span>, P <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html" class="external-link">CalcEigenVar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">P</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">integration</span></span>
 <span><span class="co">#&gt;          G          P </span></span>
-<span><span class="co">#&gt; 0.04903730 0.01478441</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.04903731 0.01478441</span></span></code></pre></div>
 <p><code>G</code> and the phenotypic covariance <code>P</code> point the
 same way (random skewers 0.91: the two respond alike to the same
 selection), but <code>G</code> is the more integrated, its correlations

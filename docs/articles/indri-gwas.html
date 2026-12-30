@@ -140,7 +140,7 @@ the relationship matrix <code>A</code>:</p>
 <span><span class="va">multi</span></span>
 <span><span class="co">#&gt; indri association scan: multi-trait LMM </span></span>
 <span><span class="co">#&gt;   353 SNPs, 9 traits, 1548 individuals</span></span>
-<span><span class="co">#&gt;   null variance ratio delta: 0.997</span></span>
+<span><span class="co">#&gt;   null variance ratio delta: 0.998</span></span>
 <span><span class="co">#&gt;   smallest p-value: 5.09e-20</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">multi</span>, n <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="co">#&gt; indri association scan: multi-trait LMM </span></span>
@@ -149,16 +149,16 @@ the relationship matrix <code>A</code>:</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; smallest p-values:</span></span>
 <span><span class="co">#&gt;            snp chrom    cM        bp   pos    pvalue</span></span>
-<span><span class="co">#&gt;      rs3683030     7 39.86  92968513 39.86 5.094e-20</span></span>
-<span><span class="co">#&gt;     rs13479385     7 38.13  87009942 38.13 6.179e-19</span></span>
-<span><span class="co">#&gt;      rs3722157     6 58.30 122444202 58.30 1.938e-18</span></span>
-<span><span class="co">#&gt;      rs6199136     6 70.18 140483280 70.18 8.711e-18</span></span>
-<span><span class="co">#&gt;     rs13479024     6 62.19 127614936 62.19 3.495e-17</span></span>
-<span><span class="co">#&gt;      rs6339546     6 64.45 133981207 64.45 1.634e-16</span></span>
-<span><span class="co">#&gt;  gnf07.056.997     7 27.70  56324216 27.70 5.491e-16</span></span>
-<span><span class="co">#&gt;    mCV23042866     6 54.62 117194262 54.62 5.820e-16</span></span></code></pre></div>
+<span><span class="co">#&gt;      rs3683030     7 39.86  92968513 39.86 5.089e-20</span></span>
+<span><span class="co">#&gt;     rs13479385     7 38.13  87009942 38.13 6.173e-19</span></span>
+<span><span class="co">#&gt;      rs3722157     6 58.30 122444202 58.30 1.936e-18</span></span>
+<span><span class="co">#&gt;      rs6199136     6 70.18 140483280 70.18 8.704e-18</span></span>
+<span><span class="co">#&gt;     rs13479024     6 62.19 127614936 62.19 3.492e-17</span></span>
+<span><span class="co">#&gt;      rs6339546     6 64.45 133981207 64.45 1.633e-16</span></span>
+<span><span class="co">#&gt;  gnf07.056.997     7 27.70  56324216 27.70 5.486e-16</span></span>
+<span><span class="co">#&gt;    mCV23042866     6 54.62 117194262 54.62 5.815e-16</span></span></code></pre></div>
 <p><code>delta</code> is the ratio between <code>E</code> and
-<code>G</code> that the scan re-fits under the null; at 0.997 it says
+<code>G</code> that the scan re-fits under the null; at 0.998 it says
 the <code>G</code> and <code>E</code> from <code><a href="../reference/fit_G.html">fit_G()</a></code> describe
 the data being scanned. The genomic inflation factor
 <code>lambda_gc</code> compares the median test statistic with its null
@@ -219,7 +219,7 @@ permutation estimate of the false discovery rate:</p>
 <code class="sourceCode R"><span><span class="va">perm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
 <span>                   n_permutations <span class="op">=</span> <span class="fl">999L</span>, fdr <span class="op">=</span> <span class="fl">0.05</span>, seed <span class="op">=</span> <span class="fl">1L</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
 <span><span class="va">perm</span><span class="op">$</span><span class="va">fdr_threshold</span></span>
-<span><span class="co">#&gt; [1] 0.02617688</span></span>
+<span><span class="co">#&gt; [1] 0.02617614</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">perm</span><span class="op">$</span><span class="va">qvalues_empirical</span> <span class="op">&lt;=</span> <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 182</span></span></code></pre></div>
 <p>At a false discovery rate of 5%, 182 of the 353 markers are
