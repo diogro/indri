@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -179,7 +179,7 @@
 <td>matches <code>sommer</code> and <code>asreml</code>; fastest unless <code>A</code> has a sparse inverse with many gaps or random-effect levels; supports gaps and <code>random</code>
 </td>
 </tr><tr><td><code>"stanimal"</code></td>
-<td>posterior mean, <code>lkj_prior = 1</code>
+<td>posterior mean, priors on the axes of <code>P</code>, <code>lkj_prior = 2</code>
 </td>
 <td>posterior draws</td>
 <td>lower error when genetic correlations are weak; slowest; requires CmdStan</td>
@@ -213,7 +213,11 @@
 <ul><li>
 <strong>Block size:</strong> six-trait <code>stanimal</code> blocks increased shrinkage and lowered interval coverage; REML engines gained little accuracy relative to the two- to five-fold increase in runtime.</li>
 <li>
-<strong>Prior strength:</strong> <code>stanimal</code> subsets use <code>lkj_prior = 1</code> rather than <code>stanimal</code>’s own default of 2, which increased correlation shrinkage. On weakly informative data (for example, 35 skull traits in 329 mice), roughly one-third of blocks showed <code>split-Rhat &gt;= 1.05</code> under LKJ(1) even with longer chains. When <code><a href="reference/fit_G.html">fit_G()</a></code> warns about <code>Rhat</code> or divergent transitions, try raising the prior (<code>engine_args = list(lkj_prior = 2)</code>) before increasing chain length.</li>
+<strong>Prior of the <code>stanimal</code> blocks:</strong> <code>stanimal</code>’s own default, <code>prior_basis = "phenotypic"</code> with <code>lkj_prior = 2</code> (needs <code>stanimal &gt;= 0.10.0</code>). It shrinks <code>G</code> toward the shape of the phenotypic covariance. Over 70 simulated populations of 10 traits it had a lower error of <code>G</code> than LKJ(1) on the traits, the earlier default, in 56, with coverage of 0.95. Association scans did not depend on the prior.</li>
+<li>
+<strong>When to doubt that prior:</strong> it is the worse choice when <code>G</code> and <code>P</code> differ in shape. With a strong axis in <code>E</code> only (a shared environmental or technical factor), it pulled genetic correlations up by 0.15 and coverage fell to 0.90. If you suspect this, refit with <code>engine_args = list(prior_basis = "traits")</code>, which then uses <code>lkj_prior = 1</code>, or compare with <code>"reml"</code>.</li>
+<li>
+<strong>Fallback to the traits:</strong> blocks with a pair of traits never observed together (all blocks of <code><a href="reference/fit_G_env.html">fit_G_env()</a></code>), and other <code>stanimal</code> models, use priors on the traits with <code>lkj_prior = 1</code>.</li>
 <li>
 <strong>Non-converged REML blocks:</strong> these are reported in <code>fit$diagnostics</code> rather than refitted. They correspond to uncertified optima for difficult pairs (strong correlations or boundary estimates) and showed accuracy comparable to certified blocks; refitting did not improve them.</li>
 </ul></div>

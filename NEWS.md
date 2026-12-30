@@ -1,3 +1,21 @@
+# indri 1.5.0
+
+* The `"stanimal"` engine now uses `stanimal`'s default prior for its blocks:
+  `prior_basis = "phenotypic"` with `lkj_prior = 2` (`stanimal >= 0.10.0`).
+  The earlier default was an LKJ(1) prior on the traits. In 70 simulated
+  populations the new prior had a lower error of `G` in 56 and coverage of
+  0.95, and association scans were unchanged. It is less accurate when a
+  strong axis is present in `E` but not in `G`: compare with
+  `engine_args = list(prior_basis = "traits")`, which uses `lkj_prior = 1`.
+  The measurements are in `DEVELOPMENT.md`.
+* indri 1.4.0 with `stanimal` 0.10 used a third combination, the phenotypic
+  basis with `lkj_prior = 1`, because it inherited the new basis. The prior is
+  now always set explicitly. Pass
+  `engine_args = list(prior_basis = "phenotypic", lkj_prior = 1)` to reproduce
+  those fits.
+* `fit_G_env(engine = "stanimal")` works again with `stanimal` 0.10. Blocks
+  with traits that are never observed together use priors on the traits.
+
 # indri 1.4.0
 
 * Association scans are now compiled in C++: `indri_gwas()` (multi-trait and

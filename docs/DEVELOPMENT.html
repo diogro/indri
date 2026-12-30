@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -229,7 +229,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <th>gaps in Y</th>
 <th>cost per block</th>
 </tr></thead><tbody><tr><td><code>stanimal</code></td>
-<td>posterior mean (NUTS), <code>lkj_prior = 1</code>
+<td>posterior mean (NUTS), phenotypic basis, <code>lkj_prior = 2</code>
 </td>
 <td>posterior draws</td>
 <td>eigendecomposition (shared)</td>
@@ -279,7 +279,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <div class="section level3">
 <h3 id="engine-specifics">Engine specifics<a class="anchor" aria-label="anchor" href="#engine-specifics"></a></h3>
 <ul><li>
-<strong>stanimal</strong> calls <code>lmm_animal()</code> with <code>lkj_prior = 1</code> unless <code>engine_args</code> says otherwise, and passes one eigendecomposition of <code>A</code> as <code>eigen_A</code> (stanimal &gt;= 0.8.0 takes <code>Q</code> and <code>lambda</code> as data; older versions decompose <code>A</code> themselves). Ascending eigenvalue order keeps a block bit-identical to a direct <code>lmm_animal()</code> fit. Each block writes CmdStan output to its own directory, deleted after the draws are read.</li>
+<strong>stanimal</strong> calls <code>lmm_animal()</code> with the prior chosen by <code>.indri_stanimal_prior()</code> unless <code>engine_args</code> says otherwise: <code>prior_basis = "phenotypic"</code> with <code>lkj_prior = 2</code>, or <code>"traits"</code> with <code>lkj_prior = 1</code> where the phenotypic basis does not exist (stanimal before 0.10.0, models other than the unstructured one, and blocks with a pair of traits observed together in fewer than two individuals, so all of <code><a href="reference/fit_G_env.html">fit_G_env()</a></code>). Both are always passed by name: stanimal 0.10.0 changed its default basis and indri’s estimates changed with it, unnoticed. It also passes one eigendecomposition of <code>A</code> as <code>eigen_A</code> (stanimal &gt;= 0.8.0 takes <code>Q</code> and <code>lambda</code> as data; older versions decompose <code>A</code> themselves). Ascending eigenvalue order keeps a block bit-identical to a direct <code>lmm_animal()</code> fit. Each block writes CmdStan output to its own directory, deleted after the draws are read.</li>
 <li>
 <strong>sommer</strong> fits <code>mmes()</code> in long format: <code>value ~ 0 + trait (+ trait:x)</code>, <code>random = ~ vsm(usm(trait), ism(id), Gu = Ainv)</code>, <code>rcov = ~ vsm(usm(trait), ism(record))</code>, with bare <code>vsm</code>/<code>usm</code>/<code>ism</code> bound in the formula environment, trait levels in column order, <code>OMP_NUM_THREADS = 1</code>, and <code>covmatrix_mmes()</code> for G and E. <code>vcov</code> comes from <code>attr(fit$covParNative, "vcov")</code>, matched to traits by parameter name. Starting values go through <code>usm(trait, theta =)</code>.</li>
 <li>
@@ -371,10 +371,13 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </tr><tr><td><code>min_cooccurrence</code></td>
 <td>3 (stanimal), 1 (REML)</td>
 <td>for REML, three distinct contexts matched one in accuracy and coverage at twice the blocks</td>
-</tr><tr><td>stanimal <code>lkj_prior</code>
-</td>
-<td>1 (stanimal’s own default is 2)</td>
-<td>LKJ 2 shrank correlations, undercovered and understated integration more</td>
+</tr><tr><td>stanimal prior</td>
+<td>
+<code>prior_basis = "phenotypic"</code>, <code>lkj_prior = 2</code> (stanimal’s defaults); LKJ 1 on the traits up to 1.4.0</td>
+<td>lower error of <code>G</code> in 56 of 70 populations, coverage 0.947, fewer unconverged blocks; scans unchanged</td>
+</tr><tr><td>stanimal prior on the traits basis</td>
+<td><code>lkj_prior = 1</code></td>
+<td>LKJ 2 there shrank correlations, undercovered and understated integration more</td>
 </tr><tr><td><code>spread</code></td>
 <td><code>"mixture"</code></td>
 <td>averaging is overconfident by about <code>sqrt(c)</code>
@@ -821,6 +824,208 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <strong>For <code>G</code> itself it depends on the structure.</strong> With strong correlations the engines are equally accurate; with weak ones stanimal’s median error is smaller (0.119 against 0.143, in 17 of 20 populations): the prior pulls towards zero, where the truth is.</li>
 <li>Every <code>reml</code> block was certified. Of stanimal’s, 27%, 13% and 28% did not converge by its Rhat.</li>
 <li>Not settled: at 30 traits every causal SNP was found with either engine, so power there needs smaller effects; samples below 300 were not run; and <code>G</code> and <code>E</code> were fitted before the causal SNP was added, as in <code>gwas_power.R</code>, which is why an estimate can beat the true values; results in <code>results/gwas_engines_P*.csv</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="the-prior-of-the-stanimal-blocks-stanimal_priorsr">The prior of the stanimal blocks (<code>stanimal_priors.R</code>)<a class="anchor" aria-label="anchor" href="#the-prior-of-the-stanimal-blocks-stanimal_priorsr"></a></h3>
+<p>stanimal 0.10.0 moved the scale and LKJ priors of its unstructured model from the traits to the principal axes of the phenotypic covariance (<code>prior_basis = "phenotypic"</code>), with the heritabilities of the axes pooled. Measured 2026-12-30 through <code><a href="reference/fit_G.html">fit_G()</a></code> with stanimal 0.10.1: 10 traits, 300 sibs in families of five, 14 populations of each of five designs, four chains of 1500 iterations. <code>size_E</code> was built against the phenotypic basis (a size axis in <code>E</code> only) and <code>size</code> in its favour (the same axis in <code>G</code> and <code>E</code>). Means:</p>
+<table style="width:100%;" class="table"><colgroup><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"><col width="11%"></colgroup><thead><tr><th>design</th>
+<th>prior</th>
+<th>rel. error of G</th>
+<th>rms error of r</th>
+<th>bias of r</th>
+<th>coverage</th>
+<th>rms error of h2</th>
+<th>integration</th>
+<th>blocks not converged</th>
+</tr></thead><tbody><tr><td>partial</td>
+<td>phenotypic, LKJ 2</td>
+<td>0.387</td>
+<td>0.171</td>
+<td>0.00</td>
+<td>0.941</td>
+<td>0.091</td>
+<td>0.74</td>
+<td>19%</td>
+</tr><tr><td></td>
+<td>phenotypic, LKJ 1</td>
+<td>0.403</td>
+<td>0.171</td>
+<td>0.01</td>
+<td>0.959</td>
+<td>0.104</td>
+<td>0.80</td>
+<td>22%</td>
+</tr><tr><td></td>
+<td>traits, LKJ 1</td>
+<td>0.444</td>
+<td>0.172</td>
+<td>0.01</td>
+<td>0.954</td>
+<td>0.135</td>
+<td>0.84</td>
+<td>25%</td>
+</tr><tr><td></td>
+<td>reml</td>
+<td>0.457</td>
+<td>0.185</td>
+<td>0.01</td>
+<td>0.956</td>
+<td>0.111</td>
+<td>1.09</td>
+<td>0</td>
+</tr><tr><td>lkj</td>
+<td>phenotypic, LKJ 2</td>
+<td>0.479</td>
+<td>0.165</td>
+<td>0.00</td>
+<td>0.954</td>
+<td>0.094</td>
+<td>1.00</td>
+<td>8%</td>
+</tr><tr><td></td>
+<td>phenotypic, LKJ 1</td>
+<td>0.515</td>
+<td>0.172</td>
+<td>0.00</td>
+<td>0.959</td>
+<td>0.107</td>
+<td>1.12</td>
+<td>9%</td>
+</tr><tr><td></td>
+<td>traits, LKJ 1</td>
+<td>0.571</td>
+<td>0.183</td>
+<td>0.00</td>
+<td>0.957</td>
+<td>0.130</td>
+<td>1.24</td>
+<td>12%</td>
+</tr><tr><td></td>
+<td>reml</td>
+<td>0.583</td>
+<td>0.215</td>
+<td>0.00</td>
+<td>0.940</td>
+<td>0.106</td>
+<td>1.66</td>
+<td>0</td>
+</tr><tr><td>size</td>
+<td>phenotypic, LKJ 2</td>
+<td>0.261</td>
+<td>0.065</td>
+<td>0.01</td>
+<td>0.986</td>
+<td>0.091</td>
+<td>1.02</td>
+<td>13%</td>
+</tr><tr><td></td>
+<td>phenotypic, LKJ 1</td>
+<td>0.285</td>
+<td>0.072</td>
+<td>0.01</td>
+<td>0.981</td>
+<td>0.101</td>
+<td>1.03</td>
+<td>18%</td>
+</tr><tr><td></td>
+<td>traits, LKJ 1</td>
+<td>0.483</td>
+<td>0.166</td>
+<td>-0.09</td>
+<td>0.933</td>
+<td>0.156</td>
+<td>0.82</td>
+<td>14%</td>
+</tr><tr><td></td>
+<td>reml</td>
+<td>0.371</td>
+<td>0.131</td>
+<td>0.00</td>
+<td>0.941</td>
+<td>0.118</td>
+<td>1.04</td>
+<td>0</td>
+</tr><tr><td>size_E</td>
+<td>phenotypic, LKJ 2</td>
+<td>0.634</td>
+<td>0.226</td>
+<td>0.15</td>
+<td>0.903</td>
+<td>0.105</td>
+<td>1.33</td>
+<td>7%</td>
+</tr><tr><td></td>
+<td>phenotypic, LKJ 1</td>
+<td>0.654</td>
+<td>0.226</td>
+<td>0.13</td>
+<td>0.914</td>
+<td>0.117</td>
+<td>1.40</td>
+<td>10%</td>
+</tr><tr><td></td>
+<td>traits, LKJ 1</td>
+<td>0.509</td>
+<td>0.190</td>
+<td>0.04</td>
+<td>0.963</td>
+<td>0.106</td>
+<td>1.11</td>
+<td>9%</td>
+</tr><tr><td></td>
+<td>reml</td>
+<td>0.537</td>
+<td>0.215</td>
+<td>0.01</td>
+<td>0.956</td>
+<td>0.102</td>
+<td>1.50</td>
+<td>0</td>
+</tr><tr><td>modules</td>
+<td>phenotypic, LKJ 2</td>
+<td>0.507</td>
+<td>0.236</td>
+<td>-0.12</td>
+<td>0.952</td>
+<td>0.078</td>
+<td>0.56</td>
+<td>10%</td>
+</tr><tr><td></td>
+<td>phenotypic, LKJ 1</td>
+<td>0.526</td>
+<td>0.238</td>
+<td>-0.11</td>
+<td>0.967</td>
+<td>0.084</td>
+<td>0.64</td>
+<td>15%</td>
+</tr><tr><td></td>
+<td>traits, LKJ 1</td>
+<td>0.629</td>
+<td>0.253</td>
+<td>-0.13</td>
+<td>0.963</td>
+<td>0.120</td>
+<td>0.65</td>
+<td>25%</td>
+</tr><tr><td></td>
+<td>reml</td>
+<td>0.611</td>
+<td>0.266</td>
+<td>-0.06</td>
+<td>0.984</td>
+<td>0.099</td>
+<td>1.11</td>
+<td>0</td>
+</tr></tbody></table><ul><li>
+<strong>The phenotypic basis wins, except in the design built against it.</strong> With LKJ 1 on both, its error of <code>G</code> was lower in 54 of 70 populations and its error of h2 in 62. In <code>size_E</code> it was worse in 14 of 14: it takes part of the residual axis for a genetic one.</li>
+<li>
+<strong>On that basis LKJ 2 is better than LKJ 1:</strong> lower error of <code>G</code> in 67 of 70, of h2 in all, fewer unconverged blocks and 10% less time. The cost is coverage 0.947 against 0.956, and integration understated a little more, the preferred direction.</li>
+<li>
+<strong>The scans do not care:</strong> type-I error at 0.01 was 0.0071, 0.0071 and 0.0070 (phenotypic LKJ 2, LKJ 1, traits) and power at 1e-5 0.514, 0.516 and 0.511. <code>reml</code> had 0.0084 and 0.539, so it stays the default engine.</li>
+<li>
+<strong>On the ratones</strong> (35 traits, 329 mice, 599 blocks, 3000 iterations; <code>ratones_G.R</code>) blocks not converged fell from 204 (traits, LKJ 1) to 172 (phenotypic, LKJ 1) and 151 (phenotypic, LKJ 2), and the mean interval width from 1.05 to 0.96 and 0.88. The assembled correlations hardly moved: 0.98 between the first and the last, median difference 0.037. They moved towards <code>P</code>, as the prior intends (correlation with <code>corrP</code> 0.71 to 0.81).</li>
+<li>Not measured: more than 10 traits with a known <code>G</code>, other sample sizes, and LKJ 2 on the traits basis with the current stanimal.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="integration-k--35">Integration (K = 35)<a class="anchor" aria-label="anchor" href="#integration-k--35"></a></h3>
@@ -1449,7 +1654,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </div>
 <div class="section level3">
 <h3 id="real-data-ratones-ratones_gr-2026-11-07">Real data: ratones (<code>ratones_G.R</code>, 2026-11-07)<a class="anchor" aria-label="anchor" href="#real-data-ratones-ratones_gr-2026-11-07"></a></h3>
-<p>35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000 iterations) agree on the structure (<code>corrG</code> correlation 0.96), with the correlations stronger than P’s (mean |r| 0.385 REML, 0.300 stanimal, 0.238 P) and G more integrated than P. But the data constrain G poorly: <code>corrG</code> has 17 (REML) and 9 (stanimal) zero eigenvalues of 35, 30% of sommer blocks are uncertified and 213 of 599 stanimal blocks had Rhat &gt;= 1.05. <strong>Longer chains do not fix it</strong>: at 3000 iterations 215 of 599 blocks still have Rhat &gt;= 1.05 (max 1.28), with the same 9 zero eigenvalues, so those block posteriors are poorly identified under LKJ 1, not under-sampled. This dataset seems to benefit from LKJ 2’s regularisation. Results in <code>results/ratones_*</code> (tags <code>_sommer</code>, <code>_stanimal_iter3000</code>; untagged is LKJ 1 at 1000 iterations).</p>
+<p>35 skull traits, 329 mice, AGE + SEX + LIN. sommer and stanimal (LKJ 1, 1000 iterations) agree on the structure (<code>corrG</code> correlation 0.96), with the correlations stronger than P’s (mean |r| 0.385 REML, 0.300 stanimal, 0.238 P) and G more integrated than P. But the data constrain G poorly: <code>corrG</code> has 17 (REML) and 9 (stanimal) zero eigenvalues of 35, 30% of sommer blocks are uncertified and 213 of 599 stanimal blocks had Rhat &gt;= 1.05. <strong>Longer chains do not fix it</strong>: at 3000 iterations 215 of 599 blocks still have Rhat &gt;= 1.05 (max 1.28), with the same 9 zero eigenvalues, so those block posteriors are poorly identified under LKJ 1, not under-sampled. This dataset seems to benefit from LKJ 2’s regularisation (confirmed on the phenotypic basis, see <em>The prior of the stanimal blocks</em>). Results in <code>results/ratones_*</code> (tags <code>_sommer</code>, <code>_stanimal_iter3000</code>; untagged is LKJ 1 at 1000 iterations).</p>
 </div>
 <div class="section level3">
 <h3 id="multivariate-genotype-phenotype-mapping-on-lgsm-2026-11-29">Multivariate genotype-phenotype mapping on LG/SM (2026-11-29)<a class="anchor" aria-label="anchor" href="#multivariate-genotype-phenotype-mapping-on-lgsm-2026-11-29"></a></h3>
@@ -1500,7 +1705,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <div class="section level2">
 <h2 id="open">Open<a class="anchor" aria-label="anchor" href="#open"></a></h2>
 <ol style="list-style-type: decimal"><li><p><strong>Missing data across the assembly.</strong> Every engine handles gaps within a block (the REML engines agree exactly on gapped data); still unmeasured: coverage and accuracy of the assembled G when traits have unequal gaps, and stanimal’s imputation against REML on the same gapped data. A trait with many gaps is weakly estimated in every block it enters, and pair coverage does not see it.</p></li>
-<li><p><strong>The <code>stanimal</code> <code>lkj_prior</code> default on small samples.</strong> LKJ(1) outperformed LKJ(2) in simulations but exhibited poor mixing on the <code>ratones</code> dataset (above); a sample-size-dependent rule may be warranted.</p></li>
+<li><p><strong>A strong axis in <code>E</code> only with the <code>stanimal</code> default prior.</strong> The phenotypic basis pulls <code>G</code> towards that axis (design <code>size_E</code> above). There is no check yet that tells a user their data are in that situation; the size of the disagreement with <code>prior_basis = "traits"</code> or <code>reml</code> is a candidate.</p></li>
 <li><p><strong>Large-N overhead.</strong> With the decomposition shared, about 12 s per block remains at N = 4000, probably CmdStan reading the N x N <code>Q</code> as JSON per block. Measure before optimising.</p></li>
 <li><p><strong>The multi-trait test at K close to N</strong> (100 traits, N = 300) is very conservative with indri’s <code>G</code> (1% of the nominal rate at 1e-2): the assembled <code>G</code> is noise-dominated there. Try a regularised <code>G</code> in the scan (shrunk towards the phenotypic correlations, or a factor <code>G</code>) and score calibration and power; and record when <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code> should be trusted (per-entry draw variance against the spread of the estimate).</p></li>
 <li><p><strong>Shrinkage intensity.</strong> The Ledoit-Wolf intensity from the REML draws overshrinks a strong <code>G</code>; a cross-validated or bootstrap intensity, or stanimal’s posterior draws, may do better. Bending (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.</p></li>

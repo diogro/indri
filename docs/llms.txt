@@ -20,7 +20,7 @@ Scans fit a linear mixed model to run either a single multi-trait test
 per SNP or trait-by-trait tests, with optional dominance effects and
 genotype-by-environment interactions.
 
-> **Status (1.4.0):** validated on simulations of up to 35 traits;
+> **Status (1.5.0):** validated on simulations of up to 35 traits;
 > association scans are calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) are mildly conservative;
 > window variance-component scans (experimental) are slightly
@@ -45,7 +45,7 @@ package or external program:
 | Engine | Package | Needs | Uncertainty |
 |----|----|----|----|
 | `"reml"` (default) | built in |  | REML sampling distribution |
-| `"stanimal"` | [`stanimal`](https://github.com/diogro/stanimal) (\>= 0.8.0 recommended) | CmdStan | posterior draws |
+| `"stanimal"` | [`stanimal`](https://github.com/diogro/stanimal) (\>= 0.10.0 recommended) | CmdStan | posterior draws |
 | `"sommer"` | [`sommer`](https://cran.r-project.org/package=sommer) |  | REML sampling distribution |
 | `"asreml"` | [ASReml-R](https://vsni.co.uk/software/asreml-r/) | a licence (one seat per worker) | REML sampling distribution |
 | `"wombat"` |  | the WOMBAT program (Linux or Windows) | REML sampling distribution |
@@ -292,9 +292,9 @@ plots.
   approximately 75-85% of the true value.
 - **Default blocks are small.** Subsets contain up to four traits,
   covering each pair in at least one block for the REML engines and in
-  three distinct blocks for `stanimal` (with `lkj_prior = 1`). Larger
-  blocks increased shrinkage in `stanimal` and did not improve accuracy
-  for the REML engines.
+  three distinct blocks for `stanimal`. Larger blocks increased
+  shrinkage in `stanimal` and did not improve accuracy for the REML
+  engines.
 - **ASReml licensing.** The `"asreml"` engine requires one licence seat
   per worker and launches two workers by default (matching a standard
   two-process licence). Set `cores = 1` when only one seat is available.
@@ -314,8 +314,8 @@ the rendered articles are hosted at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and
   priors**](https://diogro.github.io/indri/articles/indri-G.html): reml,
-  asreml and stanimal on the same data, reading a fit, choosing the LKJ
-  prior, and `G` against `P`.
+  asreml and stanimal on the same data, reading a fit, the prior of the
+  stanimal blocks, and `G` against `P`.
 - [**Genome scans for many
   traits**](https://diogro.github.io/indri/articles/indri-gwas.html):
   multi- and single-trait scans, thresholds and permutations, dominance,

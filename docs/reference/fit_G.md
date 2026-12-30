@@ -88,7 +88,13 @@ fit_G(
   `"wombat"` optimise the same REML criterion via external software.
   `"stanimal"` fits a Bayesian model via CmdStan and returns posterior
   draws, requiring substantially more runtime and suiting smaller
-  samples or analyses focused on `G` itself.
+  samples or analyses focused on `G` itself. Its blocks use `stanimal`'s
+  default prior (stanimal 0.10.0 or later), which acts on the principal
+  axes of the phenotypic covariance and shrinks `G` toward the shape of
+  `P`. If you expect `G` and `P` to differ in shape, for example because
+  the traits share a strong environmental axis, compare with
+  `engine_args = list(prior_basis = "traits")`, which shrinks the
+  genetic correlations toward zero.
 
 - engine_args:
 

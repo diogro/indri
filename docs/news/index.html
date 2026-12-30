@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,6 +58,13 @@
       <small>Source: <a href="https://github.com/diogro/indri/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.0" id="indri-150">indri 1.5.0<a class="anchor" aria-label="anchor" href="#indri-150"></a></h2>
+<ul><li>The <code>"stanimal"</code> engine now uses <code>stanimal</code>’s default prior for its blocks: <code>prior_basis = "phenotypic"</code> with <code>lkj_prior = 2</code> (<code>stanimal &gt;= 0.10.0</code>). The earlier default was an LKJ(1) prior on the traits. In 70 simulated populations the new prior had a lower error of <code>G</code> in 56 and coverage of 0.95, and association scans were unchanged. It is less accurate when a strong axis is present in <code>E</code> but not in <code>G</code>: compare with <code>engine_args = list(prior_basis = "traits")</code>, which uses <code>lkj_prior = 1</code>. The measurements are in <code>DEVELOPMENT.md</code>.</li>
+<li>indri 1.4.0 with <code>stanimal</code> 0.10 used a third combination, the phenotypic basis with <code>lkj_prior = 1</code>, because it inherited the new basis. The prior is now always set explicitly. Pass <code>engine_args = list(prior_basis = "phenotypic", lkj_prior = 1)</code> to reproduce those fits.</li>
+<li>
+<code>fit_G_env(engine = "stanimal")</code> works again with <code>stanimal</code> 0.10. Blocks with traits that are never observed together use priors on the traits.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.0" id="indri-140">indri 1.4.0<a class="anchor" aria-label="anchor" href="#indri-140"></a></h2>
 <ul><li>Association scans are now compiled in C++: <code><a href="../reference/indri_gwas.html">indri_gwas()</a></code> (multi-trait and single-trait, dominance, <code>gxe</code>, extra random effects, and permutations), <code><a href="../reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>, <code><a href="../reference/indri_gwas_local.html">indri_gwas_local()</a></code>, <code><a href="../reference/indri_gls.html">indri_gls()</a></code>, and the permutations of <code><a href="../reference/indri_mgp.html">indri_mgp()</a></code>. On one core, a multi-trait scan of 10,000 SNPs for 100 traits in 2000 individuals runs in 4 seconds instead of 66, and most other scan modes are 10 to 30 times faster. Scans using a <code><a href="../reference/fit_G_env.html">fit_G_env()</a></code> fit show a smaller gain (3x) because covariance decomposition dominates runtime. Results match earlier versions to within the tolerance of the <code>delta</code> search.</li>

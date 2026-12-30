@@ -21,7 +21,7 @@ fitting one global covariance across all traits simultaneously."><meta property=
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,7 +152,12 @@ sampling covariance; <code>"sommer"</code>, <code>"asreml"</code>, and <code>"wo
 same REML criterion via external software. <code>"stanimal"</code> fits a Bayesian
 model via CmdStan and returns posterior draws, requiring substantially
 more runtime and suiting smaller samples or analyses focused on <code>G</code>
-itself.</p></dd>
+itself. Its blocks use <code>stanimal</code>'s default prior (stanimal 0.10.0 or
+later), which acts on the principal axes of the phenotypic covariance and
+shrinks <code>G</code> toward the shape of <code>P</code>. If you expect <code>G</code> and <code>P</code> to differ
+in shape, for example because the traits share a strong environmental
+axis, compare with <code>engine_args = list(prior_basis = "traits")</code>, which
+shrinks the genetic correlations toward zero.</p></dd>
 
 
 <dt id="arg-engine-args">engine_args<a class="anchor" aria-label="anchor" href="#arg-engine-args"></a></dt>
