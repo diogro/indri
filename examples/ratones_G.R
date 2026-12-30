@@ -14,6 +14,9 @@
 #   INDRI_RATONES_ITER    stanimal iterations per chain (1000; stanimal's own
 #                         default is 3000, use it when the blocks do not mix)
 #   INDRI_RATONES_CHAINS  stanimal chains per block (4)
+#   INDRI_RATONES_LKJ     stanimal LKJ prior (1)
+#   INDRI_RATONES_BASIS   stanimal prior basis, "traits" or "phenotypic"
+#                         (the engine's default)
 #   INDRI_RATONES_SEED    seed (1)
 #   INDRI_RATONES_TAG     suffix for the output files (none), so several runs
 #                         can sit side by side
@@ -61,8 +64,11 @@ message("N = ", nrow(Y), " individuals, ", ncol(Y), " traits")
 # engines (each pair in at least one).
 engine_args <- if (engine == "stanimal") {
   list(chains = chains, iter = iter, init = 0.5, refresh = 0,
-       show_messages = FALSE)
+       show_messages = FALSE, seed = seed,
+       lkj_prior = as.numeric(Sys.getenv("INDRI_RATONES_LKJ", "1")))
 } else list()
+basis <- Sys.getenv("INDRI_RATONES_BASIS", "")
+if (engine == "stanimal" && nzchar(basis)) engine_args$prior_basis <- basis
 fit <- fit_G(Y, X = X, A = A, engine = engine, engine_args = engine_args,
              cores = cores, seed = seed)
 

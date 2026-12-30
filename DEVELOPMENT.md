@@ -219,7 +219,7 @@ helpers.
 
 | engine | estimator | uncertainty | A form | gaps in Y | cost per block |
 |---|---|---|---|---|---|
-| `stanimal` | posterior mean (NUTS), `lkj_prior = 1` | posterior draws | eigendecomposition (shared) | modelled | highest |
+| `stanimal` | posterior mean (NUTS), phenotypic basis, `lkj_prior = 2` | posterior draws | eigendecomposition (shared) | modelled | highest |
 | `sommer` | REML (`mmes`, AI with EM recovery) | `vcov` from its natural-scale parameters | dense `A^-1` | missing records skipped | low |
 | `asreml` | REML (AI) | `vcov` = inverse AI matrix | sparse `A^-1` | partly observed rows kept | lowest; licence seats |
 | `wombat` | REML (PX-EM then AI, WOMBAT program) | `vcov` = inverse AI matrix (`AvInfoCovs`) | sparse `A^-1` (`.gin` file) | missing records skipped; unidentified residual covariances held at zero | low; Linux/Windows binary |
@@ -254,8 +254,15 @@ in `fit()`.
 
 ### Engine specifics
 
-- **stanimal** calls `lmm_animal()` with `lkj_prior = 1` unless `engine_args`
-  says otherwise, and passes one eigendecomposition of `A` as `eigen_A`
+- **stanimal** calls `lmm_animal()` with the prior chosen by
+  `.indri_stanimal_prior()` unless `engine_args` says otherwise:
+  `prior_basis = "phenotypic"` with `lkj_prior = 2`, or `"traits"` with
+  `lkj_prior = 1` where the phenotypic basis does not exist (stanimal before
+  0.10.0, models other than the unstructured one, and blocks with a pair of
+  traits observed together in fewer than two individuals, so all of
+  `fit_G_env()`). Both are always passed by name: stanimal 0.10.0 changed its
+  default basis and indri's estimates changed with it, unnoticed. It also
+  passes one eigendecomposition of `A` as `eigen_A`
   (stanimal >= 0.8.0 takes `Q` and `lambda` as data; older versions decompose
   `A` themselves). Ascending eigenvalue order keeps a block bit-identical to a
   direct `lmm_animal()` fit. Each block writes CmdStan output to its own
@@ -481,7 +488,8 @@ out of user documentation.
 | engine | `"reml"` (was `"stanimal"` up to 1.1.0) | scans with its `G` and `E` were calibrated and had at least the power of stanimal's, in seconds instead of hours; stanimal had the smaller error only where the genetic correlations are weak |
 | block size `s` | `min(floor(sqrt(K)), 3)`: blocks of up to four traits | at K = 35, 6-trait stanimal blocks shrank correlations and undercovered; REML gained nothing from larger blocks |
 | `min_cooccurrence` | 3 (stanimal), 1 (REML) | for REML, three distinct contexts matched one in accuracy and coverage at twice the blocks |
-| stanimal `lkj_prior` | 1 (stanimal's own default is 2) | LKJ 2 shrank correlations, undercovered and understated integration more |
+| stanimal prior | `prior_basis = "phenotypic"`, `lkj_prior = 2` (stanimal's defaults); LKJ 1 on the traits up to 1.4.0 | lower error of `G` in 56 of 70 populations, coverage 0.947, fewer unconverged blocks; scans unchanged |
+| stanimal prior on the traits basis | `lkj_prior = 1` | LKJ 2 there shrank correlations, undercovered and understated integration more |
 | `spread` | `"mixture"` | averaging is overconfident by about `sqrt(c)` |
 | `weights` | `"none"` | inverse-variance weighting showed no advantage over equal weights |
 | `assembly` | `"ls"` | guarantees a PSD `G`; no measured alternative is better on every metric |
@@ -758,6 +766,59 @@ with one sign, all at random; 800 causal SNPs per cell):
   and `E` were fitted before the causal SNP was added, as in `gwas_power.R`,
   which is why an estimate can beat the true values; results in
   `results/gwas_engines_P*.csv`.
+
+### The prior of the stanimal blocks (`stanimal_priors.R`)
+
+stanimal 0.10.0 moved the scale and LKJ priors of its unstructured model from
+the traits to the principal axes of the phenotypic covariance
+(`prior_basis = "phenotypic"`), with the heritabilities of the axes pooled.
+Measured 2026-12-30 through `fit_G()` with stanimal 0.10.1: 10 traits, 300 sibs
+in families of five, 14 populations of each of five designs, four chains of
+1500 iterations. `size_E` was built against the phenotypic basis (a size axis
+in `E` only) and `size` in its favour (the same axis in `G` and `E`). Means:
+
+| design | prior | rel. error of G | rms error of r | bias of r | coverage | rms error of h2 | integration | blocks not converged |
+|---|---|---|---|---|---|---|---|---|
+| partial | phenotypic, LKJ 2 | 0.387 | 0.171 | 0.00 | 0.941 | 0.091 | 0.74 | 19% |
+| | phenotypic, LKJ 1 | 0.403 | 0.171 | 0.01 | 0.959 | 0.104 | 0.80 | 22% |
+| | traits, LKJ 1 | 0.444 | 0.172 | 0.01 | 0.954 | 0.135 | 0.84 | 25% |
+| | reml | 0.457 | 0.185 | 0.01 | 0.956 | 0.111 | 1.09 | 0 |
+| lkj | phenotypic, LKJ 2 | 0.479 | 0.165 | 0.00 | 0.954 | 0.094 | 1.00 | 8% |
+| | phenotypic, LKJ 1 | 0.515 | 0.172 | 0.00 | 0.959 | 0.107 | 1.12 | 9% |
+| | traits, LKJ 1 | 0.571 | 0.183 | 0.00 | 0.957 | 0.130 | 1.24 | 12% |
+| | reml | 0.583 | 0.215 | 0.00 | 0.940 | 0.106 | 1.66 | 0 |
+| size | phenotypic, LKJ 2 | 0.261 | 0.065 | 0.01 | 0.986 | 0.091 | 1.02 | 13% |
+| | phenotypic, LKJ 1 | 0.285 | 0.072 | 0.01 | 0.981 | 0.101 | 1.03 | 18% |
+| | traits, LKJ 1 | 0.483 | 0.166 | -0.09 | 0.933 | 0.156 | 0.82 | 14% |
+| | reml | 0.371 | 0.131 | 0.00 | 0.941 | 0.118 | 1.04 | 0 |
+| size_E | phenotypic, LKJ 2 | 0.634 | 0.226 | 0.15 | 0.903 | 0.105 | 1.33 | 7% |
+| | phenotypic, LKJ 1 | 0.654 | 0.226 | 0.13 | 0.914 | 0.117 | 1.40 | 10% |
+| | traits, LKJ 1 | 0.509 | 0.190 | 0.04 | 0.963 | 0.106 | 1.11 | 9% |
+| | reml | 0.537 | 0.215 | 0.01 | 0.956 | 0.102 | 1.50 | 0 |
+| modules | phenotypic, LKJ 2 | 0.507 | 0.236 | -0.12 | 0.952 | 0.078 | 0.56 | 10% |
+| | phenotypic, LKJ 1 | 0.526 | 0.238 | -0.11 | 0.967 | 0.084 | 0.64 | 15% |
+| | traits, LKJ 1 | 0.629 | 0.253 | -0.13 | 0.963 | 0.120 | 0.65 | 25% |
+| | reml | 0.611 | 0.266 | -0.06 | 0.984 | 0.099 | 1.11 | 0 |
+
+- **The phenotypic basis wins, except in the design built against it.** With
+  LKJ 1 on both, its error of `G` was lower in 54 of 70 populations and its
+  error of h2 in 62. In `size_E` it was worse in 14 of 14: it takes part of
+  the residual axis for a genetic one.
+- **On that basis LKJ 2 is better than LKJ 1:** lower error of `G` in 67 of
+  70, of h2 in all, fewer unconverged blocks and 10% less time. The cost is
+  coverage 0.947 against 0.956, and integration understated a little more,
+  the preferred direction.
+- **The scans do not care:** type-I error at 0.01 was 0.0071, 0.0071 and
+  0.0070 (phenotypic LKJ 2, LKJ 1, traits) and power at 1e-5 0.514, 0.516 and
+  0.511. `reml` had 0.0084 and 0.539, so it stays the default engine.
+- **On the ratones** (35 traits, 329 mice, 599 blocks, 3000 iterations;
+  `ratones_G.R`) blocks not converged fell from 204 (traits, LKJ 1) to 172
+  (phenotypic, LKJ 1) and 151 (phenotypic, LKJ 2), and the mean interval width
+  from 1.05 to 0.96 and 0.88. The assembled correlations hardly moved: 0.98
+  between the first and the last, median difference 0.037. They moved towards
+  `P`, as the prior intends (correlation with `corrP` 0.71 to 0.81).
+- Not measured: more than 10 traits with a known `G`, other sample sizes, and
+  LKJ 2 on the traits basis with the current stanimal.
 
 ### Integration (K = 35)
 
@@ -1186,7 +1247,8 @@ uncertified and 213 of 599 stanimal blocks had Rhat >= 1.05. **Longer chains
 do not fix it**: at 3000 iterations 215 of 599 blocks still have Rhat >= 1.05
 (max 1.28), with the same 9 zero eigenvalues, so those block posteriors are
 poorly identified under LKJ 1, not under-sampled. This dataset seems to
-benefit from LKJ 2's regularisation. Results in `results/ratones_*` (tags
+benefit from LKJ 2's regularisation (confirmed on the phenotypic basis, see
+*The prior of the stanimal blocks*). Results in `results/ratones_*` (tags
 `_sommer`, `_stanimal_iter3000`; untagged is LKJ 1 at 1000 iterations).
 
 ### Multivariate genotype-phenotype mapping on LG/SM (2026-11-29)
@@ -1251,9 +1313,11 @@ abbreviations of the map are shared by two chromosomes.
    stanimal's imputation against REML on the same gapped data. A trait with
    many gaps is weakly estimated in every block it enters, and pair coverage
    does not see it.
-2. **The `stanimal` `lkj_prior` default on small samples.** LKJ(1) outperformed
-   LKJ(2) in simulations but exhibited poor mixing on the `ratones` dataset
-   (above); a sample-size-dependent rule may be warranted.
+2. **A strong axis in `E` only with the `stanimal` default prior.** The
+   phenotypic basis pulls `G` towards that axis (design `size_E` above). There
+   is no check yet that tells a user their data are in that situation; the
+   size of the disagreement with `prior_basis = "traits"` or `reml` is a
+   candidate.
 3. **Large-N overhead.** With the decomposition shared, about 12 s per block
    remains at N = 4000, probably CmdStan reading the N x N `Q` as JSON per
    block. Measure before optimising.

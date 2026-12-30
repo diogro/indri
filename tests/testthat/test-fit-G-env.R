@@ -117,3 +117,18 @@ test_that("fit_G_env passes trait-paired subsets unless subsets are chosen", {
   own <- suppressWarnings(fit_env(d, s = 2L))  # 2-trait blocks may stall
   expect_false(identical(dim(own$fit$subsets), dim(fit$fit$subsets)))
 })
+
+test_that("the stanimal engine fits character states never seen together", {
+  # stanimal's default prior basis needs every pair of traits observed
+  # together, so the engine must fall back to priors on the traits
+  skip_if_no_cmdstan()
+  skip_if_no_stanimal()
+  d <- sim_env(5, n_fam = 20)
+  fit <- fit_G_env(d$Y[, 1:2], env = d$sex, A = d$A, engine = "stanimal",
+                   subsets = matrix(1:4, 1L), assembly = "average",
+                   engine_args = list(chains = 1L, iter = 100L, cores = 1L,
+                                      seed = 1L, init = 0.5, refresh = 0,
+                                      show_messages = FALSE))
+  expect_true(all(is.finite(fit$G)))
+  expect_equal(fit$fit$blocks[[1L]]$lkj_prior, 1)
+})

@@ -244,9 +244,26 @@ test_that("only stanimal blocks that did not mix are worth a warning", {
   expect_match(msg, "lkj_prior = 3)", fixed = TRUE)
 })
 
-test_that("the stanimal engine fits blocks with lkj_prior = 1 unless told otherwise", {
-  body <- paste(deparse(.indri_stanimal_fit), collapse = " ")
-  expect_match(body, "lkj_prior = 1", fixed = TRUE)
+test_that("the prior of a stanimal block is set by indri, by basis", {
+  Y <- matrix(rnorm(40), 10L, 4L)
+  prior <- function(Y, control = list(), has_basis = TRUE)
+    .indri_stanimal_prior(Y, control, has_basis)
+  traits <- list(lkj_prior = 1, prior_basis = "traits")
+  expect_equal(prior(Y), list(lkj_prior = 2, prior_basis = "phenotypic"))
+  # what the caller sets is kept, and the LKJ shape follows the basis
+  expect_equal(prior(Y, list(lkj_prior = 4))$lkj_prior, 4)
+  expect_equal(prior(Y, list(prior_basis = "traits")), traits)
+  expect_equal(prior(Y, list(prior_basis = diag(4)))$lkj_prior, 2)
+  # models without a rotated basis, and stanimal before 0.10.0
+  expect_equal(prior(Y, list(correlation_prior = "size")), traits)
+  expect_equal(prior(Y, list(genetic_structure = "factor")), traits)
+  expect_equal(prior(Y[, 1L, drop = FALSE]), traits)
+  expect_equal(prior(Y, has_basis = FALSE), list(lkj_prior = 1))
+  # gaps are fine while every pair of traits is seen together
+  Y[1:5, 1L] <- NA
+  expect_equal(prior(Y)$prior_basis, "phenotypic")
+  Y[6:10, 2L] <- NA
+  expect_equal(prior(Y), traits)
 })
 
 test_that("the progress bar counts blocks on stderr, and is silent when off", {

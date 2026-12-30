@@ -28,12 +28,8 @@
     stop("The `stanimal` engine needs the stanimal package. Install it, or ",
          "choose a different engine.", call. = FALSE)
 
-  # lkj_prior = 1 (uniform over correlation matrices) unless the caller says
-  # otherwise: stanimal's default of 2 shrank block correlations towards zero
-  # (estimate-on-truth slope 0.81 vs 0.85 at K = 35), undercovered, and
-  # understated integration (eigenvalue variance 69% vs 74% of the truth).
-  args <- utils::modifyList(list(chains = 4L, iter = 3000L, lkj_prior = 1),
-                            control)
+  args <- utils::modifyList(list(chains = 4L, iter = 3000L), control)
+  args <- utils::modifyList(.indri_stanimal_prior(Y, control), args)
   # a_forms carries `eigen` only when the engine asked for it, which it does
   # only when stanimal takes it (decided once, in the main process: a PSOCK
   # worker may not see the same helpers)
@@ -66,10 +62,42 @@
     E = apply(E_draws, c(1L, 2L), mean),
     draws = G_draws,
     se = NULL,
+    lkj_prior = args$lkj_prior,
     converged = .indri_stanimal_rhat(fit),
     divergences = .indri_stanimal_divergences(fit),
     n_draws = dim(G_draws)[3L]
   )
+}
+
+# The prior of a block, for the settings the caller left open. It is always
+# passed by name, so that a new default in stanimal cannot change indri's
+# estimates unnoticed (0.10.0 did, by moving the priors to another basis).
+#
+# "phenotypic" puts the scale and LKJ priors on the principal axes of the
+# block's phenotypic covariance, and there LKJ(2) had the smaller error of G,
+# with nominal coverage. On the traits themselves LKJ(2) shrank the
+# correlations too much, so LKJ(1) stays the choice for that basis. The
+# measurements are in DEVELOPMENT.md (examples/stanimal_priors.R).
+#
+# The traits basis is used where the phenotypic one does not exist: stanimal
+# before 0.10.0, models other than the unstructured one, and blocks with a pair
+# of traits that is not observed together in at least two individuals (every
+# block of fit_G_env()).
+.indri_stanimal_prior <- function(Y, control = list(),
+                                  has_basis = .indri_stanimal_takes_basis()) {
+  basis <- control$prior_basis
+  if (is.null(basis) && has_basis) {
+    other_model <- !is.null(control$model_file) ||
+      !identical(control$genetic_structure %||% "unstructured", "unstructured") ||
+      !identical(control$residual_structure %||% "unstructured", "unstructured") ||
+      !identical(control$correlation_prior %||% "lkj", "lkj")
+    basis <- if (other_model || ncol(Y) < 2L ||
+                 min(crossprod(!is.na(Y))) < 2) "traits" else "phenotypic"
+  }
+  traits <- is.null(basis) || identical(basis, "traits")
+  out <- list(lkj_prior = control$lkj_prior %||% if (traits) 1 else 2)
+  if (!is.null(basis)) out$prior_basis <- basis
+  out
 }
 
 # Max Rhat over the covariance entries, when the backend reports it. rstan fits
@@ -98,4 +126,10 @@
 .indri_stanimal_takes_eigen <- function() {
   requireNamespace("stanimal", quietly = TRUE) &&
     "eigen_A" %in% names(formals(stanimal::lmm_animal))
+}
+
+# The basis of the priors is an argument from stanimal 0.10.0.
+.indri_stanimal_takes_basis <- function() {
+  requireNamespace("stanimal", quietly = TRUE) &&
+    "prior_basis" %in% names(formals(stanimal::lmm_animal))
 }

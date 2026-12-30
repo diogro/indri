@@ -11,7 +11,7 @@ vignette: >
 
 This vignette estimates the additive genetic covariance matrix **G** of nine
 growth traits in mice using three of indri's engines, explains how to inspect
-the resulting fit, and discusses choosing the LKJ prior for the Bayesian
+the resulting fit, and discusses the prior of the Bayesian
 engine. Because the Bayesian fits take several minutes to run, the results
 shown here are precomputed.
 
@@ -135,10 +135,10 @@ time_stanimal <- system.time(
   fit_stanimal <- fit_G(Y, X = X, A = A, engine = "stanimal",
                         engine_args = stan_args, cores = cores, seed = 1L,
                         progress = FALSE))
-#> Warning: Several blocks failed to converge: 6 of 33 have rank-normalised
-#> split-Rhat >= 1.05 on G (max 1.16). The likelihood may not identify the genetic
+#> Warning: Several blocks failed to converge: 4 of 33 have rank-normalised
+#> split-Rhat >= 1.05 on G (max 1.14). The likelihood may not identify the genetic
 #> correlations strongly enough with these data. Consider increasing the LKJ prior
-#> parameter, e.g. `engine_args = list(lkj_prior = 2)` (this fit used 1), which
+#> parameter, e.g. `engine_args = list(lkj_prior = 3)` (this fit used 2), which
 #> regularises the block correlations; longer chains do not help when block
 #> posteriors are poorly identified. See `fit$diagnostics$unconverged`.
 ```
@@ -163,8 +163,8 @@ data.frame(
   row.names = NULL)
 #>     engine seconds blocks mean_abs_corrG corr_with_reml
 #> 1     reml       4     16      0.1844460      1.0000000
-#> 2   asreml      28     16      0.1828312      0.9994079
-#> 3 stanimal    1140     33      0.1761950      0.9904849
+#> 2   asreml      25     16      0.1828312      0.9994079
+#> 3 stanimal     276     33      0.1599069      0.9964311
 ```
 
 
@@ -185,8 +185,8 @@ ggplot(pairs, aes(reml, other)) +
 The two REML engines optimise the same likelihood criterion and agree closely
 (correlation 0.999 between
 their estimated genetic correlations). Estimates from `stanimal` also agree
-closely (0.99), requiring
-19 minutes compared with seconds for REML
+closely (0.996), requiring
+5 minutes compared with seconds for REML
 because each trait pair is fitted in three distinct blocks
 (33 blocks in total, versus
 16 for REML) using four chains per block. The
@@ -203,7 +203,8 @@ in four practical respects:
    near parameter boundaries (variances near zero or correlations near ±1),
    whereas every `stanimal` draw satisfies the correlation bounds.
 2. In simulations of 35 traits on 300 individuals (see `DEVELOPMENT.md`), 95%
-   intervals from `stanimal` and `sommer` both achieved 96% empirical coverage
+   intervals from `stanimal` (with the earlier default, LKJ(1) on the traits)
+   and `sommer` both achieved 96% empirical coverage
    for genetic correlations, while `stanimal` produced intervals roughly 20%
    narrower (mean width 0.57 versus 0.72) and a slightly lower median error
    (0.096 versus 0.102).
@@ -297,34 +298,41 @@ REML engines, these represent optima that could not be certified numerically
 residual covariance (residual covariance of `Y` after `X`, minus `G`) used by
 the association scans in the subsequent vignettes.
 
-## Choosing the LKJ prior for stanimal
+## The prior of the stanimal blocks
 
-`stanimal` places an LKJ prior on the genetic correlation matrix of each
-subset. Setting `lkj_prior = 1` yields a uniform distribution over correlation
-matrices, while larger values shrink correlations toward zero. In `indri`, the
-default for subset blocks is 1. Across simulations of 12 to 35 traits on a few
-hundred individuals, four-trait blocks under LKJ(1) yielded approximately 95%
-empirical coverage for 95% intervals with the least shrinkage of strong
-correlations; LKJ(2) increased shrinkage and lowered coverage to 89-94%.
+`stanimal` places a scale prior and an LKJ prior on the `G` and `E` of each
+subset, and two settings decide what they shrink the estimates toward. Both go
+in `engine_args`:
 
-A stronger prior is primarily useful when the likelihood weakly identifies
-block correlations, leading to poor chain mixing (`split-Rhat` >= 1.05) or
-divergent transitions, which `indri` flags with a warning. On a dataset of 35
-skull traits in 329 mice, roughly one-third of blocks failed to mix under
-LKJ(1) even with longer chains; increasing the LKJ prior resolved that issue.
+- `prior_basis = "phenotypic"` (the default) applies the priors on the
+  principal axes of the phenotypic covariance `P` of the subset, so `G` is
+  shrunk toward the shape of `P`. `prior_basis = "traits"` applies them on the
+  traits themselves, so the genetic correlations are shrunk toward zero.
+- `lkj_prior` sets how strong that shrinkage is. The default is 2 on the
+  phenotypic basis and 1 (uniform over correlation matrices) on the traits.
 
-To illustrate sensitivity on the nine growth traits, the same model is fitted
-under LKJ(1), LKJ(2), and LKJ(4):
+We compared these priors on 70 simulated populations of 10 traits and 300
+individuals (`DEVELOPMENT.md`). The default had a lower error of `G` than LKJ(1)
+on the traits in 56 of them, and its 95% intervals covered the true genetic
+correlations 95% of the time. It was the worse choice when a strong axis was
+present in `E` but not in `G`: it then took part of the residual correlation
+for a genetic one, and coverage fell to 90%. Traits that share an
+environmental or technical factor may be in this situation.
+
+The growth traits show how much the choice matters on real data. The same
+model is fitted with the default prior, with a stronger one, and with LKJ(1)
+on the traits:
 
 
 ``` r
-lkj_fits <- list(`1` = fit_stanimal)
-for (eta in c(2, 4)) {
-  lkj_fits[[as.character(eta)]] <- suppressWarnings(fit_G(
-    Y, X = X, A = A, engine = "stanimal",
-    engine_args = c(stan_args, list(lkj_prior = eta)), cores = cores,
-    seed = 1L, progress = FALSE))
-}
+settings <- list(
+  `phenotypic, LKJ 4` = list(prior_basis = "phenotypic", lkj_prior = 4),
+  `traits, LKJ 1` = list(prior_basis = "traits", lkj_prior = 1))
+prior_fits <- c(
+  list(`phenotypic, LKJ 2` = fit_stanimal),
+  lapply(settings, function(prior) suppressWarnings(fit_G(
+    Y, X = X, A = A, engine = "stanimal", engine_args = c(stan_args, prior),
+    cores = cores, seed = 1L, progress = FALSE))))
 ```
 
 
@@ -333,31 +341,32 @@ width <- function(f) mean(upper(apply(f$corrG_draws, 1:2, quantile, 0.975) -
                                   apply(f$corrG_draws, 1:2, quantile, 0.025)))
 slope <- function(f) unname(coef(lm(upper(f$corrG) ~ upper(fit_reml$corrG)))[2])
 data.frame(
-  lkj_prior = names(lkj_fits),
-  blocks_not_mixing = vapply(lkj_fits, function(f) f$diagnostics$n_unconverged, numeric(1)),
-  max_rhat = round(vapply(lkj_fits, function(f) f$diagnostics$max_rhat, numeric(1)), 3),
-  mean_abs_corrG = round(vapply(lkj_fits, function(f) mean(abs(upper(f$corrG))), numeric(1)), 3),
-  slope_on_reml = round(vapply(lkj_fits, slope, numeric(1)), 2),
-  interval_width = round(vapply(lkj_fits, width, numeric(1)), 2),
+  prior = names(prior_fits),
+  blocks_not_mixing = vapply(prior_fits, function(f) f$diagnostics$n_unconverged, numeric(1)),
+  max_rhat = round(vapply(prior_fits, function(f) f$diagnostics$max_rhat, numeric(1)), 3),
+  mean_abs_corrG = round(vapply(prior_fits, function(f) mean(abs(upper(f$corrG))), numeric(1)), 3),
+  slope_on_reml = round(vapply(prior_fits, slope, numeric(1)), 2),
+  interval_width = round(vapply(prior_fits, width, numeric(1)), 2),
   row.names = NULL)
-#>   lkj_prior blocks_not_mixing max_rhat mean_abs_corrG slope_on_reml
-#> 1         1                 6    1.155          0.176          0.92
-#> 2         2                 6    1.151          0.171          0.90
-#> 3         4                 6    1.145          0.162          0.87
+#>               prior blocks_not_mixing max_rhat mean_abs_corrG slope_on_reml
+#> 1 phenotypic, LKJ 2                 4    1.143          0.160          0.88
+#> 2 phenotypic, LKJ 4                 4    1.139          0.156          0.87
+#> 3     traits, LKJ 1                 5    1.157          0.176          0.93
 #>   interval_width
-#> 1           0.38
-#> 2           0.37
-#> 3           0.36
+#> 1           0.39
+#> 2           0.38
+#> 3           0.39
 ```
 
 
 ``` r
-lkj_pairs <- do.call(rbind, lapply(names(lkj_fits), function(eta)
-  data.frame(lkj = paste("LKJ", eta), reml = upper(fit_reml$corrG),
-             stanimal = upper(lkj_fits[[eta]]$corrG))))
-ggplot(lkj_pairs, aes(reml, stanimal)) +
+prior_pairs <- do.call(rbind, lapply(names(prior_fits), function(p)
+  data.frame(prior = p, reml = upper(fit_reml$corrG),
+             stanimal = upper(prior_fits[[p]]$corrG))))
+prior_pairs$prior <- factor(prior_pairs$prior, names(prior_fits))
+ggplot(prior_pairs, aes(reml, stanimal)) +
   geom_abline(linetype = "dashed", colour = "grey50") +
-  geom_point() + facet_wrap(~ lkj) + coord_equal() +
+  geom_point() + facet_wrap(~ prior) + coord_equal() +
   labs(x = "genetic correlation, reml",
        y = "genetic correlation, stanimal") +
   theme_minimal()
@@ -366,44 +375,35 @@ ggplot(lkj_pairs, aes(reml, stanimal)) +
 ![plot of chunk lkj-figure](figures/indri-G-lkj-figure-1.png)
 
 A regression slope below 1 relative to the REML estimates reflects shrinkage
-from the prior. With 1548 mice, the likelihood dominates: moving from
-LKJ(1) to LKJ(4) shifts the slope only from
-0.92 to 0.87
-and leaves mean interval widths nearly unchanged. The same number of blocks
-fail to mix under all three priors (6
-of 33); under LKJ(1) they are:
+from the prior. With 1548 mice, the likelihood dominates: the slope is
+0.88 under the default prior, 0.87 with the stronger one
+and 0.93 with LKJ(1) on the traits, and the mean interval widths are
+nearly the same. Some blocks fail to mix under every prior; under the default
+they are:
 
 
 ``` r
 fit_stanimal$diagnostics$unconverged
 #>   block                                  traits     rhat divergences
-#> 1     5  growth23, growth34, growth67, growth78 1.054681           0
-#> 2     9 growth23, growth34, growth56, growth910 1.066119           0
-#> 3    11  growth12, growth34, growth45, growth56 1.069225           0
-#> 4    16  growth23, growth45, growth56, growth89 1.155115           0
-#> 5    30  growth45, growth67, growth78, growth89 1.105448           0
-#> 6    33 growth23, growth45, growth67, growth910 1.125964           0
+#> 1    11  growth12, growth34, growth45, growth56 1.076227           0
+#> 2    16  growth23, growth45, growth56, growth89 1.143198           0
+#> 3    30  growth45, growth67, growth78, growth89 1.097465           0
+#> 4    33 growth23, growth45, growth67, growth910 1.123180           0
 ```
 
-Because strengthening the prior does not reduce the number of non-mixing
-blocks, prior weakness is not the bottleneck here. Those blocks require longer
-chains, or the REML estimates can be used for those pairs. At smaller sample
-sizes, such as the 35-trait skull dataset mentioned above, the prior has a
-substantially larger effect.
+A stronger prior does not reduce their number here, so those blocks require
+longer chains, or the REML estimates can be used for those pairs.
 
 In practice, the following workflow works well with `stanimal`:
 
-1. Start with the default `lkj_prior = 1`, which is least informative and
-   yielded nominal coverage in simulations.
+1. Start with the default prior.
 2. Inspect `diagnostics`. If blocks show `split-Rhat` >= 1.05 or divergent
-   transitions, refit with a stronger prior (2, then 4) and check whether
-   mixing improves and how much estimates shift. If the stronger prior restores
-   mixing, retain it and report the induced shrinkage. If mixing does not
-   improve, as in this dataset, increase chain length or cross-check against
-   REML.
-3. Compare the result with the default REML engine, which takes seconds. Any
-   discrepancy larger than expected from prior shrinkage merits closer
-   inspection.
+   transitions, refit with a larger `lkj_prior` or longer chains, and check
+   whether mixing improves and how much the estimates shift.
+3. Refit with `prior_basis = "traits"`, or compare with the default REML
+   engine, which takes seconds. If the genetic correlations change by more
+   than their intervals suggest, `G` depends on the prior and the data do not
+   settle whether it has the shape of `P`.
 
 ## G against the phenotypic covariance
 

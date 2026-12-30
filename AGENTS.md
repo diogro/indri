@@ -87,7 +87,7 @@ plot, and `as.data.frame(scan)` returns one row per SNP).
 | engine | estimator | uncertainty | notes |
 |---|---|---|---|
 | `"reml"` (default) | REML (built in) | normal draws from each block's sampling covariance | matches `sommer` and `asreml`; fastest unless `A` has a sparse inverse with many gaps or random-effect levels; supports gaps and `random` |
-| `"stanimal"` | posterior mean, `lkj_prior = 1` | posterior draws | lower error when genetic correlations are weak; slowest; requires CmdStan |
+| `"stanimal"` | posterior mean, priors on the axes of `P`, `lkj_prior = 2` | posterior draws | lower error when genetic correlations are weak; slowest; requires CmdStan |
 | `"sommer"` | REML | normal draws from each block's sampling covariance | fast; supports gaps and `random` |
 | `"asreml"` | REML | normal draws from each block's sampling covariance | fast; requires one licence seat per worker; supports `random` |
 | `"wombat"` | REML (WOMBAT program) | normal draws from each block's sampling covariance | Linux and Windows only |
@@ -130,13 +130,21 @@ combined as a mixture. Empirical findings behind these defaults (details in
 - **Block size:** six-trait `stanimal` blocks increased shrinkage and lowered
   interval coverage; REML engines gained little accuracy relative to the two-
   to five-fold increase in runtime.
-- **Prior strength:** `stanimal` subsets use `lkj_prior = 1` rather than
-  `stanimal`'s own default of 2, which increased correlation shrinkage. On
-  weakly informative data (for example, 35 skull traits in 329 mice),
-  roughly one-third of blocks showed `split-Rhat >= 1.05` under LKJ(1) even
-  with longer chains. When `fit_G()` warns about `Rhat` or divergent
-  transitions, try raising the prior (`engine_args = list(lkj_prior = 2)`)
-  before increasing chain length.
+- **Prior of the `stanimal` blocks:** `stanimal`'s own default,
+  `prior_basis = "phenotypic"` with `lkj_prior = 2` (needs
+  `stanimal >= 0.10.0`). It shrinks `G` toward the shape of the phenotypic
+  covariance. Over 70 simulated populations of 10 traits it had a lower error
+  of `G` than LKJ(1) on the traits, the earlier default, in 56, with coverage
+  of 0.95. Association scans did not depend on the prior.
+- **When to doubt that prior:** it is the worse choice when `G` and `P`
+  differ in shape. With a strong axis in `E` only (a shared environmental or
+  technical factor), it pulled genetic correlations up by 0.15 and coverage
+  fell to 0.90. If you suspect this, refit with
+  `engine_args = list(prior_basis = "traits")`, which then uses
+  `lkj_prior = 1`, or compare with `"reml"`.
+- **Fallback to the traits:** blocks with a pair of traits never observed
+  together (all blocks of `fit_G_env()`), and other `stanimal` models, use
+  priors on the traits with `lkj_prior = 1`.
 - **Non-converged REML blocks:** these are reported in `fit$diagnostics`
   rather than refitted. They correspond to uncertified optima for difficult
   pairs (strong correlations or boundary estimates) and showed accuracy

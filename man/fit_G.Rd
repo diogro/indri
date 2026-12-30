@@ -62,7 +62,12 @@ sampling covariance; \code{"sommer"}, \code{"asreml"}, and \code{"wombat"} optim
 same REML criterion via external software. \code{"stanimal"} fits a Bayesian
 model via CmdStan and returns posterior draws, requiring substantially
 more runtime and suiting smaller samples or analyses focused on \code{G}
-itself.}
+itself. Its blocks use \code{stanimal}'s default prior (stanimal 0.10.0 or
+later), which acts on the principal axes of the phenotypic covariance and
+shrinks \code{G} toward the shape of \code{P}. If you expect \code{G} and \code{P} to differ
+in shape, for example because the traits share a strong environmental
+axis, compare with \code{engine_args = list(prior_basis = "traits")}, which
+shrinks the genetic correlations toward zero.}
 
 \item{engine_args}{List of additional arguments passed to the engine's fit
 function.}

@@ -26,9 +26,10 @@ total process budget passed to `fit_G()`.
 | `local_vc_study.R` | window variance-component scans (`indri_gwas_local()`): type-I error and power relative to SNP scans at matched genome-wide thresholds for multi-allelic and biallelic QTLs (~20 s per seed and scenario) | `INDRI_LOCAL_REPS`, `_N`, `_F`, `_M`, `_GEN`, `_NE`, `_WINDOW`, `_STEP`, `_H`, `_REFIT`, `_CORES`, `_TAG` |
 | `gwas_gxe_calibration.R` | null genotype-by-sex scans under unmodelled background G×E (heteroscedastic residuals or polygenic G×E) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_G`, `_CORES` |
 | `shrinkage_G.R` | evaluates Schafer-Strimmer shrinkage of assembled genetic correlations toward zero, phenotypic correlations, or the mean correlation | `INDRI_SHRINK_K`, `_N_FAM`, `_SEEDS`, `_G`, `_CORES` |
-| `ratones_G.R` | real-data analysis of `ratones` mice shipped with `stanimal` (329 mice, 35 skull traits, pedigree), comparing `G` against `P` | `INDRI_RATONES_ENGINE`, `_CORES`, `_ITER`, `_CHAINS`, `_SEED`, `_TAG` |
+| `ratones_G.R` | real-data analysis of `ratones` mice shipped with `stanimal` (329 mice, 35 skull traits, pedigree), comparing `G` against `P` | `INDRI_RATONES_ENGINE`, `_CORES`, `_ITER`, `_CHAINS`, `_LKJ`, `_BASIS`, `_SEED`, `_TAG` |
 | `compare_engines.R` | compares `stanimal`, `sommer`, and `asreml` on a single simulated dataset against truth and each other | `INDRI_ENGINE_K`, `_CORES`, `_CORES_SOMMER`, `_CORES_ASREML`, `_S*`, `_SOMMER`, `_ASREML` |
 | `engine_reml.R` | compares the built-in REML engine with `sommer` on identical data and subsets (runtime, uncertified blocks, agreement, error, interval width; <1 min per seed) | `INDRI_REML_K`, `_N`, `_H2`, `_LEVELS`, `_GAPS`, `_SEEDS` |
+| `stanimal_priors.R` | compares the priors of the `stanimal` blocks (phenotypic or traits basis, LKJ 1 or 2) and `reml` over five simulated designs: `G` accuracy, coverage, scan calibration and power (one process per population and prior) | design, seed, prior and folder as arguments; `INDRI_PRIORS_ITER` |
 | [`gwas_engines.R`](gwas_engines.R) | compares `reml` and `stanimal` for association mapping (`G` accuracy, scan calibration, and power) | `INDRI_GWAS_STUDY_P`, `_SEEDS`, `_N_FAM`, `_M`, `_REPS`, `_H`, `_G`, `_TAG`, `_CORES` |
 
 Earlier benchmark scripts used to select package defaults (validation against

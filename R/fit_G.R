@@ -52,7 +52,12 @@
 #'   same REML criterion via external software. `"stanimal"` fits a Bayesian
 #'   model via CmdStan and returns posterior draws, requiring substantially
 #'   more runtime and suiting smaller samples or analyses focused on `G`
-#'   itself.
+#'   itself. Its blocks use `stanimal`'s default prior (stanimal 0.10.0 or
+#'   later), which acts on the principal axes of the phenotypic covariance and
+#'   shrinks `G` toward the shape of `P`. If you expect `G` and `P` to differ
+#'   in shape, for example because the traits share a strong environmental
+#'   axis, compare with `engine_args = list(prior_basis = "traits")`, which
+#'   shrinks the genetic correlations toward zero.
 #' @param engine_args List of additional arguments passed to the engine's fit
 #'   function.
 #' @param assembly `"ls"` projects subset estimates jointly onto the closest
@@ -381,7 +386,8 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
   # `diagnostics` only (see .indri_diagnostics()).
   message <- if (identical(engine$name, "stanimal"))
     .indri_convergence_warning(diagnostics, nrow(subsets),
-                               engine_args$lkj_prior %||% 1)
+                               max(vapply(blocks, `[[`, numeric(1L),
+                                          "lkj_prior")))
   if (!is.null(message) && isTRUE(getOption("indri.warn_rhat", TRUE)))
     warning(message, call. = FALSE)
   # Everything above runs on the standardised scale: block fits, weights,
@@ -572,7 +578,7 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
 # while a stronger LKJ prior is what regularises the block correlations.
 # Silence it with options(indri.warn_rhat = FALSE) (the test suite does: its
 # fits are short on purpose).
-.indri_convergence_warning <- function(diagnostics, n_blocks, lkj_prior = 1) {
+.indri_convergence_warning <- function(diagnostics, n_blocks, lkj_prior = 2) {
   slow <- sum(diagnostics$unconverged$rhat >= 1.05, na.rm = TRUE)
   divergent <- diagnostics$n_divergent_blocks %||% 0L
   if (slow == 0L && divergent == 0L) return(NULL)
@@ -701,7 +707,8 @@ fit_G <- function(Y, X = NULL, A, s = NULL, min_cooccurrence = NULL,
 # Default subset size: grow with K like sqrt(K), but never past 3 (4-trait
 # blocks). At K = 35 the stanimal engine covered nominally with s = 3 and
 # undercovered with s = 4 (0.96 vs 0.94 at LKJ 1, 0.94 vs 0.88 at LKJ 2), and
-# was more accurate; the REML engines measured the same or better at s = 3.
+# was more accurate (measured with the priors on the traits, before
+# stanimal 0.10.0); the REML engines measured the same or better at s = 3.
 .indri_default_s <- function(K) {
   max(2L, min(K - 1L, floor(sqrt(K)), 3L))
 }
