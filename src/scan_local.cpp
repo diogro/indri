@@ -18,6 +18,16 @@ namespace {
 
 using namespace indri;
 
+// The singular values and right singular vectors. Eigen 5 takes the options of
+// the decomposition in its type, and Eigen 3.4 in the constructor.
+#if EIGEN_VERSION_AT_LEAST(3, 4, 90)
+using ThinV = Eigen::BDCSVD<Mat, Eigen::ComputeThinV>;
+ThinV thin_v(const Mat& M) { return ThinV(M); }
+#else
+using ThinV = Eigen::BDCSVD<Mat>;
+ThinV thin_v(const Mat& M) { return ThinV(M, Eigen::ComputeThinV); }
+#endif
+
 // One independent part of the covariance (a whitened trait, or all of them
 // when random terms couple them) with what the criterion needs under V0.
 struct Piece {
@@ -255,7 +265,7 @@ extern "C" SEXP indri_local_test(SEXP L_, SEXP X_, SEXP lambda_, SEXP groups_,
       if (L.cols() < N)
         R = Mat(Eigen::HouseholderQR<Mat>(L).matrixQR().topRows(L.cols())
                     .triangularView<Upper>());
-      const Eigen::BDCSVD<Mat> svd(R, Eigen::ComputeThinV);
+      const ThinV svd = thin_v(R);
       const Vec& s = svd.singularValues();
       while (rank < s.size() && s(rank) > 1e-8 * s(0)) ++rank;
       L = Mat(L * svd.matrixV().leftCols(rank));
