@@ -5,17 +5,19 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Assemble block draws into one array — indri_assemble_draws"><meta name="description" content="Combines the per-block draws (posterior draws, or the REML engines' normal
-draws) into a K by K by D array. fit_G() uses &quot;mixture&quot;; the
-default here is &quot;average&quot; only for backward compatibility. Either
-way the result carries block-level uncertainty through; it is not a
-posterior over the joint matrix, because subsets share traits and data and
-are therefore dependent. See DEVELOPMENT.md in the repository."><meta property="og:description" content="Combines the per-block draws (posterior draws, or the REML engines' normal
-draws) into a K by K by D array. fit_G() uses &quot;mixture&quot;; the
-default here is &quot;average&quot; only for backward compatibility. Either
-way the result carries block-level uncertainty through; it is not a
-posterior over the joint matrix, because subsets share traits and data and
-are therefore dependent. See DEVELOPMENT.md in the repository."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Assemble block draws into one array — indri_assemble_draws"><meta name="description" content='Combines per-block draws (posterior draws from stanimal, or normal draws
+from REML sampling covariances) into a K by K by D array. fit_G()
+defaults to "mixture"; "average" remains the default here solely for
+backward compatibility. Because overlapping subsets share traits and
+individuals, the assembled array reflects block-level uncertainty rather
+than a joint posterior over the full matrix. See DEVELOPMENT.md in the
+repository for empirical coverage results.'><meta property="og:description" content='Combines per-block draws (posterior draws from stanimal, or normal draws
+from REML sampling covariances) into a K by K by D array. fit_G()
+defaults to "mixture"; "average" remains the default here solely for
+backward compatibility. Because overlapping subsets share traits and
+individuals, the assembled array reflects block-level uncertainty rather
+than a joint posterior over the full matrix. See DEVELOPMENT.md in the
+repository for empirical coverage results.'><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -23,7 +25,7 @@ are therefore dependent. See DEVELOPMENT.md in the repository."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,12 +72,13 @@ are therefore dependent. See DEVELOPMENT.md in the repository."><meta property="
     </div>
 
     <div class="ref-description section level2">
-    <p>Combines the per-block draws (posterior draws, or the REML engines' normal
-draws) into a <code>K</code> by <code>K</code> by <code>D</code> array. <code><a href="fit_G.html">fit_G()</a></code> uses <code>"mixture"</code>; the
-default here is <code>"average"</code> only for backward compatibility. Either
-way the result carries block-level uncertainty through; it is <strong>not</strong> a
-posterior over the joint matrix, because subsets share traits and data and
-are therefore dependent. See <code>DEVELOPMENT.md</code> in the repository.</p>
+    <p>Combines per-block draws (posterior draws from <code>stanimal</code>, or normal draws
+from REML sampling covariances) into a <code>K</code> by <code>K</code> by <code>D</code> array. <code><a href="fit_G.html">fit_G()</a></code>
+defaults to <code>"mixture"</code>; <code>"average"</code> remains the default here solely for
+backward compatibility. Because overlapping subsets share traits and
+individuals, the assembled array reflects block-level uncertainty rather
+than a joint posterior over the full matrix. See <code>DEVELOPMENT.md</code> in the
+repository for empirical coverage results.</p>
     </div>
 
     <div class="section level2">
@@ -98,43 +101,44 @@ are therefore dependent. See <code>DEVELOPMENT.md</code> in the repository.</p>
 
 
 <dt id="arg-subsets">subsets<a class="anchor" aria-label="anchor" href="#arg-subsets"></a></dt>
-<dd><p>Integer matrix of trait indices, one subset per row.</p></dd>
+<dd><p>Integer matrix of trait indices with one subset per row.</p></dd>
 
 
 <dt id="arg-k">K<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
-<dd><p>Number of traits; inferred from <code>subsets</code> when <code>NULL</code>, which is only
-right when the subsets happen to reach the last trait.</p></dd>
+<dd><p>Number of traits; inferred from <code>subsets</code> when <code>NULL</code>, which is
+accurate only if at least one subset contains the last trait.</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p><code>"average"</code> or <code>"mixture"</code>; see Details. Use <code>"mixture"</code> for
-intervals: <code>"average"</code> is overconfident.</p></dd>
+<dd><p><code>"average"</code> or <code>"mixture"</code>. Use <code>"mixture"</code> for interval
+estimation, because <code>"average"</code> understates uncertainty.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>Optional seed for the block choice in <code>"mixture"</code>. The caller's
-random state is left untouched.</p></dd>
+<dd><p>Optional seed for selecting blocks under <code>"mixture"</code>. The
+caller's random state is restored afterwards.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <code>K</code> by <code>K</code> by <code>D</code> array. Entries no subset covers are 0 for
-<code>"average"</code> and <code>NA</code> for <code>"mixture"</code>.</p>
+    <p>A <code>K</code> by <code>K</code> by <code>D</code> array. Uncovered entries are <code>0</code> under
+<code>"average"</code> and <code>NA</code> under <code>"mixture"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>method = "average"</code> averages draw <code>d</code> across every block that covers an
-entry, exactly as the means are averaged. Because the block chains are
-independent, this shrinks the spread of an entry covered <code>c</code> times by about
-<code>1 / sqrt(c)</code>, while the block estimates themselves, fitted to the same
-individuals, have nearly perfectly correlated errors: the band is too narrow
-and gets narrower the better a pair is covered.</p>
-<p><code>method = "mixture"</code> instead takes each entry of draw <code>d</code> from one covering
-block chosen at random, so an entry's draws are a mixture of its block
-posteriors: the spread is the average within-block spread plus the spread
-between blocks. Entries are drawn independently of one another, so a mixed
-covariance draw need not be positive semi-definite; mix per-block
-correlation draws (pass them as <code>draws</code>) when correlations are the target.</p>
+    <p>Under <code>method = "average"</code>, draw <code>d</code> is averaged across all blocks covering
+each entry. Because independent block draws have uncorrelated Monte Carlo
+variation while the underlying block estimates share the same data and
+therefore have correlated estimation errors, averaging shrinks interval
+widths by roughly <code>1 / sqrt(c)</code> for coverage count <code>c</code>, yielding
+under-covering intervals that narrow further as coverage increases.</p>
+<p>Under <code>method = "mixture"</code>, each entry of draw <code>d</code> is sampled from a single
+covering block chosen at random, producing a mixture of the covering block
+distributions whose variance equals the average within-block variance plus
+the between-block variance. Because entries are sampled independently, a
+single mixed covariance draw need not be positive semi-definite; pass
+per-block correlation draws to obtain correlation intervals bounded in
+<code>[-1, 1]</code>.</p>
     </div>
 
     <div class="section level2">

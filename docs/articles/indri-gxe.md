@@ -1,19 +1,22 @@
 # Genotype-by-environment scans: loci acting differently in each sex
 
-Do loci affect growth differently in males and females? This vignette
-treats sex as the environment: it estimates the genetic covariance of
-growth within and between the sexes, and scans for genotype-by-sex
-interactions with two backgrounds. It builds on the vignettes
-*Estimating G for many traits* and *Genome scans for many traits*, and
-was precomputed.
+This vignette examines whether genetic loci affect mouse growth
+differently in males and females. Treating sex as the environment, it
+estimates the genetic covariance of growth within and between sexes and
+runs genotype-by-sex interaction scans under two background covariance
+models. It builds on *Estimating G for many traits* and *Genome scans
+for many traits*, and the results shown here are precomputed.
 
-**Two features here are experimental.**
+**Experimental status.** Both
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-estimates the genetic covariance between environments, and in
-simulations it still estimates cross-environment genetic correlations
-somewhat low (about 0.85 where the truth is 1; about right where it is
-0.5). Scans that use it are mildly conservative for interactions: they
-do not report too many interactions, but they miss a few.
+and environment-specific interaction scans are currently experimental.
+In simulations,
+[`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
+underestimates cross-environment genetic correlations when the true
+correlation is high (producing estimates near 0.85 when the truth is 1,
+while remaining approximately unbiased near 0.5). Interaction scans
+using this estimate are correspondingly mildly conservative, with
+slightly reduced power under a null background without G×E.
 
 ## Setup
 
@@ -51,20 +54,23 @@ table(tapply(d$SEX, d$FAMILY, function(s) length(unique(s))))
 #>   8 187
 ```
 
-Almost every family has mice of both sexes: relatives of different sex
-are what make the genetic covariance between the sexes estimable.
+Nearly all families contain mice of both sexes, providing the cross-sex
+relatives required to estimate genetic covariances between males and
+females.
 
 ## Genetic covariance within and between the sexes
 
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-treats each trait in each sex as its own trait (a “character state”):
-`growth12:F` is observed in females, `growth12:M` in males. Its `G`
-holds the genetic covariance within each sex and between the sexes. The
-environment’s main effect is in the states’ own means, so the sex column
-of `X` is left out. No mouse is observed in both sexes, a case the
-default `"reml"` engine does not fit, so
+uses a character-state formulation in which each trait-by-sex
+combination is treated as a distinct trait (`growth12:F` is observed
+only in females and `growth12:M` only in males). The resulting `G`
+matrix contains genetic covariances both within and between sexes.
+Because sex differences in means are absorbed into the state-specific
+intercepts, the sex column is dropped from `X`. No individual is
+observed in both sexes, a missing-data pattern not yet supported by the
+default `"reml"` engine, so
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-uses sommer:
+uses `sommer`:
 
 ``` r
 
@@ -88,9 +94,9 @@ fit_env
 
 Like [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md),
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-fits many small blocks and assembles them, but its blocks are
-trait-paired: one per pair of traits, each holding both traits in both
-sexes. With nine traits that is 36 blocks of four character states:
+fits overlapping subsets and reassembles them, but uses trait-paired
+blocks: one block per pair of traits, containing both traits in both
+sexes. For nine traits, this produces 36 four-state blocks:
 
 ``` r
 
@@ -100,16 +106,18 @@ fit_env$states[fit_env$fit$subsets[1, ]]
 #> [1] "growth12:F" "growth23:F" "growth12:M" "growth23:M"
 ```
 
-Each cross-sex covariance is then estimated in every block that holds
-its trait, next to the trait’s own variance in each sex.
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)’s usual
-subsets (`min_cooccurrence = 1` brings them back) mix the eighteen
-states freely, so most blocks hold a trait in one sex only. The few
-cross-sex entries are then outnumbered in the assembly, and the
-projection onto a positive semi-definite `G` pulls them towards zero. In
-simulations (DEVELOPMENT.md) the usual subsets gave cross-sex
-correlations of 0.67-0.77 where the truth was 1, the paired ones
-0.84-0.85. Here the two designs give:
+Under this design, every cross-sex covariance is estimated in every
+block containing that trait, alongside the trait’s variance in each sex.
+The standard subset design of
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) (selected
+with `min_cooccurrence = 1`) mixes the eighteen states indiscriminately,
+so most blocks contain a trait in only one sex. As a result, the
+relatively few cross-sex covariance estimates are outnumbered during
+assembly and pulled toward zero by the positive semi-definite
+projection. In simulations (`DEVELOPMENT.md`), the standard subset
+design produced cross-sex correlations of 0.67-0.77 when the true
+correlation was 1, compared with 0.84-0.85 for trait-paired blocks.
+Comparing both designs on the mouse growth data yields:
 
 ``` r
 
@@ -130,19 +138,21 @@ round(cbind(paired = fit_env$corr_between[, 1],
 #> growth910   0.58  0.57
 ```
 
-With nine traits the two designs differ here by at most 0.05, the paired
-estimates mostly higher where the correlations are highest. The loss to
-the usual subsets grows with the number of traits (in simulations 0.77
-at 10 traits, 0.67 at 30, for a true 1), so the design matters more for
-larger sets of traits.
+For nine traits, the two designs differ by at most 0.05, with the
+trait-paired estimates generally higher where correlations are
+strongest. Because the downward bias of the standard design increases
+with trait count in simulations (0.77 at 10 traits and 0.67 at 30 traits
+for a true correlation of 1), trait-paired blocking becomes increasingly
+important for larger trait sets.
 
-`corr_between` is each trait’s genetic correlation between the sexes. A
-value of 1 means the same genes act in both sexes in the same way; below
-1, the genetic effects differ between the sexes: genotype-by-sex
-interaction in the polygenic background. Here they run from 0.37 to
-0.97. Given the remaining downward bias (about 15% at a true correlation
-of 1), values around 0.85 are consistent with no interaction at all; the
-lowest ones are the most suggestive.
+`corr_between` reports each trait’s genetic correlation between the
+sexes. A value of 1 indicates identical genetic effects in males and
+females, whereas values below 1 indicate genotype-by-sex interaction in
+the polygenic background. Estimates here range from 0.37 to 0.97.
+Accounting for the downward bias of roughly 15% near a true correlation
+of 1, values around 0.85 remain compatible with no interaction, while
+the lowest estimates provide stronger evidence of sex-specific genetic
+architecture.
 
 ``` r
 
@@ -157,29 +167,31 @@ round(sqrt(diag(fit_env$G)), 2)
 
 ## Why the background matters for an interaction scan
 
-An interaction scan asks, for each marker, whether its effect differs
-between the sexes. If the polygenic background has genotype-by-sex
-interaction and the scan’s covariance ignores it, markers that track the
-relatedness of the mice pick some of it up, and the interaction test
-reports too many hits. In simulations (DEVELOPMENT.md) a cross-sex
-genetic correlation of 0.5 raised the genomic inflation of the
-interaction test to about 1.14; scanning with the environment-specific
-covariance from
+An interaction scan tests whether each marker’s effect differs between
+sexes. If the polygenic background itself contains genotype-by-sex
+interaction that is omitted from the scan’s covariance matrix, markers
+tagging relatedness absorb part of that background variance, inflating
+the interaction test statistic. In simulations (`DEVELOPMENT.md`), a
+true cross-sex genetic correlation of 0.5 raised the genomic inflation
+factor of the interaction test to roughly 1.14 under the standard
+covariance model, whereas using the environment-specific covariance from
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-brought it to 0.96-0.99 (10 and 30 traits). Where the background had no
-interaction, the environment-specific scan had inflation 0.91-0.95:
-conservative, because
-[`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-still underestimates cross-sex covariances a little and, with many
-traits, because a large estimated `G` is noisy. Scans with the true
-covariance were calibrated.
+lowered inflation to 0.96-0.99 across 10 and 30 traits. When the
+simulated background had no interaction, the environment-specific scan
+yielded inflation factors of 0.91-0.95, reflecting mild conservatism
+caused by the slight downward bias in cross-sex correlations and
+estimation noise in `G` at larger trait counts. Scans using the true
+covariance matrix were calibrated in both scenarios.
 
 ## Two scans
 
-The usual background (`G` and `E` from
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)) and the
-environment-specific one, both with `gxe = "SEXM"`: each marker’s dosage
-also enters multiplied by the male indicator.
+The code below compares the standard background (`G` and `E` from
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)) with the
+environment-specific background from
+[`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md),
+setting `gxe = "SEXM"` so each marker’s dosage interacts with the male
+indicator. Note that if `dominance = TRUE` is also requested, dominance
+enters these scans as a main effect only.
 
 ``` r
 
@@ -201,9 +213,9 @@ time_env[["elapsed"]]
 #> [1] 24.354
 ```
 
-`pvalues_gxe` tests the interaction given the marker’s main effect, with
-nine degrees of freedom (one per trait); `pvalues` is the joint test of
-the main effect and the interaction.
+`pvalues_gxe` tests the interaction conditional on the marker’s main
+effect with nine degrees of freedom (one per trait), while `pvalues`
+tests the main effect and interaction jointly.
 
 ``` r
 
@@ -225,22 +237,22 @@ gxe_hits
 #>                    0                    0
 ```
 
-The interaction tests are inflated with either background (genomic
-inflation 1.56 with the usual one, 1.28 with the environment-specific
-one), and the environment-specific background removes part of it, as in
-the simulations. What remains may be genotype-by-sex interaction spread
-over many linked loci, or variance the model does not have, such as
-litter effects that differ between the sexes. No marker passes the
-Bonferroni threshold with either background (0 and 0): these data give
-no strong evidence of single loci acting differently in males and
-females.
+The interaction test statistics show inflation under both backgrounds
+(genomic inflation 1.56 with the standard background and 1.28 with the
+environment-specific background), with the environment-specific model
+removing part of the inflation as observed in simulations. Residual
+inflation may reflect polygenic genotype-by-sex interaction distributed
+across linked loci or unmodelled terms such as sex-specific litter
+effects. Neither scan produces any Bonferroni-significant markers (0 and
+0), so these data provide no strong evidence for single loci with
+sex-specific effects.
 
 ## Sex-specific effects
 
-`a` is a marker’s effect where the environment column is 0 (females),
-and `a + gxe` its effect in males. At the marker with the strongest
-interaction, which is not significant, the two profiles show what an
-interaction would look like:
+In this parameterisation, `a` gives a marker’s effect in the reference
+group (`SEXM = 0`, females), and `a + gxe` gives its effect in males.
+The plot below shows the two profiles at the marker with the smallest
+(non-significant) interaction p-value:
 
 ``` r
 
@@ -265,20 +277,10 @@ plot of chunk sex-effects
 
 ## Cost
 
-The environment-specific covariance is not a Kronecker product, so the
-scan cannot use the single rotation of the usual one. It rotates by a
-generalized eigendecomposition once per group of related mice instead,
-which keeps it fast for family data like these (seconds here) and makes
-it expensive for a dense genomic relationship matrix.
-
-## Summary
-
-- [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-  estimates genetic covariance within and between the sexes from
-  trait-paired blocks; its cross-sex correlations are still somewhat low
-  (about 0.85 for a true 1).
-- Interaction scans need a background that allows genotype-by-sex
-  interaction, or they report too many interactions; with
-  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)’s
-  covariance they are mildly conservative instead.
-- Dominance enters such scans as a main effect only.
+Because the environment-specific covariance does not factor as a single
+Kronecker product, the scan cannot reuse the single eigendecomposition
+of the standard model. Instead, it computes a generalised
+eigendecomposition once per connected group of relatives. This remains
+fast for family-structured designs such as the LG/SM cross (taking
+seconds here), but becomes substantially more expensive for a dense
+genomic relationship matrix.

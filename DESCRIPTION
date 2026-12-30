@@ -1,6 +1,6 @@
 Package: indri
 Title: Scalable Additive Genetic Covariance Estimation
-Version: 1.3.0
+Version: 1.4.0
 Authors@R:
     person(given = "Diogo",
            family = "Melo",
@@ -9,17 +9,18 @@ Authors@R:
            comment = c(ORCID = "0000-0002-7603-0092"))
 Description: Estimates the additive genetic covariance matrix of
     high-dimensional trait sets by fitting a multivariate animal model on many
-    small trait subsets and reassembling the subset estimates into a single
-    positive semi-definite matrix. The per-subset fit is a plugin, so the same
-    estimator can run on a Bayesian sampler or on a REML engine. The
-    assembled covariances then drive multi- and single-trait genome-wide
-    association scans in a linear mixed model, with optional dominance
-    effects, permutation p-values and genotype-by-environment tests with an
-    environment-specific polygenic background. The same scans can also be
-    run with the GEMMA program, and founder haplotypes of multi-parent crosses
-    can be tested in place of SNPs. A multivariate genotype-phenotype
-    mapping summarises the association of all markers with all traits by a
-    few pairs of latent variables, tested by permutation.
+    overlapping trait subsets and reassembling the subset estimates into a
+    single positive semi-definite matrix. Subset models can be fitted with a
+    built-in REML engine, external REML software (sommer, ASReml-R, WOMBAT),
+    or a Bayesian sampler via stanimal. The assembled genetic and residual
+    covariances support multi-trait and single-trait genome-wide association
+    scans in a linear mixed model, with optional dominance effects,
+    permutation-based p-values, extra random effects, and
+    genotype-by-environment tests using an environment-specific background
+    covariance. Multi-parent founder haplotype scans, experimental window
+    variance-component scans, and GEMMA wrappers are also provided, alongside
+    multivariate genotype-phenotype mapping via singular value decomposition
+    with sequential permutation testing.
 License: GPL (>= 3)
 URL: https://diogro.github.io/indri/, https://github.com/diogro/indri
 BugReports: https://github.com/diogro/indri/issues

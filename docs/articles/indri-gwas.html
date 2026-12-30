@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,10 +95,10 @@
     
     
 <p>This vignette scans the genome of the LG/SM F3 mice for loci
-affecting nine weekly weight gains: jointly across the nine traits,
-trait by trait, and for dominance. It uses the <code>G</code> and
-<code>E</code> estimated in the vignette <em>Estimating G for many
-traits</em>, and was precomputed.</p>
+affecting nine weekly weight gains using joint multi-trait tests,
+single-trait tests, and dominance models. It reuses the <code>G</code>
+and <code>E</code> matrices estimated in <em>Estimating G for many
+traits</em>, and the results shown here are precomputed.</p>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
 </h2>
@@ -125,16 +125,17 @@ traits</em>, and was precomputed.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mice <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, traits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, markers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">dosage</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    mice  traits markers </span></span>
 <span><span class="co">#&gt;    1548       9     353</span></span></code></pre></div>
-<p>The genotypes are the additive coding of <code>lgsm_genotypes</code>
-plus one: 0, 1 and 2 copies of one parental allele. <code>info</code>
-places the 353 markers on the genetic map (cM).</p>
+<p>The genotype matrix equals the additive coding of
+<code>lgsm_genotypes</code> plus one, representing 0, 1, and 2 copies of
+one parental allele. The <code>info</code> data frame places the 353
+markers on the genetic map in centimorgans (cM).</p>
 </div>
 <div class="section level2">
 <h2 id="the-multi-trait-scan">The multi-trait scan<a class="anchor" aria-label="anchor" href="#the-multi-trait-scan"></a>
 </h2>
-<p>One test per marker against all nine traits at once, in a linear
-mixed model whose covariance is <code>G</code> and <code>E</code> with
-the relationship matrix <code>A</code>:</p>
+<p>Each marker is tested jointly against all nine traits in a linear
+mixed model whose covariance matrix combines <code>G</code>,
+<code>E</code>, and the relationship matrix <code>A</code>:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span><span class="op">)</span></span>
 <span><span class="va">multi</span></span>
@@ -157,25 +158,28 @@ the relationship matrix <code>A</code>:</p>
 <span><span class="co">#&gt;      rs6339546     6 64.45 133981207 64.45 1.633e-16</span></span>
 <span><span class="co">#&gt;  gnf07.056.997     7 27.70  56324216 27.70 5.486e-16</span></span>
 <span><span class="co">#&gt;    mCV23042866     6 54.62 117194262 54.62 5.815e-16</span></span></code></pre></div>
-<p><code>delta</code> is the ratio between <code>E</code> and
-<code>G</code> that the scan re-fits under the null; at 0.998 it says
-the <code>G</code> and <code>E</code> from <code><a href="../reference/fit_G.html">fit_G()</a></code> describe
-the data being scanned. The genomic inflation factor
-<code>lambda_gc</code> compares the median test statistic with its null
-expectation, here 2.32. That is not a miscalibrated test: in a cross
-between lines selected for size every chromosome carries loci, and in an
-F3 each marker is linked to long stretches of its chromosome, so most
-markers are associated with growth. The calibration of these tests on
-simulated null markers is in DEVELOPMENT.md.</p>
+<p><code>delta</code> is the variance ratio between <code>E</code> and
+<code>G</code> re-estimated under the null model. Its value of 0.998
+indicates that the <code>G</code> and <code>E</code> estimated by
+<code><a href="../reference/fit_G.html">fit_G()</a></code> match the covariance structure of the scanned data.
+The genomic inflation factor <code>lambda_gc</code>, which compares the
+median test statistic with its null expectation, is 2.32. In an F3
+intercross between lines divergently selected for body size, high
+inflation is expected because polygenic differences span every
+chromosome and long-range linkage disequilibrium links most markers to
+causal regions. Calibration of these tests on simulated null markers is
+documented in <code>DEVELOPMENT.md</code>.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">threshold</span> <span class="op">&lt;-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">dosage</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">multi</span>, threshold <span class="op">=</span> <span class="va">threshold</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="figures/indri-gwas-multi-plot-1.png" alt="plot of chunk multi-plot"><div class="figcaption">plot of chunk multi-plot</div>
 </div>
-<p>The dashed line is the Bonferroni threshold for 353 markers. Markers
-in an F3 are strongly linked, so a QTL lifts a whole stretch of
-chromosome; a region, not a single marker, is the unit of discovery.</p>
+<p>The dashed line marks the Bonferroni threshold across 353 markers.
+Because of extensive linkage disequilibrium in an F3 population, each
+QTL produces a broad peak spanning multiple adjacent markers, so
+associations correspond to genomic regions rather than isolated
+SNPs.</p>
 </div>
 <div class="section level2">
 <h2 id="trait-by-trait">Trait by trait<a class="anchor" aria-label="anchor" href="#trait-by-trait"></a>
@@ -189,10 +193,11 @@ chromosome; a region, not a single marker, is the unit of discovery.</p>
 <div class="float">
 <img src="figures/indri-gwas-single-1.png" alt="plot of chunk single"><div class="figcaption">plot of chunk single</div>
 </div>
-<p>The single-trait tests are adjusted for the number of traits by their
-effective number (Galwey 2009), counted from the correlations of the
-traits after the fixed effects. Each marker’s smallest adjusted p-value
-is plotted.</p>
+<p>Single-trait p-values are adjusted using the effective number of
+independent traits (Galwey 2009), computed from the residual
+correlations after accounting for the fixed effects. The Manhattan plot
+shows each marker’s smallest adjusted p-value across the nine
+traits.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  multi_trait <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">multi</span><span class="op">$</span><span class="va">pvalues</span> <span class="op">&lt;=</span> <span class="va">threshold</span><span class="op">)</span>,</span>
@@ -202,19 +207,20 @@ is plotted.</p>
 <span><span class="va">hits</span></span>
 <span><span class="co">#&gt;   multi_trait single_trait both</span></span>
 <span><span class="co">#&gt; 1          78           49   44</span></span></code></pre></div>
-<p>At the Bonferroni threshold the joint test finds 78 markers and the
-single-trait tests 49, 44 of them in common. The joint test gains where
-a locus has modest effects on several traits; a single-trait test gains
-where one trait carries all of the effect. In simulations the joint test
-was the more powerful one for most patterns of effects (DEVELOPMENT.md),
-with the largest gains when the effects run against the correlations
-between traits.</p>
+<p>At the Bonferroni threshold, the joint test identifies 78 markers and
+the adjusted single-trait tests identify 49, with 44 shared between
+them. The joint test has higher power when a locus exerts modest effects
+across multiple traits, whereas single-trait tests are favoured when an
+effect is restricted to a single trait. In simulations reported in
+<code>DEVELOPMENT.md</code>, the joint test was more powerful across
+most effect patterns, with the largest advantage when locus effects
+oppose the residual or genetic correlations among traits.</p>
 </div>
 <div class="section level2">
 <h2 id="empirical-thresholds">Empirical thresholds<a class="anchor" aria-label="anchor" href="#empirical-thresholds"></a>
 </h2>
-<p>Permuting the genotypes across mice gives empirical p-values and a
-permutation estimate of the false discovery rate:</p>
+<p>Permuting genotypes across mice yields empirical p-values and a
+permutation-based estimate of the false discovery rate:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">perm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
 <span>                   n_permutations <span class="op">=</span> <span class="fl">999L</span>, fdr <span class="op">=</span> <span class="fl">0.05</span>, seed <span class="op">=</span> <span class="fl">1L</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
@@ -222,17 +228,18 @@ permutation estimate of the false discovery rate:</p>
 <span><span class="co">#&gt; [1] 0.02617614</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">perm</span><span class="op">$</span><span class="va">qvalues_empirical</span> <span class="op">&lt;=</span> <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 182</span></span></code></pre></div>
-<p>At a false discovery rate of 5%, 182 of the 353 markers are
-discoveries: linkage again, each QTL carrying its neighbours. Permuting
-genotypes across relatives ignores their relatedness (the permuted
-genotypes no longer follow the pedigree), so treat these as a check on
-the analytic p-values, not a replacement.</p>
+<p>At a 5% false discovery rate, 182 of the 353 markers exceed the
+threshold, again reflecting extensive linkage around QTLs in the F3
+cross. Because permuting genotypes across individuals disrupts pedigree
+relationships, empirical p-values should be treated as a diagnostic
+reference alongside the mixed-model analytic p-values.</p>
 </div>
 <div class="section level2">
 <h2 id="dominance">Dominance<a class="anchor" aria-label="anchor" href="#dominance"></a>
 </h2>
-<p>In an F3 the three genotypes occur at about 1/4, 1/2 and 1/4 at every
-marker, so dominance is estimable everywhere:</p>
+<p>In an F3 cross, the three genotype classes occur at expected
+frequencies of 1/4, 1/2, and 1/4 at every marker, making dominance
+estimable across the genome:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dom</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
 <span>                  dominance <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -244,19 +251,20 @@ marker, so dominance is estimable everywhere:</p>
 <div class="float">
 <img src="figures/indri-gwas-dominance-1.png" alt="plot of chunk dominance"><div class="figcaption">plot of chunk dominance</div>
 </div>
-<p>Dominance is rare in these data: 1 marker passes the Bonferroni
-threshold for dominance given the additive effect. <code>pvalues</code>
-is now the joint test of the additive and dominance effects, and
-<code>pvalues_dominance</code> tests dominance given the additive
-effect. <code>a</code> is the effect of one allele copy (half the
-difference between the homozygotes) and <code>d</code> the deviation of
-the heterozygote from their midpoint.</p>
+<p>Only 1 marker passes the Bonferroni threshold for dominance
+conditional on the additive effect. When <code>dominance = TRUE</code>,
+<code>pvalues</code> stores the joint additive-plus-dominance test and
+<code>pvalues_dominance</code> tests the dominance deviation given the
+additive effect. The additive effect <code>a</code> is half the
+difference between homozygotes, and <code>d</code> is the deviation of
+the heterozygote from the homozygote midpoint.</p>
 </div>
 <div class="section level2">
 <h2 id="effects-across-the-growth-curve">Effects across the growth curve<a class="anchor" aria-label="anchor" href="#effects-across-the-growth-curve"></a>
 </h2>
-<p>The additive and dominance effects at the strongest marker of each
-chromosome with a signal, across the nine weeks:</p>
+<p>The figure below shows the additive and dominance effect profiles
+across all nine weekly intervals at the strongest marker on each
+chromosome exceeding the Bonferroni threshold:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">best</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">pvalues</span><span class="op">)</span>, <span class="va">info</span><span class="op">$</span><span class="va">chrom</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span></span>
 <span>  <span class="va">i</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.min</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">pvalues</span><span class="op">[</span><span class="va">i</span><span class="op">]</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
@@ -277,21 +285,10 @@ chromosome with a signal, across the nine weeks:</p>
 <div class="float">
 <img src="figures/indri-gwas-effects-1.png" alt="plot of chunk effects"><div class="figcaption">plot of chunk effects</div>
 </div>
-<p>Additive effects concentrated early or late in growth separate loci
-acting on early and late growth, the pattern the original analysis of
-these mice reported for the first seven intervals (Melo, Marroig and
-Wolf 2019).</p>
-</div>
-<div class="section level2">
-<h2 id="summary">Summary<a class="anchor" aria-label="anchor" href="#summary"></a>
-</h2>
-<ul>
-<li>One joint test per marker across nine traits, in a mixed model with
-<code>G</code>, <code>E</code> and <code>A</code>.</li>
-<li>Single-trait tests adjusted for the effective number of traits.</li>
-<li>Dominance and additive effects together, and their profiles across
-the growth curve.</li>
-</ul>
+<p>Some loci show additive effects concentrated in early weeks while
+others act primarily in later weeks, matching the separation of early-
+and late-growth QTLs reported for the first seven intervals by Melo,
+Marroig and Wolf (2019).</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>

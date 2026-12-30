@@ -5,19 +5,19 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Environment-specific genetic covariance (experimental) — fit_G_env"><meta name="description" content='Estimates the genetic covariance of a set of traits within and between
-the groups of a discrete environment (sex, diet, site), treating each
-trait in each environment as its own trait ("character states"). Each
-individual is observed only in its own environment, so the genetic
-covariance between environments is identified through relatives in
-different environments, and the residual covariance between environments
-is not identified at all: it is zero by construction.'><meta property="og:description" content='Estimates the genetic covariance of a set of traits within and between
-the groups of a discrete environment (sex, diet, site), treating each
-trait in each environment as its own trait ("character states"). Each
-individual is observed only in its own environment, so the genetic
-covariance between environments is identified through relatives in
-different environments, and the residual covariance between environments
-is not identified at all: it is zero by construction.'><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Environment-specific genetic covariance (experimental) — fit_G_env"><meta name="description" content="Estimates the genetic covariance of a set of traits within and between the
+levels of a discrete environment (such as sex, diet, or site) using a
+character-state formulation in which each trait-by-environment combination is
+treated as a separate trait. Because each individual is observed in only one
+environment, cross-environment genetic covariances are identified solely
+through relatives observed across environments, and cross-environment
+residual covariances are fixed to zero by construction."><meta property="og:description" content="Estimates the genetic covariance of a set of traits within and between the
+levels of a discrete environment (such as sex, diet, or site) using a
+character-state formulation in which each trait-by-environment combination is
+treated as a separate trait. Because each individual is observed in only one
+environment, cross-environment genetic covariances are identified solely
+through relatives observed across environments, and cross-environment
+residual covariances are fixed to zero by construction."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -25,7 +25,7 @@ is not identified at all: it is zero by construction.'><meta property="og:image"
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,13 +72,13 @@ is not identified at all: it is zero by construction.'><meta property="og:image"
     </div>
 
     <div class="ref-description section level2">
-    <p>Estimates the genetic covariance of a set of traits within and between
-the groups of a discrete environment (sex, diet, site), treating each
-trait in each environment as its own trait ("character states"). Each
-individual is observed only in its own environment, so the genetic
-covariance between environments is identified through relatives in
-different environments, and the residual covariance between environments
-is not identified at all: it is zero by construction.</p>
+    <p>Estimates the genetic covariance of a set of traits within and between the
+levels of a discrete environment (such as sex, diet, or site) using a
+character-state formulation in which each trait-by-environment combination is
+treated as a separate trait. Because each individual is observed in only one
+environment, cross-environment genetic covariances are identified solely
+through relatives observed across environments, and cross-environment
+residual covariances are fixed to zero by construction.</p>
     </div>
 
     <div class="section level2">
@@ -91,71 +91,70 @@ is not identified at all: it is zero by construction.</p>
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Numeric matrix, individuals by traits.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and traits in columns.</p></dd>
 
 
 <dt id="arg-env">env<a class="anchor" aria-label="anchor" href="#arg-env"></a></dt>
-<dd><p>The environment of each individual: a vector or factor with
-one value per row of <code>Y</code> and at least two levels, or the name of a
-column of <code>X</code>.</p></dd>
+<dd><p>Environment assignment for each individual: a vector or factor of
+length <code>nrow(Y)</code> with at least two levels, or the name of a column in <code>X</code>.</p></dd>
 
 
 <dt id="arg-x-a">X, A<a class="anchor" aria-label="anchor" href="#arg-x-a"></a></dt>
-<dd><p>As for <code><a href="fit_G.html">fit_G()</a></code>.</p></dd>
+<dd><p>Passed to <code><a href="fit_G.html">fit_G()</a></code>.</p></dd>
 
 
 <dt id="arg-engine">engine<a class="anchor" aria-label="anchor" href="#arg-engine"></a></dt>
-<dd><p>Block engine; <code>"sommer"</code> by default (the stanimal engine
-imputes every unobserved character state and is much slower here).
-<code>"wombat"</code> holds the unidentified residual covariances between
-environments at zero instead of estimating them. <code>"reml"</code> needs
-every pair of traits observed together and is refused.</p></dd>
+<dd><p>Block engine, defaulting to <code>"sommer"</code> (using <code>"stanimal"</code> is
+considerably slower because it imputes all unobserved character states).
+<code>"wombat"</code> fixes the unidentifiable cross-environment residual covariances
+at zero rather than estimating them. <code>"reml"</code> requires every pair of
+traits to be jointly observed and is therefore rejected.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Passed to <code><a href="fit_G.html">fit_G()</a></code>.</p></dd>
+<dd><p>Additional arguments passed to <code><a href="fit_G.html">fit_G()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>indri_fit_env</code>: <code>G</code> and <code>E</code> (character states
-by character states, in the units of <code>Y</code>), <code>corr_between</code> (traits by
-pairs of environments: each trait's genetic correlation between two
-environments), <code>levels</code>, <code>traits</code>, <code>states</code> (the character-state
-names), <code>env</code> (each individual's environment, named by individual) and
-<code>fit</code> (the <code><a href="fit_G.html">fit_G()</a></code> fit of the character states). Pass it to
-<code><a href="indri_gwas.html">indri_gwas()</a></code> as <code>fit</code> to scan with this covariance.</p>
+    <p>An object of class <code>indri_fit_env</code> containing <code>G</code> and <code>E</code>
+(character states by character states, in the units of <code>Y</code>),
+<code>corr_between</code> (traits by environment pairs, giving each trait's
+cross-environment genetic correlation), <code>levels</code>, <code>traits</code>, <code>states</code>,
+<code>env</code> (named vector of assignments), and <code>fit</code> (the underlying <code><a href="fit_G.html">fit_G()</a></code>
+object). Pass this object to <code><a href="indri_gwas.html">indri_gwas()</a></code> as <code>fit</code> to scan under an
+environment-specific background covariance.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The response is reshaped to one column per trait and
-environment (<code>"trait:level"</code>), each observed only in that environment's
-individuals, and <code><a href="fit_G.html">fit_G()</a></code> fits it with its usual assembly and engines.
-Unless <code>subsets</code>, <code>s</code> or <code>min_cooccurrence</code> is given, the subsets are
-trait-paired: one block per pair of traits, holding both traits in every
-environment (<code>P (P - 1) / 2</code> blocks of <code>2 L</code> states for <code>P</code> traits in <code>L</code>
-environments; <code><a href="fit_G.html">fit_G()</a></code>'s usual subsets for fewer than three traits).
-Each cross-environment covariance is then estimated in every block that
-holds the trait, next to its own within-environment variances. <code>G</code> is the assembled genetic covariance of the character states:
-its diagonal blocks are the within-environment <code>G</code> and its off-diagonal
-blocks the genetic covariance between environments (a cross-environment
-genetic correlation below 1 is genotype-by-environment interaction in the
-background). <code>E</code> is block diagonal: within each environment, the residual
-covariance of the traits after <code>X</code> minus that environment's block of
-<code>G</code> (scaled for the relatedness within it), floored like <code><a href="fit_G.html">fit_G()</a></code>'s <code>E</code>.</p>
-<p>The environment's main effect is carried by the character states' own
-means, so a column of <code>X</code> named by <code>env</code> is dropped; every other column
-of <code>X</code> must vary within each environment.</p>
-<p>This is a trial: the cross-environment covariances rest on relatives in
-different environments only. In simulations (900 sibs of both sexes, 10
-and 30 traits; DEVELOPMENT.md) <code><a href="fit_G.html">fit_G()</a></code>'s usual subsets gave cross-environment
-genetic correlations <strong>too low</strong> (0.67-0.77 where the truth was 1,
-0.38-0.45 where it was 0.5): most blocks held a trait in one environment
-only, and the projection onto a positive semi-definite <code>G</code> pulled the
-few cross-environment entries towards zero. Trait-paired subsets give
-0.84-0.85 and 0.49-0.50. Scans with this covariance (<code><a href="indri_gwas.html">indri_gwas()</a></code> with
-this fit) remain somewhat conservative for interaction tests (genomic
-inflation 0.91-0.99), not anti-conservative.</p>
+    <p>The phenotype matrix is reshaped into one column per
+trait-environment state (<code>"trait:level"</code>), observed only in individuals from
+that environment, and fitted via <code><a href="fit_G.html">fit_G()</a></code>. Unless <code>subsets</code>, <code>s</code>, or
+<code>min_cooccurrence</code> is supplied explicitly, <code>fit_G_env()</code> uses trait-paired
+subsets: one block per pair of traits containing both traits in every
+environment (<code>P (P - 1) / 2</code> blocks of <code>2 L</code> states for <code>P</code> traits across
+<code>L</code> environments; fewer than three traits fall back to the standard subset
+design of <code><a href="fit_G.html">fit_G()</a></code>). Estimating each cross-environment covariance alongside
+the corresponding within-environment variances avoids under-weighting those
+entries during assembly. <code>G</code> is the assembled covariance across character
+states, with diagonal blocks giving within-environment genetic covariances
+and off-diagonal blocks giving cross-environment genetic covariances (a
+correlation below 1 indicates polygenic genotype-by-environment interaction).
+<code>E</code> is block diagonal, with each within-environment block computed as the
+residual covariance after <code>X</code> minus that environment's <code>G</code> block (scaled for
+within-environment relatedness) and eigenvalue-floored like <code><a href="fit_G.html">fit_G()</a></code>'s <code>E</code>.</p>
+<p>Because environment main effects are absorbed into the state-specific
+intercepts, any column of <code>X</code> named by <code>env</code> is dropped; all remaining
+columns of <code>X</code> must vary within each environment.</p>
+<p>This function is experimental. In simulations (900 sibs of both sexes, 10
+and 30 traits; <code>DEVELOPMENT.md</code>), the standard subset design of <code><a href="fit_G.html">fit_G()</a></code>
+underestimated cross-environment genetic correlations (0.67-0.77 for a true
+correlation of 1, and 0.38-0.45 for 0.5) because most blocks contained a
+trait in only one environment and PSD projection pulled the scarce
+cross-environment entries toward zero. Trait-paired subsets raised those
+estimates to 0.84-0.85 and 0.49-0.50, respectively. Interaction scans using
+this covariance via <code><a href="indri_gwas.html">indri_gwas()</a></code> remain mildly conservative (genomic
+inflation 0.91-0.99).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

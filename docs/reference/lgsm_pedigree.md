@@ -1,9 +1,10 @@
 # LG/SM F3 intercross: pedigree
 
-The F3 mice of
-[lgsm_f3](https://diogro.github.io/indri/reference/lgsm_f3.md) and their
-F2 parents. The P strains are fully inbred and the F1 all heterozygous,
-so the F2 are unrelated founders and have no recorded parents.
+Pedigree linking the F3 mice of
+[lgsm_f3](https://diogro.github.io/indri/reference/lgsm_f3.md) to their
+F2 parents. Because the parental strains are fully inbred and F1
+individuals are uniformly heterozygous, the F2 generation is treated as
+unrelated founders with no recorded parents.
 
 ## Usage
 
@@ -13,9 +14,9 @@ lgsm_pedigree
 
 ## Format
 
-A data frame: `ID`, `Sire`, `Dam` (`NA` for the 391 F2 founders),
-`generation` (`"F2"` or `"F3"`) and `sire_inferred` (the four sires
-found from the markers; see
+A data frame with columns `ID`, `Sire`, `Dam` (`NA` for the 391 F2
+founders), `generation` (`"F2"` or `"F3"`), and `sire_inferred`
+(flagging the four sires inferred from markers; see
 [lgsm_f3](https://diogro.github.io/indri/reference/lgsm_f3.md)).
 
 ## Source

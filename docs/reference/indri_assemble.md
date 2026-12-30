@@ -1,11 +1,11 @@
-# Average the subset estimates into one matrix
+# Average subset estimates into a single matrix
 
-Every entry of the assembled matrix is a weighted mean over the subsets
-that contain both of its traits. With `weights = "none"` all subsets
-count equally, which is what LiMMBo does; `"inverse_variance"` weights
-each estimate by the inverse of its reported uncertainty. REML engines
-report a per-entry standard error; the stanimal engine reports posterior
-draws, whose per-entry variance supplies the weight.
+Each entry of the assembled matrix is a weighted mean across all subsets
+containing both corresponding traits. With `weights = "none"` (as in
+LiMMBo), all subsets receive equal weight. With
+`weights = "inverse_variance"`, each estimate is weighted by the inverse
+of its reported variance: squared standard errors for REML engines, or
+posterior variance across draws for `stanimal`.
 
 ## Usage
 
@@ -22,12 +22,12 @@ indri_assemble(
 
 - blocks:
 
-  List of subset fits, each with a `G` matrix and optionally a `se`
-  matrix of the same shape.
+  List of subset fits, each containing a `G` matrix and optionally a
+  `se` matrix of the same dimensions.
 
 - subsets:
 
-  Integer matrix of trait indices, one subset per row.
+  Integer matrix of trait indices with one subset per row.
 
 - K:
 
@@ -35,21 +35,22 @@ indri_assemble(
 
 - weights:
 
-  `"none"` or `"inverse_variance"`. The latter needs each block to carry
-  a `se` matrix or a `draws` array (used for its per-entry variance when
-  `se` is absent); blocks that carry neither are treated as weight 1.
+  `"none"` or `"inverse_variance"`. The latter requires each block to
+  provide a `se` matrix or a `draws` array (used when `se` is absent);
+  blocks lacking both receive weight 1.
 
 ## Value
 
-A list with `G` (the averaged matrix) and `counts` (how many subsets
-contributed to each entry).
+A list containing `G` (the averaged matrix) and `counts` (the number of
+subsets contributing to each entry).
 
 ## Details
 
-This is the averaging step, not the estimate: the average of overlapping
-blocks is generally not positive semi-definite.
+Because the average of overlapping subset matrices is generally
+indefinite,
 [`indri_project_psd()`](https://diogro.github.io/indri/reference/indri_project_psd.md)
-is what turns it into a covariance matrix.
+is used subsequently to obtain a valid positive semi-definite covariance
+matrix.
 
 ## Examples
 

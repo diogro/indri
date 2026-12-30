@@ -1,12 +1,13 @@
 # Environment-specific genetic covariance (experimental)
 
 Estimates the genetic covariance of a set of traits within and between
-the groups of a discrete environment (sex, diet, site), treating each
-trait in each environment as its own trait ("character states"). Each
-individual is observed only in its own environment, so the genetic
-covariance between environments is identified through relatives in
-different environments, and the residual covariance between environments
-is not identified at all: it is zero by construction.
+the levels of a discrete environment (such as sex, diet, or site) using
+a character-state formulation in which each trait-by-environment
+combination is treated as a separate trait. Because each individual is
+observed in only one environment, cross-environment genetic covariances
+are identified solely through relatives observed across environments,
+and cross-environment residual covariances are fixed to zero by
+construction.
 
 ## Usage
 
@@ -18,83 +19,84 @@ fit_G_env(Y, env, X = NULL, A, engine = "sommer", ...)
 
 - Y:
 
-  Numeric matrix, individuals by traits.
+  Numeric matrix with individuals in rows and traits in columns.
 
 - env:
 
-  The environment of each individual: a vector or factor with one value
-  per row of `Y` and at least two levels, or the name of a column of
+  Environment assignment for each individual: a vector or factor of
+  length `nrow(Y)` with at least two levels, or the name of a column in
   `X`.
 
 - X, A:
 
-  As for [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md).
+  Passed to
+  [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md).
 
 - engine:
 
-  Block engine; `"sommer"` by default (the stanimal engine imputes every
-  unobserved character state and is much slower here). `"wombat"` holds
-  the unidentified residual covariances between environments at zero
-  instead of estimating them. `"reml"` needs every pair of traits
-  observed together and is refused.
+  Block engine, defaulting to `"sommer"` (using `"stanimal"` is
+  considerably slower because it imputes all unobserved character
+  states). `"wombat"` fixes the unidentifiable cross-environment
+  residual covariances at zero rather than estimating them. `"reml"`
+  requires every pair of traits to be jointly observed and is therefore
+  rejected.
 
 - ...:
 
-  Passed to
+  Additional arguments passed to
   [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md).
 
 ## Value
 
-An object of class `indri_fit_env`: `G` and `E` (character states by
-character states, in the units of `Y`), `corr_between` (traits by pairs
-of environments: each trait's genetic correlation between two
-environments), `levels`, `traits`, `states` (the character-state names),
-`env` (each individual's environment, named by individual) and `fit`
-(the [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) fit
-of the character states). Pass it to
+An object of class `indri_fit_env` containing `G` and `E` (character
+states by character states, in the units of `Y`), `corr_between` (traits
+by environment pairs, giving each trait's cross-environment genetic
+correlation), `levels`, `traits`, `states`, `env` (named vector of
+assignments), and `fit` (the underlying
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) object).
+Pass this object to
 [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
-as `fit` to scan with this covariance.
+as `fit` to scan under an environment-specific background covariance.
 
 ## Details
 
-The response is reshaped to one column per trait and environment
-(`"trait:level"`), each observed only in that environment's individuals,
-and [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) fits
-it with its usual assembly and engines. Unless `subsets`, `s` or
-`min_cooccurrence` is given, the subsets are trait-paired: one block per
-pair of traits, holding both traits in every environment
-(`P (P - 1) / 2` blocks of `2 L` states for `P` traits in `L`
-environments;
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)'s usual
-subsets for fewer than three traits). Each cross-environment covariance
-is then estimated in every block that holds the trait, next to its own
-within-environment variances. `G` is the assembled genetic covariance of
-the character states: its diagonal blocks are the within-environment `G`
-and its off-diagonal blocks the genetic covariance between environments
-(a cross-environment genetic correlation below 1 is
-genotype-by-environment interaction in the background). `E` is block
-diagonal: within each environment, the residual covariance of the traits
-after `X` minus that environment's block of `G` (scaled for the
-relatedness within it), floored like
+The phenotype matrix is reshaped into one column per trait-environment
+state (`"trait:level"`), observed only in individuals from that
+environment, and fitted via
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md). Unless
+`subsets`, `s`, or `min_cooccurrence` is supplied explicitly,
+`fit_G_env()` uses trait-paired subsets: one block per pair of traits
+containing both traits in every environment (`P (P - 1) / 2` blocks of
+`2 L` states for `P` traits across `L` environments; fewer than three
+traits fall back to the standard subset design of
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)).
+Estimating each cross-environment covariance alongside the corresponding
+within-environment variances avoids under-weighting those entries during
+assembly. `G` is the assembled covariance across character states, with
+diagonal blocks giving within-environment genetic covariances and
+off-diagonal blocks giving cross-environment genetic covariances (a
+correlation below 1 indicates polygenic genotype-by-environment
+interaction). `E` is block diagonal, with each within-environment block
+computed as the residual covariance after `X` minus that environment's
+`G` block (scaled for within-environment relatedness) and
+eigenvalue-floored like
 [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)'s `E`.
 
-The environment's main effect is carried by the character states' own
-means, so a column of `X` named by `env` is dropped; every other column
-of `X` must vary within each environment.
+Because environment main effects are absorbed into the state-specific
+intercepts, any column of `X` named by `env` is dropped; all remaining
+columns of `X` must vary within each environment.
 
-This is a trial: the cross-environment covariances rest on relatives in
-different environments only. In simulations (900 sibs of both sexes, 10
-and 30 traits; DEVELOPMENT.md)
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)'s usual
-subsets gave cross-environment genetic correlations **too low**
-(0.67-0.77 where the truth was 1, 0.38-0.45 where it was 0.5): most
-blocks held a trait in one environment only, and the projection onto a
-positive semi-definite `G` pulled the few cross-environment entries
-towards zero. Trait-paired subsets give 0.84-0.85 and 0.49-0.50. Scans
-with this covariance
-([`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
-with this fit) remain somewhat conservative for interaction tests
-(genomic inflation 0.91-0.99), not anti-conservative.
+This function is experimental. In simulations (900 sibs of both sexes,
+10 and 30 traits; `DEVELOPMENT.md`), the standard subset design of
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)
+underestimated cross-environment genetic correlations (0.67-0.77 for a
+true correlation of 1, and 0.38-0.45 for 0.5) because most blocks
+contained a trait in only one environment and PSD projection pulled the
+scarce cross-environment entries toward zero. Trait-paired subsets
+raised those estimates to 0.84-0.85 and 0.49-0.50, respectively.
+Interaction scans using this covariance via
+[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
+remain mildly conservative (genomic inflation 0.91-0.99).
 
 ## See also
 

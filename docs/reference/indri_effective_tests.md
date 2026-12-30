@@ -1,10 +1,10 @@
 # Effective number of independent traits
 
-Galwey's (2009) effective number of tests, from the eigenvalues `lambda`
-of the Spearman correlation matrix of the traits:
-`(sum(sqrt(lambda)))^2 / sum(lambda)`. It is 1 for perfectly correlated
-traits and `ncol(Y)` for independent ones, and is the factor
-`adjust = "effective"` multiplies single-trait p-values by in
+Computes Galwey's (2009) effective number of tests from the eigenvalues
+`lambda` of the Spearman correlation matrix of the traits:
+`(sum(sqrt(lambda)))^2 / sum(lambda)`. The value equals 1 for perfectly
+correlated traits and `ncol(Y)` for independent traits, and is used as
+the multiplier when `adjust = "effective"` in
 [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
 
 ## Usage
@@ -17,23 +17,23 @@ indri_effective_tests(Y, X = NULL)
 
 - Y:
 
-  Numeric matrix, individuals by traits.
+  Numeric matrix with individuals in rows and traits in columns.
 
 - X:
 
-  Optional fixed-effects design, as in
+  Optional fixed-effects design matrix, as in
   [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
 
 ## Value
 
-A number between 1 and `ncol(Y)`.
+Numeric scalar between 1 and `ncol(Y)`.
 
 ## Details
 
-With a design `X`, the correlation is that of the residuals of `Y` on
-`X`: the single-trait tests see the traits after the fixed effects, and
-covariates shared by the traits (sex, age, line) would otherwise make
-them look more correlated than they are to the tests.
+When a design matrix `X` is supplied, correlations are computed from the
+residuals of `Y` after removing `X`, matching the scale seen by the
+single-trait tests and avoiding artificial correlation induced by shared
+covariates such as sex, age, or line.
 
 ## References
 

@@ -1,8 +1,9 @@
 # Summarise an association scan
 
-The SNPs with the smallest p-values and the genomic inflation factor
-`lambda_gc` (the median test statistic over its expectation under the
-null; near 1 for a calibrated scan of mostly null SNPs).
+Reports the SNPs with the smallest p-values alongside the genomic
+inflation factor `lambda_gc` (the ratio of the median test statistic to
+its null expectation, which is near 1 for a calibrated scan dominated by
+null SNPs).
 
 ## Usage
 
@@ -15,7 +16,7 @@ summary(object, n = 10L, ...)
 
 - object:
 
-  An `indri_gwas` scan.
+  An `indri_gwas` object.
 
 - n:
 
@@ -27,6 +28,6 @@ summary(object, n = 10L, ...)
 
 ## Value
 
-An object of class `summary.indri_gwas` with `top` (a data frame),
-`lambda_gc` (one value, or one per trait for single-trait scans),
-`n_tested` and the scan's description.
+An object of class `summary.indri_gwas` containing `top` (a data frame),
+`lambda_gc` (scalar, or one per trait for single-trait scans),
+`n_tested`, and the scan metadata.

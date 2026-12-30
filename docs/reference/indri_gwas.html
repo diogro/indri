@@ -5,17 +5,15 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Genome-wide association scan with the assembled covariances — indri_gwas"><meta name="description" content='Tests each SNP for association with the traits in Y, either jointly
-(one multi-trait "any effect" test per SNP) or trait by trait, in a linear
-mixed model with relationship matrix A or in a linear model. The
-multi-trait mixed model uses the genetic and residual covariances G and
-E, usually from fit_G(), which is what makes it feasible for many
-traits.'><meta property="og:description" content='Tests each SNP for association with the traits in Y, either jointly
-(one multi-trait "any effect" test per SNP) or trait by trait, in a linear
-mixed model with relationship matrix A or in a linear model. The
-multi-trait mixed model uses the genetic and residual covariances G and
-E, usually from fit_G(), which is what makes it feasible for many
-traits.'><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Genome-wide association scan with the assembled covariances — indri_gwas"><meta name="description" content="Tests each SNP for association with the traits in Y, either jointly across
+all traits or separately per trait, using a linear mixed model with
+relationship matrix A or a linear model. In multi-trait mixed-model mode,
+the genetic and residual covariances G and E are typically supplied from
+fit_G(), making joint scans feasible for high-dimensional trait sets."><meta property="og:description" content="Tests each SNP for association with the traits in Y, either jointly across
+all traits or separately per trait, using a linear mixed model with
+relationship matrix A or a linear model. In multi-trait mixed-model mode,
+the genetic and residual covariances G and E are typically supplied from
+fit_G(), making joint scans feasible for high-dimensional trait sets."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -23,7 +21,7 @@ traits.'><meta property="og:image" content="https://diogro.github.io/indri/logo.
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,12 +68,11 @@ traits.'><meta property="og:image" content="https://diogro.github.io/indri/logo.
     </div>
 
     <div class="ref-description section level2">
-    <p>Tests each SNP for association with the traits in <code>Y</code>, either jointly
-(one multi-trait "any effect" test per SNP) or trait by trait, in a linear
-mixed model with relationship matrix <code>A</code> or in a linear model. The
-multi-trait mixed model uses the genetic and residual covariances <code>G</code> and
-<code>E</code>, usually from <code><a href="fit_G.html">fit_G()</a></code>, which is what makes it feasible for many
-traits.</p>
+    <p>Tests each SNP for association with the traits in <code>Y</code>, either jointly across
+all traits or separately per trait, using a linear mixed model with
+relationship matrix <code>A</code> or a linear model. In multi-trait mixed-model mode,
+the genetic and residual covariances <code>G</code> and <code>E</code> are typically supplied from
+<code><a href="fit_G.html">fit_G()</a></code>, making joint scans feasible for high-dimensional trait sets.</p>
     </div>
 
     <div class="section level2">
@@ -111,271 +108,269 @@ traits.</p>
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Numeric matrix, individuals by traits, with no missing values.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.</p></dd>
 
 
 <dt id="arg-genotypes">genotypes<a class="anchor" aria-label="anchor" href="#arg-genotypes"></a></dt>
-<dd><p>Numeric matrix, individuals by SNPs (typically 0/1/2).
-Missing values are replaced by the SNP's mean; monomorphic SNPs get <code>NA</code>.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and SNPs in columns
+(typically 0/1/2 dosages). Missing values are imputed with the SNP mean;
+monomorphic SNPs return <code>NA</code>.</p></dd>
 
 
 <dt id="arg-fit">fit<a class="anchor" aria-label="anchor" href="#arg-fit"></a></dt>
-<dd><p>An <code>indri_fit</code> from <code><a href="fit_G.html">fit_G()</a></code> supplying <code>G</code> and <code>E</code>, or an
-<code>indri_fit_env</code> from <code><a href="fit_G_env.html">fit_G_env()</a></code> for an environment-specific
-background; see that section.</p></dd>
+<dd><p>An <code>indri_fit</code> object from <code><a href="fit_G.html">fit_G()</a></code> supplying <code>G</code> and <code>E</code>, or an
+<code>indri_fit_env</code> object from <code><a href="fit_G_env.html">fit_G_env()</a></code> for an environment-specific
+background.</p></dd>
 
 
 <dt id="arg-g-e">G, E<a class="anchor" aria-label="anchor" href="#arg-g-e"></a></dt>
-<dd><p>Genetic and residual covariance matrices of the traits, in the
-units of <code>Y</code>, instead of <code>fit</code>. Matched to the columns of <code>Y</code> by name
-when both are named. For the multi-trait LM, <code>E</code> replaces the residual
+<dd><p>Genetic and residual covariance matrices in the units of <code>Y</code>,
+supplied directly instead of <code>fit</code> (matched to columns of <code>Y</code> by name
+when both are named). In the multi-trait LM, <code>E</code> overrides the residual
 covariance.</p></dd>
 
 
 <dt id="arg-a">A<a class="anchor" aria-label="anchor" href="#arg-a"></a></dt>
-<dd><p>Relationship matrix of the individuals; required for
+<dd><p>Relationship matrix of the individuals; required when
 <code>model = "lmm"</code>.</p></dd>
 
 
 <dt id="arg-x">X<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>Fixed-effects design with full column rank that can represent a
-constant, as for <code><a href="fit_G.html">fit_G()</a></code>; defaults to an intercept. Principal
-components go here.</p></dd>
+<dd><p>Full-rank fixed-effects design matrix able to represent a constant,
+as in <code><a href="fit_G.html">fit_G()</a></code>; defaults to an intercept. Population-structure principal
+components should be included here.</p></dd>
 
 
 <dt id="arg-snp-info">snp_info<a class="anchor" aria-label="anchor" href="#arg-snp-info"></a></dt>
-<dd><p>Optional data frame with one row per column of
-<code>genotypes</code> (for example <code>snp</code>, <code>chrom</code>, <code>pos</code>), carried into the
-results.</p></dd>
+<dd><p>Optional data frame with one row per column of <code>genotypes</code>
+(for example <code>snp</code>, <code>chrom</code>, <code>pos</code>), carried into the output object.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
-<dd><p><code>"multi_trait"</code> for one joint test per SNP, <code>"single_trait"</code>
-for one test per SNP and trait.</p></dd>
+<dd><p><code>"multi_trait"</code> for one joint test per SNP, or <code>"single_trait"</code>
+for separate tests per SNP and trait.</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
-<dd><p><code>"lmm"</code> (with <code>A</code>) or <code>"lm"</code>.</p></dd>
+<dd><p><code>"lmm"</code> (requiring <code>A</code>) or <code>"lm"</code>.</p></dd>
 
 
 <dt id="arg-single-trait-variance">single_trait_variance<a class="anchor" aria-label="anchor" href="#arg-single-trait-variance"></a></dt>
 <dd><p>For the single-trait LMM, <code>"reml"</code> fits each
-trait's variance ratio, <code>"fit"</code> takes it from <code>G</code> and <code>E</code>.</p></dd>
+trait's variance ratio separately, whereas <code>"fit"</code> takes it from <code>G</code> and
+<code>E</code>.</p></dd>
 
 
 <dt id="arg-delta">delta<a class="anchor" aria-label="anchor" href="#arg-delta"></a></dt>
-<dd><p>Optional fixed variance ratio for the LMMs, instead of the
-fitted one: a number for the multi-trait test, one value per trait for
-the single-trait test.</p></dd>
+<dd><p>Optional fixed variance ratio for LMMs: a scalar for
+multi-trait scans, or one value per trait for single-trait scans.</p></dd>
 
 
 <dt id="arg-dominance">dominance<a class="anchor" aria-label="anchor" href="#arg-dominance"></a></dt>
-<dd><p>If <code>TRUE</code>, also fit a dominance (heterozygote) effect for
-each SNP; see the Dominance section. Needs genotypes coded 0, 1 and 2.</p></dd>
+<dd><p>Logical; if <code>TRUE</code>, fits a heterozygote dominance term
+alongside additive dosage (requires 0/1/2 genotype coding). See the
+Dominance section.</p></dd>
 
 
 <dt id="arg-gxe">gxe<a class="anchor" aria-label="anchor" href="#arg-gxe"></a></dt>
-<dd><p>Names of columns of <code>X</code> (environments, such as sex, diet or a
-covariate) whose interaction with each SNP's additive effect is also
-fitted; see the Genotype-by-environment section. A factor enters as the
-indicator columns <code>X</code> has for it.</p></dd>
+<dd><p>Character vector naming columns of <code>X</code> whose interactions with
+each SNP's additive effect are fitted (factors enter via their indicator
+columns in <code>X</code>). See the Genotype-by-environment section.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
-<dd><p>Single-trait p-value adjustment for the number of traits:
-<code>"bonferroni"</code> multiplies by <code>P</code>, <code>"effective"</code> by
-<code><a href="indri_effective_tests.html">indri_effective_tests()</a></code> of the residuals after <code>X</code>; both cap at 1.</p></dd>
+<dd><p>Single-trait multiple-testing adjustment across traits:
+<code>"bonferroni"</code> multiplies by <code>P</code>, and <code>"effective"</code> multiplies by
+<code><a href="indri_effective_tests.html">indri_effective_tests()</a></code> computed on residuals after <code>X</code> (both capped at
+1).</p></dd>
 
 
 <dt id="arg-n-permutations">n_permutations<a class="anchor" aria-label="anchor" href="#arg-n-permutations"></a></dt>
-<dd><p>Number of genotype permutations for empirical
-p-values (<code>0</code>, the default, for none); see the Permutations section.</p></dd>
+<dd><p>Number of genotype permutations for empirical p-values
+(<code>0</code> by default). See the Permutations section.</p></dd>
 
 
 <dt id="arg-fdr">fdr<a class="anchor" aria-label="anchor" href="#arg-fdr"></a></dt>
-<dd><p>Optional false discovery rate for a p-value threshold estimated
-from the permutations; without <code>n_permutations</code> it runs 10
-permutations (LiMMBo's number).</p></dd>
+<dd><p>Optional target false discovery rate for determining
+<code>fdr_threshold</code>; if <code>n_permutations == 0</code>, 10 permutations are run (as in
+LiMMBo).</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>Optional seed for the permutations; the caller's random stream
-is restored afterwards.</p></dd>
+<dd><p>Optional seed for permutations; the caller's random state is
+restored afterwards.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
-<dd><p>Number of processes for the permuted scans (forked; one on
-Windows).</p></dd>
+<dd><p>Number of threads for the scan. Permutation runs use forked
+processes instead, except on Windows where each run uses the thread pool.
+Results are independent of <code>cores</code>.</p></dd>
 
 
 <dt id="arg-chunk-size">chunk_size<a class="anchor" aria-label="anchor" href="#arg-chunk-size"></a></dt>
-<dd><p>Number of SNPs rotated at a time.</p></dd>
+<dd><p>Number of SNPs rotated per batch.</p></dd>
 
 
 <dt id="arg-random">random<a class="anchor" aria-label="anchor" href="#arg-random"></a></dt>
-<dd><p>Optional extra random effects: a named list of factors (or
-vectors), one value per individual in the order of <code>Y</code>, such as
-<code>list(nurse = nurse_id)</code>. Missing values count as unshared levels. See
-the Extra random effects section.</p></dd>
+<dd><p>Optional extra random effects specified as a named list of
+factors or vectors aligned with <code>Y</code> (for example <code>list(nurse = nurse_id)</code>).
+Missing values are treated as unshared singleton levels. See the Extra
+random effects section.</p></dd>
 
 
 <dt id="arg-random-cov">random_cov<a class="anchor" aria-label="anchor" href="#arg-random-cov"></a></dt>
-<dd><p>Named list with the trait covariance of each term of
-<code>random</code> (traits x traits, in the units of <code>Y</code>, matched by name); by
-default <code>fit$random</code>.</p></dd>
+<dd><p>Named list of trait covariance matrices corresponding to
+each term in <code>random</code> (in the units of <code>Y</code>, matched by name); defaults to
+<code>fit$random</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>indri_gwas</code>: <code>pvalues</code> (a vector over SNPs,
-or SNPs by traits), <code>a</code> (the additive effects, SNPs by traits, in the
-units of <code>Y</code> per allele; not to be confused with the relationship
-matrix <code>A</code>), <code>delta</code>, <code>pvalues_adjust</code> and <code>n_tests</code> when
-adjusted, <code>snp_info</code>, <code>mode</code>, <code>model</code> and <code>call</code>. With
-<code>dominance = TRUE</code> also <code>pvalues_dominance</code>, <code>d</code> (the dominance effects: the
-heterozygote's deviation from the homozygotes' midpoint) and
-<code>dominance_estimable</code>; <code>pvalues_adjust</code> then adjusts the joint test.
-With <code>gxe</code>, also <code>pvalues_gxe</code>, <code>gxe</code> (SNPs by traits by environments),
-<code>gxe_estimable</code> and <code>gxe_terms</code>; <code>pvalues_adjust</code> then adjusts the joint
-test.
-With <code>random</code>, also <code>random_terms</code> (the names of the terms), and
-<code>delta</code> is the multiplier of <code>E</code> (see that section).
-With permutations, <code>pvalues_empirical</code>, <code>qvalues_empirical</code> and
-<code>n_permutations</code>, and with <code>fdr</code>, <code>fdr</code> and <code>fdr_threshold</code>.</p>
+    <p>An object of class <code>indri_gwas</code> containing <code>pvalues</code> (vector over
+SNPs, or matrix of SNPs by traits), <code>a</code> (additive effects, SNPs by traits,
+in the units of <code>Y</code> per allele), <code>delta</code>, <code>pvalues_adjust</code> and <code>n_tests</code>
+(when adjusted), <code>snp_info</code>, <code>mode</code>, <code>model</code>, and <code>call</code>. With
+<code>dominance = TRUE</code>, also <code>pvalues_dominance</code>, <code>d</code> (heterozygote deviation
+from the homozygote midpoint), and <code>dominance_estimable</code>; <code>pvalues_adjust</code>
+then adjusts the joint test. With <code>gxe</code>, also <code>pvalues_gxe</code>, <code>gxe</code> (SNPs
+by traits by environments), <code>gxe_estimable</code>, and <code>gxe_terms</code>;
+<code>pvalues_adjust</code> again adjusts the joint test. With <code>random</code>, also
+<code>random_terms</code> (and <code>delta</code> multiplies <code>E</code>). With permutations,
+<code>pvalues_empirical</code>, <code>qvalues_empirical</code>, and <code>n_permutations</code>; with
+<code>fdr</code>, <code>fdr</code> and <code>fdr_threshold</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="models">Models<a class="anchor" aria-label="anchor" href="#models"></a></h2>
 
 
-<p>For <code>N</code> individuals, <code>P</code> traits and one SNP <code>g</code>,
-<code>Y = X B + g beta' + U + Eps</code>. Every test profiles an overall scale
-<code>sigma^2</code> and is a likelihood-ratio test:</p><ul><li><p>multi-trait LMM: <code>vec(U + Eps) ~ N(0, sigma^2 (G (x) A + delta E (x) I))</code>,
-<code>P</code> degrees of freedom. <code>G</code> and <code>E</code> set the shape; the ratio <code>delta</code> is
-fitted once by REML under the null (no SNP) and held fixed for every SNP.
-With <code>G</code> and <code>E</code> fitted to the same data it should be near 1, and is
-returned so that it can be checked.</p></li>
-<li><p>multi-trait LM: <code>sigma^2 E (x) I</code>, <code>P</code> degrees of freedom, with <code>E</code> by
-default the covariance of the residuals of <code>Y</code> on <code>X</code>.</p></li>
-<li><p>single-trait LMM: per trait, <code>sigma^2 (A + delta I)</code>, one degree of
-freedom, with <code>delta</code> fitted by REML under the null
-(<code>single_trait_variance = "reml"</code>) or taken as <code>E[k, k] / G[k, k]</code>
-(<code>"fit"</code>).</p></li>
+<p>For <code>N</code> individuals, <code>P</code> traits, and a single SNP vector <code>g</code>, the model is
+<code>Y = X B + g beta' + U + Eps</code>. Each test profiles an overall variance scale
+<code>sigma^2</code> and computes a likelihood-ratio statistic:</p><ul><li><p>multi-trait LMM: <code>vec(U + Eps) ~ N(0, sigma^2 (G (x) A + delta E (x) I))</code>,
+with <code>P</code> degrees of freedom. <code>G</code> and <code>E</code> specify the covariance structure,
+while the variance ratio <code>delta</code> is estimated once by REML under the null
+model and held fixed across SNPs. When <code>G</code> and <code>E</code> come from the same
+dataset, <code>delta</code> is typically near 1.</p></li>
+<li><p>multi-trait LM: <code>sigma^2 E (x) I</code>, with <code>P</code> degrees of freedom; <code>E</code>
+defaults to the residual covariance of <code>Y</code> after removing <code>X</code>.</p></li>
+<li><p>single-trait LMM: per trait, <code>sigma^2 (A + delta I)</code> with 1 degree of
+freedom; <code>delta</code> is fitted by REML under the null
+(<code>single_trait_variance = "reml"</code>) or set to <code>E[k, k] / G[k, k]</code> (<code>"fit"</code>).</p></li>
 <li><p>single-trait LM: ordinary least squares.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="dominance">Dominance<a class="anchor" aria-label="anchor" href="#dominance"></a></h2>
 
 
-<p>With <code>dominance = TRUE</code> each SNP enters as its additive dosage (0/1/2) and a
-heterozygote indicator (1 for genotype 1, 0 for both homozygotes).
-<code>pvalues</code> is then the joint test of both terms (2 degrees of freedom per
-trait), <code>pvalues_dominance</code> the test of the dominance term with the
-additive one in the null (1 per trait), and <code>a</code> and <code>d</code> the additive and
-dominance effects of the joint model. A SNP observed in only two genotype
-classes has a dominance term collinear with its dosage: it keeps the
-additive-only test in <code>pvalues</code>, gets <code>NA</code> dominance results, and is
-<code>FALSE</code> in <code>dominance_estimable</code>. Missing genotypes are imputed by the
-column mean in each coding. The variance ratio is fitted without any SNP,
-as without dominance.</p>
+<p>When <code>dominance = TRUE</code>, each SNP enters with both an additive dosage
+(0/1/2) and a heterozygote indicator (1 for genotype 1, 0 for homozygotes).
+<code>pvalues</code> then reports the joint test of both terms (2 degrees of freedom
+per trait), <code>pvalues_dominance</code> tests dominance conditional on the additive
+effect (1 degree of freedom per trait), and <code>a</code> and <code>d</code> store the additive
+and dominance effects from the joint model. If a SNP has only two observed
+genotype classes, its dominance indicator is collinear with dosage; it
+retains the additive-only test in <code>pvalues</code>, receives <code>NA</code> for dominance
+outputs, and is marked <code>FALSE</code> in <code>dominance_estimable</code>. Missing genotypes
+are imputed by the column mean in each coding. The null variance ratio is
+estimated without SNP terms.</p>
     </div>
     <div class="section level2">
     <h2 id="genotype-by-environment">Genotype-by-environment<a class="anchor" aria-label="anchor" href="#genotype-by-environment"></a></h2>
 
 
-<p>With <code>gxe</code>, each SNP's dosage <code>g</code> also enters multiplied by each named
-column <code>e</code> of <code>X</code> (<code>g * e</code>), next to the environments' main effects, which
-are in <code>X</code> already. <code>pvalues</code> is then the joint test of the SNP's main
-effect and its interactions (and dominance), with
-<code>P * (1 + n_gxe [+ 1])</code> degrees of freedom for <code>P</code> traits, and
-<code>pvalues_gxe</code> tests the interactions with the main effect (and dominance)
-in the null. <code>a</code> is the main effect (the SNP's effect where every named
-environment is 0) and <code>gxe</code> holds the interaction effects (SNPs by traits
-by environments). With <code>dominance = TRUE</code> the dominance term is a main
-effect only and <code>pvalues_dominance</code> tests it given the rest. A SNP whose
-interactions cannot be estimated (for instance every carrier in one
-environment) keeps the test without them, gets <code>NA</code> interaction results,
-and is <code>FALSE</code> in <code>gxe_estimable</code>. The covariance is the same as without
-<code>gxe</code>: GxE in the background (a polygenic G x E, or a residual variance
-that differs between environments) is not modelled.</p>
+<p>When <code>gxe</code> is supplied, each SNP dosage <code>g</code> is additionally interacted with
+each named column <code>e</code> of <code>X</code> (<code>g * e</code>), alongside the environment main
+effects already present in <code>X</code>. <code>pvalues</code> then reports the joint test of the
+main effect, interactions, and (if enabled) dominance, with
+<code>P * (1 + n_gxe [+ 1])</code> degrees of freedom for <code>P</code> traits, while
+<code>pvalues_gxe</code> tests the interactions conditional on the main effect (and
+dominance). <code>a</code> stores the main effect (the SNP effect when all named
+environment columns equal 0), and <code>gxe</code> stores the interaction effects
+(SNPs by traits by environments). When <code>dominance = TRUE</code>, dominance enters
+as a main effect only and <code>pvalues_dominance</code> tests it conditional on the
+remaining terms. SNPs whose interactions are non-estimable (for example,
+when all carriers occur in a single environment) retain the main-effect
+test, receive <code>NA</code> interaction outputs, and are marked <code>FALSE</code> in
+<code>gxe_estimable</code>. The default covariance model excludes background
+genotype-by-environment terms such as polygenic GxE or heteroscedastic
+residual variances.</p>
     </div>
     <div class="section level2">
     <h2 id="environment-specific-background">Environment-specific background<a class="anchor" aria-label="anchor" href="#environment-specific-background"></a></h2>
 
 
-<p>With <code>fit</code> from <code><a href="fit_G_env.html">fit_G_env()</a></code>, the polygenic background has its own
-genetic covariance in each group of a discrete environment and between
-groups, and its own residual covariance in each: the covariance of the
-traits of individuals <code>i</code> and <code>j</code> is <code>A_ij G[(env_i), (env_j)]</code> plus, for
-<code>i = j</code>, <code>delta E[(env_i)]</code>. This is the background to use with <code>gxe</code> on
-that environment: unmodelled polygenic GxE inflates the interaction
-tests. The covariance is no Kronecker product, so the scan rotates by a
-generalized eigendecomposition of its genetic and residual parts, once
-per connected component of <code>A</code>: fast for families (a block-diagonal <code>A</code>),
-cubic in the number of individuals times traits for a dense <code>A</code>. <code>delta</code>
-is fitted by REML as usual; <code>single_trait_variance</code> does not apply.</p>
+<p>Passing a <code><a href="fit_G_env.html">fit_G_env()</a></code> object as <code>fit</code> allows the polygenic background to
+vary across levels of a discrete environment: individuals <code>i</code> and <code>j</code> have
+genetic covariance <code>A_ij G[(env_i), (env_j)]</code> plus <code>delta E[(env_i)]</code> when
+<code>i = j</code>. Including this background removes inflation from polygenic GxE
+during interaction scans. Because the resulting covariance does not factor
+as a single Kronecker product, the scan applies a generalised
+eigendecomposition once per connected component of <code>A</code>, remaining fast for
+family-structured designs (block-diagonal <code>A</code>) but scaling cubically in
+individuals times traits for dense <code>A</code>. <code>delta</code> is estimated by REML as
+usual, and <code>single_trait_variance</code> does not apply.</p>
     </div>
     <div class="section level2">
     <h2 id="extra-random-effects">Extra random effects<a class="anchor" aria-label="anchor" href="#extra-random-effects"></a></h2>
 
 
-<p>With <code>random</code>, the covariance of the traits has random terms next to the
-polygenic one, such as a litter, nurse or cage:
-<code>V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I</code>, with <code>Z_r</code> the
-incidence matrix of term <code>r</code> and <code>C_r</code> its trait covariance (from
-<code>fit$random</code> of <code><a href="fit_G.html">fit_G()</a></code> with the same <code>random</code>, or <code>random_cov</code>). A
-shared environment that is not modelled is taken for relatedness, and
-fitting it as fixed effects instead can cost much of the information: when
-each level is one family (whole litters cross-fostered, or kept with their
-mother), the dummies absorb the family means, and with them about half of
-the genotype variance, so the test only uses segregation within families.</p>
-<p>The scan keeps the rotation by the eigenvectors of <code>A</code> and the whitening of
-<code>G</code> relative to <code>E</code>, and adds the random terms as a low-rank update of
-width <code>P sum_r L_r</code> (<code>L_r</code> levels) through the Woodbury identity, so it
-never forms the <code>NP x NP</code> covariance: each SNP costs <code>O(N P sum_r L_r)</code> on
-top of the rotation, and each REML evaluation of <code>delta</code> one Cholesky
-factorisation of a matrix of that width. <code>G</code>, <code>C_r</code> and <code>E</code> set the shape
-of <code>V</code>; <code>delta</code> scales <code>E</code> (fitted by REML under the null as usual, or
-given) and the overall scale is profiled, as in the other scans. With
-<code>mode = "single_trait"</code> each trait uses its own entries of <code>G</code>, <code>E</code> and
-<code>C_r</code>, and <code>delta</code> again scales <code>E</code> (1 keeps the fitted ratios, which is
-what <code>single_trait_variance = "fit"</code> does), unlike the scan without
-random effects, where it is <code>E / G</code>. Not yet available with <code>dominance</code>,
-<code>gxe</code>, permutations, <code>fdr</code> or an environment-specific <code>fit</code>.</p>
-<p>The variance components are those of the null model, held fixed for every
-SNP (as EMMAX and GEMMA's approximate tests do); estimate them with the
-same random terms (<code>fit_G(random = )</code>, or another REML program) so that
-<code>delta</code> stays near 1.</p>
+<p>Passing <code>random</code> adds extra random-effect terms (such as litter, nurse, or
+cage) to the covariance:
+<code>V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I</code>, where <code>Z_r</code> is the
+incidence matrix of term <code>r</code> and <code>C_r</code> is its trait covariance (from
+<code>fit$random</code> of <code><a href="fit_G.html">fit_G()</a></code> fitted with the same terms, or via <code>random_cov</code>).
+Omitting a shared environment confounds it with relatedness, whereas fitting
+it as fixed dummies discards between-family information when each level
+coincides with a single family (for example, in whole-litter cross-fostering
+designs, dummies absorb family means and roughly half of the genotype
+variance).</p>
+<p>The scan preserves the eigendecomposition of <code>A</code> and the whitening of <code>G</code>
+relative to <code>E</code>, incorporating random terms through a Woodbury low-rank
+update of width <code>P sum_r L_r</code> (<code>L_r</code> levels) without forming the full
+<code>NP x NP</code> covariance matrix. Each SNP incurs <code>O(N P sum_r L_r)</code> additional
+cost, and each REML evaluation of <code>delta</code> requires one Cholesky
+factorisation of that width. <code>G</code>, <code>C_r</code>, and <code>E</code> specify the covariance
+shape, <code>delta</code> scales <code>E</code> (fitted by REML under the null or supplied
+directly), and the overall scale is profiled. In <code>mode = "single_trait"</code>,
+each trait uses its diagonal entries from <code>G</code>, <code>E</code>, and <code>C_r</code>, with <code>delta</code>
+still scaling <code>E</code> (so <code>delta = 1</code> preserves the fitted ratios under
+<code>single_trait_variance = "fit"</code>, differing from the no-random case where
+<code>delta = E / G</code>). Extra random effects cannot currently be combined with
+<code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code>, or an environment-specific <code>fit</code>.</p>
+<p>Variance components are held fixed at their null-model values across SNPs
+(as in EMMAX and GEMMA's approximate tests), so estimating them under the
+same random-effect specification keeps <code>delta</code> near 1.</p>
     </div>
     <div class="section level2">
     <h2 id="permutations">Permutations<a class="anchor" aria-label="anchor" href="#permutations"></a></h2>
 
 
-<p>With <code>n_permutations &gt; 0</code> the genotype rows are permuted across
-individuals and the scan rerun, keeping the null variance ratio of the
-observed scan. <code>pvalues_empirical</code> is then
-<code>(1 + #{permuted p &lt;= observed p}) / (n_permutations + 1)</code>, per SNP (and
-trait); with <code>dominance = TRUE</code> it refers to the joint test.</p>
-<p>The permuted scans also estimate the false discovery rate, per SNP (for
-single-trait scans, from each SNP's smallest adjusted p-value, or raw
-without <code>adjust</code>): at a threshold <code>t</code>,
+<p>When <code>n_permutations &gt; 0</code>, genotype rows are permuted across individuals and
+the scan is repeated while holding the observed null variance ratio fixed.
+<code>pvalues_empirical</code> is calculated as
+<code>(1 + #{permuted p &lt;= observed p}) / (n_permutations + 1)</code> per SNP (and per
+trait in single-trait mode); with <code>dominance = TRUE</code> it corresponds to the
+joint test.</p>
+<p>Permutations also provide a permutation-based false discovery rate estimate
+per SNP (using each SNP's smallest adjusted p-value in single-trait mode, or
+raw p-value when <code>adjust = "none"</code>): at threshold <code>t</code>,
 <code>FDR(t) = (mean # permuted p &lt;= t per permutation) / (# observed p &lt;= t)</code>.
-<code>qvalues_empirical</code> is, for each SNP, the smallest <code>FDR(t)</code> over
-thresholds at or above its own p-value, and with <code>fdr</code>, <code>fdr_threshold</code> is
-the largest observed p-value with <code>FDR(t) &lt;= fdr</code> (<code>NA</code> if none): the SNPs
-at or below it are the discoveries at that rate. (LiMMBo's "empirical
-FDR" was the <code>fdr</code>-quantile of the permuted p-values, which is close to
-<code>fdr</code> itself and so an uncorrected threshold.)
-Permutations are drawn in the main process (<code>set.seed(seed)</code>, then
-<code>n_permutations</code> calls to <code>sample.int(N)</code>), so results do not depend on
-<code>cores</code>.</p>
-<p><strong>Relatedness.</strong> Permuting genotypes across individuals treats them as
-exchangeable, which related individuals are not: the permuted null breaks
-the link between genotype and relatedness that the mixed model accounts
-for. The empirical p-values follow LiMMBo and are a check on the analytic
-ones, not a replacement for them in structured samples.</p>
-<p>The covariance is diagonalised once (eigenvectors of <code>A</code>, then of <code>G</code>
-relative to <code>E</code>), so the scan costs one <code>N x N</code> rotation of the genotypes
-plus <code>O(N P)</code> per SNP.</p>
+<code>qvalues_empirical</code> reports the smallest <code>FDR(t)</code> over thresholds at or
+above each SNP's p-value, and when <code>fdr</code> is specified, <code>fdr_threshold</code>
+returns the largest observed p-value satisfying <code>FDR(t) &lt;= fdr</code> (<code>NA</code> if
+none). (By contrast, LiMMBo's "empirical FDR" returned the <code>fdr</code>-quantile of
+permuted p-values, which lies near <code>fdr</code> itself rather than estimating the
+false discovery rate.) Permutations are drawn in the main process
+(<code>set.seed(seed)</code> followed by <code>n_permutations</code> calls to <code>sample.int(N)</code>), so
+results are independent of <code>cores</code>.</p>
+<p><strong>Relatedness.</strong> Permuting genotypes across individuals assumes
+exchangeability, breaking the correlation between genotypes and relatedness
+accounted for by the mixed model. Following LiMMBo, empirical p-values
+provide a diagnostic reference alongside analytic mixed-model p-values in
+structured samples.</p>
+<p>Diagonalising the covariance once (eigenvectors of <code>A</code>, then <code>G</code> relative to
+<code>E</code>) reduces scan cost to one <code>N x N</code> genotype rotation plus <code>O(N P)</code>
+operations per SNP.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

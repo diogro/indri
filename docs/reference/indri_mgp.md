@@ -1,11 +1,12 @@
 # Multivariate genotype-phenotype mapping
 
-Finds pairs of latent variables, a combination of genotype scores `Za`
-and a combination of traits `Yb`, with maximal association, by a
-singular value decomposition of a markers-by-traits association matrix
-(Mitteroecker, Cheverud and Pavlicev 2016). Instead of one test per SNP
-and trait, the genotype-phenotype map is summarised by a few dimensions,
-each of which can be tested as a whole by permutation.
+Extracts orthogonal pairs of latent variables (a linear combination of
+genotype scores `Za` and a linear combination of traits `Yb`) maximising
+their association via a singular value decomposition (SVD) of a
+marker-by-trait association matrix (Mitteroecker, Cheverud and Pavlicev
+2016). Rather than testing each SNP and trait individually, this
+summarises the genotype-phenotype map in a small number of dimensions
+that can each be tested sequentially by permutation.
 
 ## Usage
 
@@ -35,138 +36,134 @@ indri_mgp(
 
 - Y:
 
-  Numeric matrix, individuals by traits, with no missing values.
+  Numeric matrix with individuals in rows and traits in columns,
+  containing no missing values.
 
 - genotypes:
 
-  Numeric matrix, individuals by SNPs (0/1/2 dosages, or any numeric
-  scores, such as founder probabilities or imputed loci). Missing values
-  are replaced by the column mean; columns with no variation left after
-  `X` get `NA` coefficients.
+  Numeric matrix of genotype scores with individuals in rows and markers
+  in columns (0/1/2 dosages, founder probabilities, or imputed values).
+  Missing entries are imputed with the column mean; columns with no
+  residual variance after `X` receive `NA` coefficients.
 
 - X:
 
-  Covariates partialled out of both `Y` and the genotype scores, with
-  full column rank and able to represent a constant, as for
-  [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md);
-  defaults to an intercept. The coefficients are then conditional on
-  them.
+  Full-rank covariate design matrix able to represent a constant, as in
+  [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md),
+  partialled out of both `Y` and `genotypes`; defaults to an intercept.
 
 - A:
 
-  Optional relationship matrix of the individuals, for the generalised
-  least-squares variant; see the Relatedness section. Must be positive
-  definite.
+  Optional positive-definite relationship matrix for the GLS variant;
+  see the Relatedness section.
 
 - approach:
 
-  Which association to maximise; see the Approaches section.
-  `"variance"` (the default) is the one the paper used.
+  Criterion to maximise; see the Approaches section. Defaults to
+  `"variance"` (reduced-rank regression).
 
 - dominance:
 
-  If `TRUE`, each SNP also enters as a heterozygote indicator (1 for
-  genotype 1, 0 for both homozygotes), and the coefficients are split
-  into additive (`a`) and dominance (`d`) parts. Needs genotypes coded
-  0, 1 and 2.
+  Logical; if `TRUE`, adds a heterozygote indicator (1 for genotype 1, 0
+  for homozygotes) for each SNP and returns separate additive (`a`) and
+  dominance (`d`) coefficients. Requires 0/1/2 coding.
 
 - n_components:
 
-  Optional number of principal components of the genotype scores kept in
+  Optional number of genotype principal components retained in
   `(Z'Z)^-1` and `(Z'Z)^-1/2`.
 
 - ridge:
 
-  Optional ridge constant `gamma >= 0` added to the eigenvalues of
-  `Z'Z`.
+  Optional ridge penalty `gamma >= 0` added to the eigenvalues of `Z'Z`.
 
 - n_components_Y:
 
-  Optional number of principal components of `Y` kept in `(Y'Y)^-1/2`,
+  Optional number of trait principal components retained in `(Y'Y)^-1/2`
   for `approach = "heritability"`.
 
 - n_dim:
 
-  Number of dimensions returned; all of them by default. `fraction`
-  always refers to all of them.
+  Number of dimensions to return (all by default). `fraction` is always
+  normalised over all dimensions.
 
 - scale:
 
-  If `TRUE`, each trait is divided by its residual standard deviation
-  after `X` before the analysis. `b`, the scores and the quantities in
-  `dims` then refer to the standardised traits; `G_markers` is returned
-  in the units of `Y` either way.
+  Logical; if `TRUE`, standardises each trait by its residual standard
+  deviation after `X`. `b`, scores, and summaries in `dims` reflect the
+  standardised scale, while `G_markers` is always returned in the units
+  of `Y`.
 
 - n_permutations:
 
-  Number of permutations for the test of each dimension (`0`, the
-  default, for none).
+  Number of permutations for sequential dimension tests (`0` by
+  default).
 
 - strata:
 
-  Optional factor (one value per individual) within whose levels the
-  permutations are restricted.
+  Optional factor aligned with rows of `Y` restricting permutations
+  within levels.
 
 - cv:
 
-  `NULL` (no cross-validation), a number of folds, or `"loo"` for
-  leave-one-out.
+  Cross-validation scheme: `NULL` (none), integer number of folds, or
+  `"loo"` for leave-one-out.
 
 - seed:
 
-  Optional seed for the permutations and folds; the caller's random
-  stream is restored afterwards.
+  Optional seed for permutations and cross-validation folds; the
+  caller's random state is restored afterwards.
 
 - cores:
 
-  Number of processes for permutations and folds (forked; one on
-  Windows).
+  Number of forked processes used for permutations and cross-validation
+  (forced to 1 on Windows).
 
 - snp_info:
 
   Optional data frame with one row per column of `genotypes` (for
-  example `snp`, `chrom`, `pos`), carried into the result and used by
+  example `snp`, `chrom`, `pos`), carried into the output and used by
   `plot(type = "genetic")`.
 
 ## Value
 
-An object of class `indri_mgp`:
+An object of class `indri_mgp` containing:
 
-- `dims`: one row per dimension, with `singular_value`, the approach's
-  quantity (`effect`, `genetic_variance`, `heritability` or
-  `covariance`), `fraction` (`lambda^2` over the sum over all
-  dimensions, as in the paper's scree plots), `phenotypic_variance`
-  (`Var(Yb)`), `r2` (`Cor(Za, Yb)^2`, the share of `Var(Yb)` the genetic
-  latent variable explains), and with the options `p_value` and `r2_cv`;
+- `dims`: data frame with one row per dimension, holding
+  `singular_value`, the approach-specific criterion (`effect`,
+  `genetic_variance`, `heritability`, or `covariance`), `fraction`
+  (`lambda^2` divided by the sum over all dimensions),
+  `phenotypic_variance` (`Var(Yb)`), `r2` (`Cor(Za, Yb)^2`), and (when
+  requested) `p_value` and `r2_cv`;
 
-- `b`: traits by dimensions, the phenotypic coefficients;
+- `b`: traits-by-dimensions matrix of phenotypic coefficients;
 
-- `a`, `d`: SNPs by dimensions, the genetic (additive, and dominance)
-  coefficients, in units of the phenotypic latent variable per unit of
-  the genotype score;
+- `a`, `d`: SNPs-by-dimensions matrices of additive (and dominance)
+  coefficients in units of the phenotypic latent variable per unit of
+  genotype score;
 
-- `scores_genetic`, `scores_phenotypic`: individuals by dimensions, `Za`
-  and `Yb` on the residualised (and whitened) scale;
+- `scores_genetic`, `scores_phenotypic`: individuals-by-dimensions
+  matrices of `Za` and `Yb` on the residualised (and whitened) scale;
 
-- `G_markers`: for `"variance"`, the marker-implied genetic covariance
-  of the traits, in the units of `Y`;
+- `G_markers`: under `"variance"`, the marker-implied genetic covariance
+  matrix in the units of `Y`;
 
-- `n_components`, `component_variance` (the share of the variation in
-  the genotype scores the retained components hold), `ridge`, `df`,
-  `y_sd` (with `scale`), `permuted_values` (with permutations: the
-  permuted statistic, permutations by dimensions), `snp_info`,
-  `approach`, `dominance`, `traits`, `n_individuals`, `call`.
+- `n_components`, `component_variance` (proportion of genotype variation
+  captured by retained components), `ridge`, `df`, `y_sd` (when
+  `scale = TRUE`), `permuted_values` (permutations-by-dimensions matrix
+  of test statistics), `snp_info`, `approach`, `dominance`, `traits`,
+  `n_individuals`, and `call`.
 
-The signs of a dimension are arbitrary; each is set so that the largest
-phenotypic coefficient is positive.
+Dimension signs are arbitrary and oriented so the largest-magnitude
+phenotypic coefficient in each dimension is positive.
 
 ## Approaches
 
-With `Z` the genotype scores (additive 0/1/2 dosages, and with
-`dominance = TRUE` also heterozygote indicators) and `Y` the traits,
-both with the covariates in `X` partialled out, each approach maximises
-one measure of association between `Za` and `Yb`, through the singular
-value decomposition `U Lambda V'` of its matrix:
+Let `Z` denote the genotype scores (additive 0/1/2 dosages, plus
+heterozygote indicators when `dominance = TRUE`) and `Y` the traits,
+both after partialling out the covariates in `X`. Each approach
+decomposes its association matrix as `U Lambda V'`, maximising a
+distinct association criterion between `Za` and `Yb`:
 
 |  |  |  |  |  |
 |----|----|----|----|----|
@@ -176,84 +173,81 @@ value decomposition `U Lambda V'` of its matrix:
 | `"heritability"` (iii) | `Cor(Za, Yb)^2` | `(Z'Z)^-1/2 Z'Y (Y'Y)^-1/2` | `(Z'Z)^-1/2 u`, `(Y'Y)^-1/2 v` | `lambda^2` |
 | `"covariance"` (iv) | `Cov(Za, Yb)` | `Z'Y` | `u`, `v` | `lambda / df` |
 
-`df` is the number of individuals minus the columns of `X` (`n - 1` in
-the paper, whose only covariate is the mean). Each later dimension is
-the next singular pair. `"variance"` is reduced-rank regression; its
-quantity is the genetic variance of `Yb` (additive, or additive plus
-dominance with `dominance = TRUE`), and its dimensions decompose the
-marker-implied genetic covariance `G_markers = Y'Z(Z'Z)^-1 Z'Y / df`
-(the paper's Eq. B2). `"heritability"` is canonical correlation analysis
-and `"covariance"` partial least squares.
+Here `df` equals the number of individuals minus `ncol(X)` (`n - 1` when
+only an intercept is fitted). Subsequent dimensions correspond to
+successive singular pairs. `"variance"` corresponds to reduced-rank
+regression, whose criterion equals the genetic variance of `Yb`
+(additive, or additive plus dominance when `dominance = TRUE`),
+decomposing the marker-implied genetic covariance
+`G_markers = Y'Z(Z'Z)^-1 Z'Y / df` (Eq. B2 of the paper).
+`"heritability"` corresponds to canonical correlation analysis and
+`"covariance"` to partial least squares.
 
-`"effect"`, `"variance"` and `"covariance"` constrain `b` to unit
-length, so they need traits on commensurate scales: use `scale = TRUE`
-for traits in different units (the paper standardised its traits).
-`"heritability"` is invariant to the scale of the traits, and
-`"variance"` and `"heritability"` are invariant (in their singular
-values and `b`) to linear transformations of the genotype scores, so
-allele coding and linkage disequilibrium do not change them (as long as
-no components are dropped).
+Because `"effect"`, `"variance"`, and `"covariance"` constrain `b` to
+unit length, traits should be placed on commensurate scales (set
+`scale = TRUE` when units differ). `"heritability"` is scale-invariant
+with respect to `Y`. When no genotype components are truncated, singular
+values and `b` under `"variance"` and `"heritability"` are invariant to
+linear transformations of `Z` (such as allele recoding or collinearity).
 
 ## More markers than individuals
 
 Approaches i-iii invert `Z'Z`, which is singular when markers are
-collinear or outnumber the individuals. `n_components` keeps the first
-principal components of `Z` (a truncated Moore-Penrose inverse, as the
-paper did with 80 components), and `ridge = gamma` replaces `Z'Z` by
-`Z'Z + gamma I`. By default every non-null component is kept: the exact
-least-squares solution when `Z` has full column rank, the minimum-norm
-one otherwise. When the retained components span all `df` residual
-dimensions, every trait combination is "explained" perfectly and the
-function warns. The results depend on this choice; the paper suggests
-looking for a range of components over which they are stable, and
-cross-validation (`cv`) to check for overfitting. `"covariance"` needs
-no inverse and ignores both. With `"heritability"`, `n_components_Y`
-does the same for `(Y'Y)^-1/2` (the paper used four of 11 trait
-components).
+collinear or outnumber individuals. Setting `n_components` retains the
+first principal components of `Z` (a truncated Moore-Penrose inverse, as
+in the paper's 80-component analysis), while `ridge = gamma` substitutes
+`Z'Z + gamma I`. By default all non-null components are retained, giving
+the ordinary least-squares solution for full-rank `Z` and the
+minimum-norm solution otherwise. When retained components span all `df`
+residual degrees of freedom, the in-sample fit is trivially exact and a
+warning is issued. Because estimates depend on regularisation strength,
+the paper recommends evaluating stability across component counts and
+checking overfitting with cross-validation (`cv`). `"covariance"`
+requires no inversion and ignores both arguments. For `"heritability"`,
+`n_components_Y` similarly truncates `(Y'Y)^-1/2`.
 
 ## Relatedness
 
-With `A`, the analysis is the paper's generalised least-squares variant:
-`Y`, `Z` and `X` are premultiplied by `L^-1`, with `A = L L'`, so that
-every `Z'Z` above becomes `Z' A^-1 Z` (Appendix B). `A` is used as given
-(as the paper's `Omega`): pass `A + delta I` for a phenotypic rather
-than a genetic covariance between individuals. Permutations and
-cross-validation then act on the whitened rows.
+Supplying `A` applies the paper's generalised least-squares (GLS)
+formulation by premultiplying `Y`, `Z`, and `X` by `L^-1`, where
+`A = L L'`, replacing `Z'Z` with `Z' A^-1 Z` (Appendix B). Because `A`
+is used directly as `Omega`, pass `A + delta I` to reflect phenotypic
+covariance among relatives rather than purely genetic covariance.
+Permutations and cross-validation operate on the whitened rows.
 
 ## Testing and cross-validation
 
-The approaches are exploratory: the paper argues against tests per
-marker and tests each dimension as a whole. With `n_permutations`, the
-rows of the (residualised) traits are permuted and the singular values
-recomputed. The test is sequential: for dimension `k`, the trait
-directions of dimensions `1, ..., k - 1` are removed from the
-association matrix, observed and permuted, and the statistic is the
-first singular value of what is left (for the observed data,
-`lambda_k`). `p_value` is
-`(1 + #{permuted statistic >= lambda_k}) / (n_permutations + 1)`: the
-test of association beyond the first `k - 1` dimensions.
+These methods are exploratory and test each dimension as a whole rather
+than marker by marker. When `n_permutations > 0`, rows of the
+residualised traits are permuted and singular values recomputed
+sequentially: for dimension `k`, trait directions from dimensions
+`1, ..., k - 1` are projected out of both observed and permuted
+association matrices, and the test statistic is the leading singular
+value of the remainder (equal to `lambda_k` for the observed data).
+`p_value` is
+`(1 + #{permuted statistic >= lambda_k}) / (n_permutations + 1)`,
+testing association beyond the first `k - 1` dimensions.
 
-This departs from the paper, which compared `lambda_k` with the `k`-th
-singular value of the permuted data. After a strong dimension, the
-observed `lambda_2` is the largest of the remaining noise while the
-permuted `lambda_2` is only the second largest, so that test rejects too
-often: with one true dimension and noise beyond it (600 individuals, 100
-markers, 6 traits, 100 replicates), dimension 2 had p \<= 0.05 in 21% of
-them, against 3% for the sequential test.
+This sequential procedure differs from the paper's comparison of
+`lambda_k` against the `k`-th permuted singular value. Following a
+strong leading dimension, the observed `lambda_2` behaves like the
+largest remaining noise singular value whereas the permuted `lambda_2`
+is only the second largest, inflating false positives (in 100 simulated
+replicates with one true dimension, 600 individuals, 100 markers, and 6
+traits, dimension 2 yielded `p <= 0.05` in 21% of replicates under the
+paper's test versus 3% under the sequential test).
 
-Permuting across relatives treats them as exchangeable; `strata` (for
-example the family) restricts the permutations to within its levels, the
-restricted permutation the paper recommends for structured pedigrees.
-Within families the null keeps every association with the family means,
-so it tests segregation within families.
+Because unrestricted permutation assumes exchangeable individuals,
+`strata` (such as family) restricts permutations within strata as
+recommended for structured pedigrees, holding family means constant and
+testing within-family segregation.
 
-With `cv`, each fold's individuals are predicted from coefficients
-computed without them: the held-out phenotypic latent variable
-`(y - mean) b` against its prediction `slope * (z - mean) a`, with `a`,
-`b` and the slope from the other folds, signs matched to the full fit.
-`r2_cv` is `1 - PRESS / SS` of those predictions per dimension, the
-out-of-sample counterpart of `r2`. `cv = "loo"` is the paper's
-leave-one-out; it refits once per individual.
+When `cv` is specified, held-out individuals in each fold are predicted
+from parameters estimated on the remaining folds: `(y - mean) b` is
+compared against `slope * (z - mean) a` with signs aligned to the full
+fit, and `r2_cv = 1 - PRESS / SS` gives the out-of-sample analogue of
+`r2`. `cv = "loo"` performs leave-one-out cross-validation by refitting
+once per individual.
 
 ## References
 

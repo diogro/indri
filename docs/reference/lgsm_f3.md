@@ -1,14 +1,14 @@
 # LG/SM F3 intercross: phenotypes
 
-Phenotypes of 1611 mice from the F3 generation of an intercross of the
-LG/J and SM/J inbred strains, with their pedigree and rearing. The
-traits fall in four classes, listed in
+Phenotypes for 1611 mice from the F3 generation of an intercross between
+the inbred LG/J and SM/J strains, together with pedigree and rearing
+covariates. Traits fall into four classes indexed by
 [lgsm_traits](https://diogro.github.io/indri/reference/lgsm_traits.md):
-growth (weekly weight gains), weight (the raw weekly body weights), area
-(mandible areas) and necropsy (organ and fat pad weights). Genotypes are
-in
+growth (weekly weight gains), weight (raw weekly body weights), area
+(mandible areas), and necropsy (organ and fat pad weights). Genotypes
+are stored in
 [lgsm_genotypes](https://diogro.github.io/indri/reference/lgsm_genotypes.md),
-the markers in
+marker positions in
 [lgsm_markers](https://diogro.github.io/indri/reference/lgsm_markers.md),
 and the relationship matrix in
 [lgsm_A](https://diogro.github.io/indri/reference/lgsm_A.md).
@@ -21,13 +21,13 @@ lgsm_f3
 
 ## Format
 
-A data frame with one row per mouse, in this column order:
+A data frame with one row per mouse:
 
 - ID:
 
-  mouse identifier; matches the row names of the
+  mouse identifier matching row names of
   [lgsm_genotypes](https://diogro.github.io/indri/reference/lgsm_genotypes.md)
-  matrices and of
+  matrices and
   [lgsm_A](https://diogro.github.io/indri/reference/lgsm_A.md) (as
   character).
 
@@ -37,10 +37,10 @@ A data frame with one row per mouse, in this column order:
 
 - Sire:
 
-  father (an F2 mouse, genotyped in
+  father (an F2 mouse genotyped in
   [lgsm_genotypes](https://diogro.github.io/indri/reference/lgsm_genotypes.md));
-  four missing in the source were inferred from the markers, see
-  `sire_inferred`.
+  four missing entries were inferred from marker genotypes (see
+  `sire_inferred`).
 
 - Dam:
 
@@ -48,8 +48,7 @@ A data frame with one row per mouse, in this column order:
 
 - NURSE:
 
-  the dam that reared the mouse (pups were cross-fostered, see
-  `xfostpair`).
+  dam that reared the mouse (see `xfostpair` for cross-fostering).
 
 - SEX:
 
@@ -69,7 +68,7 @@ A data frame with one row per mouse, in this column order:
 
 - xfostpair:
 
-  cross-fostering indicator, as in the source.
+  cross-fostering indicator from the source file.
 
 - growth12:
 
@@ -149,63 +148,71 @@ A data frame with one row per mouse, in this column order:
 
 - FATPAD:
 
-  fat pad weight at necropsy (necropsy); a few missing.
+  fat pad weight at necropsy (necropsy); contains a few missing values.
 
 - HEART:
 
-  heart weight at necropsy (necropsy); a few missing.
+  heart weight at necropsy (necropsy); contains a few missing values.
 
 - KIDNEY:
 
-  kidney weight at necropsy (necropsy); a few missing.
+  kidney weight at necropsy (necropsy); contains a few missing values.
 
 - SPLEEN:
 
-  spleen weight at necropsy (necropsy); a few missing.
+  spleen weight at necropsy (necropsy); contains a few missing values.
 
 - LIVER:
 
-  liver weight at necropsy (necropsy); a few missing.
+  liver weight at necropsy (necropsy); contains a few missing values.
 
 - area1:
 
-  mandible area 1 (area); `NA` for the 95 mice without areas.
+  mandible area 1 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - area2:
 
-  mandible area 2 (area); `NA` for the 95 mice without areas.
+  mandible area 2 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - area3:
 
-  mandible area 3 (area); `NA` for the 95 mice without areas.
+  mandible area 3 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - area4:
 
-  mandible area 4 (area); `NA` for the 95 mice without areas.
+  mandible area 4 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - area5:
 
-  mandible area 5 (area); `NA` for the 95 mice without areas.
+  mandible area 5 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - area6:
 
-  mandible area 6 (area); `NA` for the 95 mice without areas.
+  mandible area 6 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - area7:
 
-  mandible area 7 (area); `NA` for the 95 mice without areas.
+  mandible area 7 (area); `NA` for the 95 mice without mandible
+  measurements.
 
 - sire_inferred:
 
-  `TRUE` for the four mice whose sire is missing in the source and was
-  found by Mendelian exclusion: 1133, 1139 and 1140 (family 199,
-  dam 135) are sired by 165, and 1109 (dam 207) by 229. Each inferred
-  sire is consistent with the offspring and dam at every marker; the
-  next best candidate fails at 12 or more (on mice with a recorded sire,
-  the recorded one always had none and the next best 12 or more).
+  `TRUE` for the four mice whose missing sire was inferred by Mendelian
+  exclusion: 1133, 1139, and 1140 (family 199, dam 135) are assigned to
+  sire 165, and 1109 (dam 207) to sire 229. Each assigned sire shows
+  zero marker incompatibilities, whereas the next closest candidate
+  fails at 12 or more markers (matching the separation observed for
+  recorded sires).
 
-Values are as in the source files, apart from the gains computed from
-them: no transformation, no correction for the rearing covariates.
+Except for the derived weekly weight gains, all trait values are
+untransformed and unadjusted for rearing covariates, matching the source
+files.
 
 ## Source
 
@@ -217,10 +224,10 @@ Built by `data-raw/lgsm.R` from that study's analysis files.
 
 ## Details
 
-The cross: the parental (P) strains are fully inbred, the F1 are all
-heterozygous, and the F2 parents of these F3 mice are unrelated. The F2
-are the founders of the pedigree
-([lgsm_pedigree](https://diogro.github.io/indri/reference/lgsm_pedigree.md)).
+Because the parental (P) strains are fully inbred and the F1 generation
+is uniformly heterozygous, the F2 parents of these F3 mice are treated
+as unrelated founders in
+[lgsm_pedigree](https://diogro.github.io/indri/reference/lgsm_pedigree.md).
 
 ## See also
 

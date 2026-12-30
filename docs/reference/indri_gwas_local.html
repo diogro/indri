@@ -5,19 +5,17 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Window variance-component scan (experimental) — indri_gwas_local"><meta name="description" content="Tests, window by window along the genome, whether the local relationship of
-the individuals (their sharing of haplotypes in the window) explains
-variance in the traits beyond the genome-wide polygenic background. This is
-the test of combined linkage-disequilibrium and linkage analysis (cLDLA),
-run in the linear mixed models of indri_gwas(): a random-effects
-counterpart of indri_gwas_haplotypes() for populations without known
-founders."><meta property="og:description" content="Tests, window by window along the genome, whether the local relationship of
-the individuals (their sharing of haplotypes in the window) explains
-variance in the traits beyond the genome-wide polygenic background. This is
-the test of combined linkage-disequilibrium and linkage analysis (cLDLA),
-run in the linear mixed models of indri_gwas(): a random-effects
-counterpart of indri_gwas_haplotypes() for populations without known
-founders."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Window variance-component scan (experimental) — indri_gwas_local"><meta name="description" content="Tests sequentially across genomic windows whether local haplotype sharing
+explains trait variance beyond the genome-wide polygenic background. This
+implements combined linkage-disequilibrium and linkage analysis (cLDLA)
+within the linear mixed-model framework of indri_gwas(), providing a
+random-effects counterpart to indri_gwas_haplotypes() when founder
+identities are unknown."><meta property="og:description" content="Tests sequentially across genomic windows whether local haplotype sharing
+explains trait variance beyond the genome-wide polygenic background. This
+implements combined linkage-disequilibrium and linkage analysis (cLDLA)
+within the linear mixed-model framework of indri_gwas(), providing a
+random-effects counterpart to indri_gwas_haplotypes() when founder
+identities are unknown."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -25,7 +23,7 @@ founders."><meta property="og:image" content="https://diogro.github.io/indri/log
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,13 +70,12 @@ founders."><meta property="og:image" content="https://diogro.github.io/indri/log
     </div>
 
     <div class="ref-description section level2">
-    <p>Tests, window by window along the genome, whether the local relationship of
-the individuals (their sharing of haplotypes in the window) explains
-variance in the traits beyond the genome-wide polygenic background. This is
-the test of combined linkage-disequilibrium and linkage analysis (cLDLA),
-run in the linear mixed models of <code><a href="indri_gwas.html">indri_gwas()</a></code>: a random-effects
-counterpart of <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> for populations without known
-founders.</p>
+    <p>Tests sequentially across genomic windows whether local haplotype sharing
+explains trait variance beyond the genome-wide polygenic background. This
+implements combined linkage-disequilibrium and linkage analysis (cLDLA)
+within the linear mixed-model framework of <code><a href="indri_gwas.html">indri_gwas()</a></code>, providing a
+random-effects counterpart to <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> when founder
+identities are unknown.</p>
     </div>
 
     <div class="section level2">
@@ -115,22 +112,23 @@ founders.</p>
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Numeric matrix, individuals by traits, with no missing values.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.</p></dd>
 
 
 <dt id="arg-haplotypes">haplotypes<a class="anchor" aria-label="anchor" href="#arg-haplotypes"></a></dt>
-<dd><p>Phased haplotypes: an array, individuals by 2 by markers,
-of allele codes (0/1, or any codes compared for equality). Windows of
-<code>window</code> consecutive markers, moved by <code>step</code>, are built within each
-chromosome of <code>snp_info$chrom</code>.</p></dd>
+<dd><p>Phased haplotype array (individuals by 2 by markers) of
+allele codes (0/1 or any values compared for equality). Sliding windows of
+<code>window</code> consecutive markers advancing by <code>step</code> are constructed within
+each chromosome defined by <code>snp_info$chrom</code>.</p></dd>
 
 
 <dt id="arg-windows">windows<a class="anchor" aria-label="anchor" href="#arg-windows"></a></dt>
-<dd><p>Instead of <code>haplotypes</code>, a list of window loadings: matrices
-with one row per individual such that <code>L %*% t(L)</code> is the local
-relationship of the window (for example a factor of an IBD matrix from
-another program). <code>window_info</code>, a data frame with one row per window,
-is carried into the results.</p></dd>
+<dd><p>Alternative to <code>haplotypes</code>: a list of window loading
+matrices with one row per individual such that <code>L %*% t(L)</code> equals the
+local relationship matrix (for example, factors of externally computed IBD
+matrices). <code>window_info</code> is a data frame with one row per window carried
+into the results.</p></dd>
 
 
 <dt id="arg-window-info">window_info<a class="anchor" aria-label="anchor" href="#arg-window-info"></a></dt>
@@ -138,20 +136,18 @@ is carried into the results.</p></dd>
 
 
 <dt id="arg-founders">founders<a class="anchor" aria-label="anchor" href="#arg-founders"></a></dt>
-<dd><p>Instead of <code>haplotypes</code> or <code>windows</code>, expected founder
-dosages of a multi-parent cross: an array, individuals by founders by
-positions, as for <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>. A window's local
-relationship is the weighted expected sharing of founder haplotypes,
-<code>sum_m w_m D_m D_m'</code> over its positions (<code>D_m</code> the dosages at position
-<code>m</code>); <code>window = 1</code> tests each position alone. The dosages are rotated
-once per chromosome and the windows built from the rotated columns,
-which is much faster than passing the same loadings as <code>windows</code>.</p></dd>
+<dd><p>Alternative to <code>haplotypes</code> and <code>windows</code>: expected founder
+dosages from a multi-parent cross (individuals by founders by positions),
+as in <code><a href="indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code>. Local sharing in a window is computed as
+the weighted cross-product <code>sum_m w_m D_m D_m'</code> across positions (<code>window = 1</code> tests each position individually). Dosages are rotated once per
+chromosome before forming windows, which is substantially faster than
+supplying precomputed loadings via <code>windows</code>.</p></dd>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
-<dd><p>With <code>founders</code>, the relative weights of the positions of
-a window (length <code>window</code>); by default they rise linearly to the middle
-(1-2-3-2-1 for five positions).</p></dd>
+<dd><p>Relative weights across positions within each founder window
+(length <code>window</code>); defaults to symmetric linear weights peaking at the
+centre (for example 1-2-3-2-1 for five positions).</p></dd>
 
 
 <dt id="arg-fit-g-e-a-x">fit, G, E, A, X<a class="anchor" aria-label="anchor" href="#arg-fit-g-e-a-x"></a></dt>
@@ -159,37 +155,38 @@ a window (length <code>window</code>); by default they rise linearly to the midd
 
 
 <dt id="arg-snp-info">snp_info<a class="anchor" aria-label="anchor" href="#arg-snp-info"></a></dt>
-<dd><p>Data frame with one row per marker of <code>haplotypes</code>
-(<code>snp</code>, <code>chrom</code>, <code>pos</code>); windows are reported at their middle marker.</p></dd>
+<dd><p>Data frame with one row per marker of <code>haplotypes</code> (<code>snp</code>,
+<code>chrom</code>, <code>pos</code>); windows are indexed by their middle marker.</p></dd>
 
 
 <dt id="arg-window-step">window, step<a class="anchor" aria-label="anchor" href="#arg-window-step"></a></dt>
-<dd><p>Window width and step, in markers (in positions with
-<code>founders</code>).</p></dd>
+<dd><p>Window width and step size, measured in markers (or
+positions when using <code>founders</code>).</p></dd>
 
 
 <dt id="arg-kernel">kernel<a class="anchor" aria-label="anchor" href="#arg-kernel"></a></dt>
-<dd><p>How haplotypes are compared within a window:
-<code>"identical"</code> (two haplotypes share an effect when identical at every
-marker of the window, so the window term is a random effect of the
-distinct haplotypes) or <code>"match"</code> (the share is the proportion of
-matching alleles, weighted towards the middle of the window).</p></dd>
+<dd><p>Haplotype similarity kernel within a window: <code>"identical"</code>
+treats distinct haplotypes as independent levels of a random effect,
+whereas <code>"match"</code> computes the proportion of matching alleles weighted
+toward the window centre.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
-<dd><p><code>"multi_trait"</code> (one test per window, all traits) or
-<code>"single_trait"</code> (one test per window and trait).</p></dd>
+<dd><p><code>"multi_trait"</code> (one joint test per window) or <code>"single_trait"</code>
+(separate tests per window and trait).</p></dd>
 
 
 <dt id="arg-test">test<a class="anchor" aria-label="anchor" href="#arg-test"></a></dt>
-<dd><p><code>"lrt"</code>, a restricted likelihood-ratio test of <code>tau = 0</code>, or
-<code>"score"</code>, a variance-component score test (no fit per window).</p></dd>
+<dd><p><code>"lrt"</code> for a restricted likelihood-ratio test of <code>tau = 0</code>, or
+<code>"score"</code> for a variance-component score test that avoids per-window
+optimisation.</p></dd>
 
 
 <dt id="arg-background">background<a class="anchor" aria-label="anchor" href="#arg-background"></a></dt>
-<dd><p><code>"fixed"</code> holds the null <code>delta</code> for every window;
-<code>"refit"</code> fits <code>delta</code> again with the window term (with <code>"lrt"</code> only).
-For one trait, <code>"refit"</code> refits every variance component, as cLDLA does.</p></dd>
+<dd><p><code>"fixed"</code> holds the null <code>delta</code> constant across windows,
+whereas <code>"refit"</code> re-estimates <code>delta</code> jointly with the window component
+(supported with <code>"lrt"</code> only; for a single trait this refits all variance
+components, matching cLDLA).</p></dd>
 
 
 <dt id="arg-single-trait-variance-delta">single_trait_variance, delta<a class="anchor" aria-label="anchor" href="#arg-single-trait-variance-delta"></a></dt>
@@ -197,57 +194,56 @@ For one trait, <code>"refit"</code> refits every variance component, as cLDLA do
 
 
 <dt id="arg-random-random-cov">random, random_cov<a class="anchor" aria-label="anchor" href="#arg-random-random-cov"></a></dt>
-<dd><p>Extra random effects (a litter, nurse or cage),
-as in <code><a href="indri_gwas.html">indri_gwas()</a></code>: named lists of factors and of their trait
-covariances (or <code>fit$random</code>). Only with <code>background = "fixed"</code>. The
-window term is then tested against <code>V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I</code>.</p></dd>
+<dd><p>Optional extra random effects (such as litter,
+nurse, or cage), as in <code><a href="indri_gwas.html">indri_gwas()</a></code>, supported with
+<code>background = "fixed"</code> only. The window term is tested against
+<code>V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I</code>.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
-<dd><p>Number of forked processes over windows (not on Windows).</p></dd>
+<dd><p>Number of forked processes across windows (single-threaded on
+Windows).</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>c("indri_gwas_local", "indri_gwas")</code>:
-<code>pvalues</code> (windows, or windows by traits), <code>stat</code> (the likelihood-ratio
-or score statistic), <code>tau</code> (the window variance relative to the
-polygenic one, per unit of the window's mean local relationship;
-<code>NA</code> for the score test; it grows without bound when a trait has little
-polygenic variance), <code>share</code> (windows by traits: the window's share of
-each trait's variance at the estimate, the readable version of <code>tau</code>),
-<code>delta</code> (the null <code>delta</code>, or per window with
-<code>"refit"</code>), <code>rank</code> and <code>n_haplotypes</code> per window, <code>snp_info</code> (one row
-per window: middle marker, <code>start</code>, <code>end</code>), and the scan's settings.</p>
+    <p>An object of class <code>c("indri_gwas_local", "indri_gwas")</code> containing
+<code>pvalues</code> (windows, or windows by traits), <code>stat</code> (LRT or score
+statistic), <code>tau</code> (window variance relative to polygenic variance per unit
+mean local relationship; <code>NA</code> for the score test, and potentially large
+when a trait has near-zero polygenic variance), <code>share</code> (windows by
+traits, giving each window's estimated share of total trait variance),
+<code>delta</code> (null scalar, or per window under <code>"refit"</code>), <code>rank</code> and
+<code>n_haplotypes</code> per window, <code>snp_info</code> (one row per window with middle
+marker, <code>start</code>, and <code>end</code>), and scan metadata.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The model for window <code>w</code> is
+    <p>For window <code>w</code>, the model is
 <code>vec(Y) ~ N(vec(X B), sigma^2 (G (x) A + tau G (x) K_w + delta E (x) I))</code>,
-with <code>K_w</code> the local relationship of the window scaled to a mean diagonal
-of one. The window term has the trait covariance shape of the polygenic
-term, so every test has one parameter. <code>G</code> and <code>E</code> set the shapes and are
-held fixed; <code>delta</code> is fitted once by REML under the null, or again in
-every window with <code>background = "refit"</code>.</p>
-<p>The likelihood-ratio p-value uses the 50:50 mixture of a point mass at
-zero and a chi-square with one degree of freedom, the large-sample null of
-a variance on its boundary. The score statistic is referred to its
-weighted chi-square null by the moment matching of Liu, Tang and Zhang
-(2009). Both are approximations whose calibration in a given design should
-be checked, by permutation or simulation, before trusting small p-values.</p>
-<p><strong>Relationship matrices.</strong> The window test asks whether the window
-explains variance that <code>A</code> does not. With a leave-one-chromosome-out <code>A</code>
-(as from <code><a href="indri_gemma_kinship.html">indri_gemma_kinship()</a></code>), the scanned chromosome's own polygenic
-variance is not in <code>A</code>, so a window test picks it up wherever the window
-tags it, as a SNP or founder scan does, and somewhat more readily: in
-traits drawn from a fitted polygenic model with no QTL in a mouse
-intercross, LOCO scans had about a quarter of the windows at p &lt; 0.001,
-and the scans with the genome-wide <code>A</code> that generated the traits were
-calibrated. Read windows that pass a threshold under LOCO as regions with
-genetic variance, not necessarily single QTL.</p>
-<p>Each window costs an SVD of its loadings, their rotation by the
-eigenvectors of <code>A</code> (<code>O(N^2 r)</code> for rank <code>r</code>), and, with the fixed
-background, one eigendecomposition of an r-by-r matrix per trait.</p>
+where <code>K_w</code> is the window's local relationship matrix scaled to unit mean
+diagonal. Constraining the window term to share the trait covariance shape
+of <code>G</code> yields a single variance-ratio parameter <code>tau</code> per window. <code>G</code> and
+<code>E</code> are held fixed; <code>delta</code> is estimated once under the null or re-fitted
+per window when <code>background = "refit"</code>.</p>
+<p>Likelihood-ratio p-values are computed from the asymptotic 50:50 mixture of
+a point mass at zero and a chi-square(1) distribution, corresponding to a
+variance component tested on its lower boundary. Score-test p-values use the
+weighted chi-square moment-matching approximation of Liu, Tang and Zhang
+(2009). Both approximations should be checked via permutation or simulation
+for a given study design before interpreting extreme p-values.</p>
+<p><strong>Relationship matrices.</strong> Window tests detect variance not captured by
+<code>A</code>. Under a leave-one-chromosome-out (LOCO) relationship matrix (such as
+from <code><a href="indri_gemma_kinship.html">indri_gemma_kinship()</a></code>), the scanned chromosome's polygenic variance
+is absent from <code>A</code> and therefore registers as window signal. In null traits
+simulated from a fitted polygenic model in a mouse intercross, LOCO scans
+produced <code>p &lt; 0.001</code> at roughly one quarter of windows, whereas scans using
+the full genome-wide <code>A</code> remained calibrated. Significant windows under
+LOCO should therefore be interpreted as regions carrying genetic variance
+rather than necessarily isolated QTLs.</p>
+<p>Computational cost per window consists of an SVD of its loadings, rotation
+by the eigenvectors of <code>A</code> (<code>O(N^2 r)</code> for rank <code>r</code>), and under the fixed
+background one <code>r</code>-by-<code>r</code> eigendecomposition per trait.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

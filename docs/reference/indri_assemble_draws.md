@@ -1,13 +1,13 @@
 # Assemble block draws into one array
 
-Combines the per-block draws (posterior draws, or the REML engines'
-normal draws) into a `K` by `K` by `D` array.
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) uses
-`"mixture"`; the default here is `"average"` only for backward
-compatibility. Either way the result carries block-level uncertainty
-through; it is **not** a posterior over the joint matrix, because
-subsets share traits and data and are therefore dependent. See
-`DEVELOPMENT.md` in the repository.
+Combines per-block draws (posterior draws from `stanimal`, or normal
+draws from REML sampling covariances) into a `K` by `K` by `D` array.
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) defaults
+to `"mixture"`; `"average"` remains the default here solely for backward
+compatibility. Because overlapping subsets share traits and individuals,
+the assembled array reflects block-level uncertainty rather than a joint
+posterior over the full matrix. See `DEVELOPMENT.md` in the repository
+for empirical coverage results.
 
 ## Usage
 
@@ -29,44 +29,45 @@ indri_assemble_draws(
 
 - subsets:
 
-  Integer matrix of trait indices, one subset per row.
+  Integer matrix of trait indices with one subset per row.
 
 - K:
 
-  Number of traits; inferred from `subsets` when `NULL`, which is only
-  right when the subsets happen to reach the last trait.
+  Number of traits; inferred from `subsets` when `NULL`, which is
+  accurate only if at least one subset contains the last trait.
 
 - method:
 
-  `"average"` or `"mixture"`; see Details. Use `"mixture"` for
-  intervals: `"average"` is overconfident.
+  `"average"` or `"mixture"`. Use `"mixture"` for interval estimation,
+  because `"average"` understates uncertainty.
 
 - seed:
 
-  Optional seed for the block choice in `"mixture"`. The caller's random
-  state is left untouched.
+  Optional seed for selecting blocks under `"mixture"`. The caller's
+  random state is restored afterwards.
 
 ## Value
 
-A `K` by `K` by `D` array. Entries no subset covers are 0 for
-`"average"` and `NA` for `"mixture"`.
+A `K` by `K` by `D` array. Uncovered entries are `0` under `"average"`
+and `NA` under `"mixture"`.
 
 ## Details
 
-`method = "average"` averages draw `d` across every block that covers an
-entry, exactly as the means are averaged. Because the block chains are
-independent, this shrinks the spread of an entry covered `c` times by
-about `1 / sqrt(c)`, while the block estimates themselves, fitted to the
-same individuals, have nearly perfectly correlated errors: the band is
-too narrow and gets narrower the better a pair is covered.
+Under `method = "average"`, draw `d` is averaged across all blocks
+covering each entry. Because independent block draws have uncorrelated
+Monte Carlo variation while the underlying block estimates share the
+same data and therefore have correlated estimation errors, averaging
+shrinks interval widths by roughly `1 / sqrt(c)` for coverage count `c`,
+yielding under-covering intervals that narrow further as coverage
+increases.
 
-`method = "mixture"` instead takes each entry of draw `d` from one
-covering block chosen at random, so an entry's draws are a mixture of
-its block posteriors: the spread is the average within-block spread plus
-the spread between blocks. Entries are drawn independently of one
-another, so a mixed covariance draw need not be positive semi-definite;
-mix per-block correlation draws (pass them as `draws`) when correlations
-are the target.
+Under `method = "mixture"`, each entry of draw `d` is sampled from a
+single covering block chosen at random, producing a mixture of the
+covering block distributions whose variance equals the average
+within-block variance plus the between-block variance. Because entries
+are sampled independently, a single mixed covariance draw need not be
+positive semi-definite; pass per-block correlation draws to obtain
+correlation intervals bounded in `[-1, 1]`.
 
 ## Examples
 

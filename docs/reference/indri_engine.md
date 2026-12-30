@@ -1,13 +1,14 @@
 # Block engines
 
-The per-subset fit is a plugin. An engine is a list with a `name`, a
-`capabilities` list and a `fit` function with the signature
-`fit(Y, X, a_forms, control)` returning at least `G` and `E` (on the
-standardised scale, in the column order of `Y`), plus either posterior
-`draws` (an `s` by `s` by `D` array; stanimal) or `se` and `vcov`, the
-joint sampling covariance of the lower-triangle G entries (the REML
-engines), from which
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) draws.
+Per-subset model fitting is delegated to an interchangeable engine
+object containing a `name`, a `capabilities` list, and a
+`fit(Y, X, a_forms, control)` function. `fit()` returns at least `G` and
+`E` on the standardised scale in the column order of `Y`, together with
+either posterior `draws` (an `s` by `s` by `D` array, for `stanimal`) or
+`se` and `vcov` (the joint sampling covariance of the lower-triangle
+entries of `G`, used by
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) to
+generate normal draws for REML engines).
 
 ## Usage
 
@@ -31,27 +32,28 @@ An engine list.
 
 ## Details
 
-LiMMBo delegates its subset fits to limix. indri fits them with its own
-REML code by default, or delegates to stanimal, sommer, ASReml-R or the
-WOMBAT program, because the right engine also depends on the
-relationship matrix and on whether the caller wants a posterior or a
-likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
-for academic use); the `"wombat"` engine finds it through
-`engine_args = list(wombat = <path>)`, `options(indri.wombat = <path>)`
-or the PATH, `engine_args = list(wombat_dir = <dir>)` keeps a block's
-WOMBAT files for inspection, and `engine_args = list(wombat_rank = q)`
-fits G at reduced rank q (the residual stays full rank).
+Whereas LiMMBo delegates subset fits solely to limix, `indri` provides a
+built-in `"reml"` engine (the default) alongside interfaces to
+`stanimal`, `sommer`, ASReml-R, and WOMBAT, accommodating different
+relationship-matrix structures and inferential goals. WOMBAT is a
+standalone REML program for Linux and Windows (free for academic use).
+The `"wombat"` engine locates the executable via
+`engine_args = list(wombat = <path>)`, `options(indri.wombat = <path>)`,
+or `PATH`; `wombat_dir` retains temporary files for inspection, and
+`wombat_rank = q` fits `G` at reduced rank `q` while keeping the
+residual covariance full rank.
 
-The `"reml"` engine, the default, is built in. It rotates the data by
-the eigenvectors of `A`, which makes the individuals independent, and
-gives the same estimates and standard errors as sommer and asreml in a
-small fraction of the time. Gaps in `Y` and `random` terms are handled
-exactly, as extra columns next to the rotated model: a fit costs the
-cube of the number of gaps in a block plus its traits times the levels
-of the random terms, so it is fast while those are well below the number
-of records. A singular `A` is accepted. Each pair of traits in a block
-must be observed together in some individual. `engine_args` takes `init`
-and `max_iter` (200).
+The built-in `"reml"` engine rotates the data by the eigenvectors of `A`
+to decorrelate individuals and matches the estimates and standard errors
+of `sommer` and `asreml` at substantially lower runtime in most
+dense-`A` settings. Missing values in `Y` and extra `random` terms are
+handled exactly as additional columns alongside the rotated model; cost
+scales with the cube of missing cells plus traits times total
+random-effect levels, remaining fast when those dimensions are small
+relative to the number of records. Singular `A` matrices are supported,
+provided every pair of traits in a block is observed together in at
+least one individual. `engine_args` accepts `init` and `max_iter`
+(default 200).
 
 ## Examples
 

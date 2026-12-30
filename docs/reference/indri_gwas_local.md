@@ -1,14 +1,13 @@
 # Window variance-component scan (experimental)
 
-Tests, window by window along the genome, whether the local relationship
-of the individuals (their sharing of haplotypes in the window) explains
-variance in the traits beyond the genome-wide polygenic background. This
-is the test of combined linkage-disequilibrium and linkage analysis
-(cLDLA), run in the linear mixed models of
-[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md):
-a random-effects counterpart of
+Tests sequentially across genomic windows whether local haplotype
+sharing explains trait variance beyond the genome-wide polygenic
+background. This implements combined linkage-disequilibrium and linkage
+analysis (cLDLA) within the linear mixed-model framework of
+[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
+providing a random-effects counterpart to
 [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)
-for populations without known founders.
+when founder identities are unknown.
 
 ## Usage
 
@@ -44,21 +43,22 @@ indri_gwas_local(
 
 - Y:
 
-  Numeric matrix, individuals by traits, with no missing values.
+  Numeric matrix with individuals in rows and traits in columns,
+  containing no missing values.
 
 - haplotypes:
 
-  Phased haplotypes: an array, individuals by 2 by markers, of allele
-  codes (0/1, or any codes compared for equality). Windows of `window`
-  consecutive markers, moved by `step`, are built within each chromosome
-  of `snp_info$chrom`.
+  Phased haplotype array (individuals by 2 by markers) of allele codes
+  (0/1 or any values compared for equality). Sliding windows of `window`
+  consecutive markers advancing by `step` are constructed within each
+  chromosome defined by `snp_info$chrom`.
 
 - windows:
 
-  Instead of `haplotypes`, a list of window loadings: matrices with one
-  row per individual such that `L %*% t(L)` is the local relationship of
-  the window (for example a factor of an IBD matrix from another
-  program). `window_info`, a data frame with one row per window, is
+  Alternative to `haplotypes`: a list of window loading matrices with
+  one row per individual such that `L %*% t(L)` equals the local
+  relationship matrix (for example, factors of externally computed IBD
+  matrices). `window_info` is a data frame with one row per window
   carried into the results.
 
 - window_info:
@@ -67,22 +67,21 @@ indri_gwas_local(
 
 - founders:
 
-  Instead of `haplotypes` or `windows`, expected founder dosages of a
-  multi-parent cross: an array, individuals by founders by positions, as
-  for
+  Alternative to `haplotypes` and `windows`: expected founder dosages
+  from a multi-parent cross (individuals by founders by positions), as
+  in
   [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md).
-  A window's local relationship is the weighted expected sharing of
-  founder haplotypes, `sum_m w_m D_m D_m'` over its positions (`D_m` the
-  dosages at position `m`); `window = 1` tests each position alone. The
-  dosages are rotated once per chromosome and the windows built from the
-  rotated columns, which is much faster than passing the same loadings
-  as `windows`.
+  Local sharing in a window is computed as the weighted cross-product
+  `sum_m w_m D_m D_m'` across positions (`window = 1` tests each
+  position individually). Dosages are rotated once per chromosome before
+  forming windows, which is substantially faster than supplying
+  precomputed loadings via `windows`.
 
 - weights:
 
-  With `founders`, the relative weights of the positions of a window
-  (length `window`); by default they rise linearly to the middle
-  (1-2-3-2-1 for five positions).
+  Relative weights across positions within each founder window (length
+  `window`); defaults to symmetric linear weights peaking at the centre
+  (for example 1-2-3-2-1 for five positions).
 
 - fit, G, E, A, X:
 
@@ -93,35 +92,37 @@ indri_gwas_local(
 - snp_info:
 
   Data frame with one row per marker of `haplotypes` (`snp`, `chrom`,
-  `pos`); windows are reported at their middle marker.
+  `pos`); windows are indexed by their middle marker.
 
 - window, step:
 
-  Window width and step, in markers (in positions with `founders`).
+  Window width and step size, measured in markers (or positions when
+  using `founders`).
 
 - kernel:
 
-  How haplotypes are compared within a window: `"identical"` (two
-  haplotypes share an effect when identical at every marker of the
-  window, so the window term is a random effect of the distinct
-  haplotypes) or `"match"` (the share is the proportion of matching
-  alleles, weighted towards the middle of the window).
+  Haplotype similarity kernel within a window: `"identical"` treats
+  distinct haplotypes as independent levels of a random effect, whereas
+  `"match"` computes the proportion of matching alleles weighted toward
+  the window centre.
 
 - mode:
 
-  `"multi_trait"` (one test per window, all traits) or `"single_trait"`
-  (one test per window and trait).
+  `"multi_trait"` (one joint test per window) or `"single_trait"`
+  (separate tests per window and trait).
 
 - test:
 
-  `"lrt"`, a restricted likelihood-ratio test of `tau = 0`, or
-  `"score"`, a variance-component score test (no fit per window).
+  `"lrt"` for a restricted likelihood-ratio test of `tau = 0`, or
+  `"score"` for a variance-component score test that avoids per-window
+  optimisation.
 
 - background:
 
-  `"fixed"` holds the null `delta` for every window; `"refit"` fits
-  `delta` again with the window term (with `"lrt"` only). For one trait,
-  `"refit"` refits every variance component, as cLDLA does.
+  `"fixed"` holds the null `delta` constant across windows, whereas
+  `"refit"` re-estimates `delta` jointly with the window component
+  (supported with `"lrt"` only; for a single trait this refits all
+  variance components, matching cLDLA).
 
 - single_trait_variance, delta:
 
@@ -130,64 +131,61 @@ indri_gwas_local(
 
 - random, random_cov:
 
-  Extra random effects (a litter, nurse or cage), as in
-  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md):
-  named lists of factors and of their trait covariances (or
-  `fit$random`). Only with `background = "fixed"`. The window term is
-  then tested against
-  `V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I`.
+  Optional extra random effects (such as litter, nurse, or cage), as in
+  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
+  supported with `background = "fixed"` only. The window term is tested
+  against `V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I`.
 
 - cores:
 
-  Number of forked processes over windows (not on Windows).
+  Number of forked processes across windows (single-threaded on
+  Windows).
 
 ## Value
 
-An object of class `c("indri_gwas_local", "indri_gwas")`: `pvalues`
-(windows, or windows by traits), `stat` (the likelihood-ratio or score
-statistic), `tau` (the window variance relative to the polygenic one,
-per unit of the window's mean local relationship; `NA` for the score
-test; it grows without bound when a trait has little polygenic
-variance), `share` (windows by traits: the window's share of each
-trait's variance at the estimate, the readable version of `tau`),
-`delta` (the null `delta`, or per window with `"refit"`), `rank` and
-`n_haplotypes` per window, `snp_info` (one row per window: middle
-marker, `start`, `end`), and the scan's settings.
+An object of class `c("indri_gwas_local", "indri_gwas")` containing
+`pvalues` (windows, or windows by traits), `stat` (LRT or score
+statistic), `tau` (window variance relative to polygenic variance per
+unit mean local relationship; `NA` for the score test, and potentially
+large when a trait has near-zero polygenic variance), `share` (windows
+by traits, giving each window's estimated share of total trait
+variance), `delta` (null scalar, or per window under `"refit"`), `rank`
+and `n_haplotypes` per window, `snp_info` (one row per window with
+middle marker, `start`, and `end`), and scan metadata.
 
 ## Details
 
-The model for window `w` is
+For window `w`, the model is
 `vec(Y) ~ N(vec(X B), sigma^2 (G (x) A + tau G (x) K_w + delta E (x) I))`,
-with `K_w` the local relationship of the window scaled to a mean
-diagonal of one. The window term has the trait covariance shape of the
-polygenic term, so every test has one parameter. `G` and `E` set the
-shapes and are held fixed; `delta` is fitted once by REML under the
-null, or again in every window with `background = "refit"`.
+where `K_w` is the window's local relationship matrix scaled to unit
+mean diagonal. Constraining the window term to share the trait
+covariance shape of `G` yields a single variance-ratio parameter `tau`
+per window. `G` and `E` are held fixed; `delta` is estimated once under
+the null or re-fitted per window when `background = "refit"`.
 
-The likelihood-ratio p-value uses the 50:50 mixture of a point mass at
-zero and a chi-square with one degree of freedom, the large-sample null
-of a variance on its boundary. The score statistic is referred to its
-weighted chi-square null by the moment matching of Liu, Tang and Zhang
-(2009). Both are approximations whose calibration in a given design
-should be checked, by permutation or simulation, before trusting small
-p-values.
+Likelihood-ratio p-values are computed from the asymptotic 50:50 mixture
+of a point mass at zero and a chi-square(1) distribution, corresponding
+to a variance component tested on its lower boundary. Score-test
+p-values use the weighted chi-square moment-matching approximation of
+Liu, Tang and Zhang (2009). Both approximations should be checked via
+permutation or simulation for a given study design before interpreting
+extreme p-values.
 
-**Relationship matrices.** The window test asks whether the window
-explains variance that `A` does not. With a leave-one-chromosome-out `A`
-(as from
+**Relationship matrices.** Window tests detect variance not captured by
+`A`. Under a leave-one-chromosome-out (LOCO) relationship matrix (such
+as from
 [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md)),
-the scanned chromosome's own polygenic variance is not in `A`, so a
-window test picks it up wherever the window tags it, as a SNP or founder
-scan does, and somewhat more readily: in traits drawn from a fitted
-polygenic model with no QTL in a mouse intercross, LOCO scans had about
-a quarter of the windows at p \< 0.001, and the scans with the
-genome-wide `A` that generated the traits were calibrated. Read windows
-that pass a threshold under LOCO as regions with genetic variance, not
-necessarily single QTL.
+the scanned chromosome's polygenic variance is absent from `A` and
+therefore registers as window signal. In null traits simulated from a
+fitted polygenic model in a mouse intercross, LOCO scans produced
+`p < 0.001` at roughly one quarter of windows, whereas scans using the
+full genome-wide `A` remained calibrated. Significant windows under LOCO
+should therefore be interpreted as regions carrying genetic variance
+rather than necessarily isolated QTLs.
 
-Each window costs an SVD of its loadings, their rotation by the
-eigenvectors of `A` (`O(N^2 r)` for rank `r`), and, with the fixed
-background, one eigendecomposition of an r-by-r matrix per trait.
+Computational cost per window consists of an SVD of its loadings,
+rotation by the eigenvectors of `A` (`O(N^2 r)` for rank `r`), and under
+the fixed background one `r`-by-`r` eigendecomposition per trait.
 
 ## References
 

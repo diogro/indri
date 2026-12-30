@@ -5,13 +5,15 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Estimate the additive genetic covariance matrix — fit_G"><meta name="description" content="Fits a multivariate animal model on many small trait subsets and reassembles
-the subset estimates into one positive semi-definite matrix. The estimator is
-LiMMBo's: the speed comes from giving each subset its own nuisance residual
-covariance, so the many small fits replace one large one."><meta property="og:description" content="Fits a multivariate animal model on many small trait subsets and reassembles
-the subset estimates into one positive semi-definite matrix. The estimator is
-LiMMBo's: the speed comes from giving each subset its own nuisance residual
-covariance, so the many small fits replace one large one."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Estimate the additive genetic covariance matrix — fit_G"><meta name="description" content="Fits a multivariate animal model across many overlapping trait subsets and
+reassembles the subset estimates into a single positive semi-definite
+matrix. Following LiMMBo, computational efficiency arises from allowing each
+subset its own small nuisance residual covariance matrix rather than
+fitting one global covariance across all traits simultaneously."><meta property="og:description" content="Fits a multivariate animal model across many overlapping trait subsets and
+reassembles the subset estimates into a single positive semi-definite
+matrix. Following LiMMBo, computational efficiency arises from allowing each
+subset its own small nuisance residual covariance matrix rather than
+fitting one global covariance across all traits simultaneously."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -19,7 +21,7 @@ covariance, so the many small fits replace one large one."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -66,10 +68,11 @@ covariance, so the many small fits replace one large one."><meta property="og:im
     </div>
 
     <div class="ref-description section level2">
-    <p>Fits a multivariate animal model on many small trait subsets and reassembles
-the subset estimates into one positive semi-definite matrix. The estimator is
-LiMMBo's: the speed comes from giving each subset its own nuisance residual
-covariance, so the many small fits replace one large one.</p>
+    <p>Fits a multivariate animal model across many overlapping trait subsets and
+reassembles the subset estimates into a single positive semi-definite
+matrix. Following LiMMBo, computational efficiency arises from allowing each
+subset its own small nuisance residual covariance matrix rather than
+fitting one global covariance across all traits simultaneously.</p>
     </div>
 
     <div class="section level2">
@@ -100,182 +103,174 @@ covariance, so the many small fits replace one large one.</p>
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Phenotype matrix, individuals in rows and traits in columns. Gaps
-(<code>NA</code>) are allowed with every engine; see <code>missing</code>.</p></dd>
+<dd><p>Phenotype matrix with individuals in rows and traits in columns.
+Missing values (<code>NA</code>) are permitted with every engine; see <code>missing</code>.</p></dd>
 
 
 <dt id="arg-x">X<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>Fixed-effect design, one row per individual. Defaults to an
-intercept. It must have full column rank and be able to represent a
-constant (an intercept, or the indicators of every level of a factor).
-<code><a href="https://diogro.github.io/stanimal/reference/animal_design.html" class="external-link">stanimal::animal_design()</a></code> builds <code>Y</code>, <code>X</code> and <code>A</code> from a formula, a data
-frame and a pedigree: <code>d &lt;- animal_design(cbind(t1, t2) ~ sex + age, dat, pedigree = ped); fit_G(d$Y, d$X, d$A)</code>.</p></dd>
+<dd><p>Fixed-effect design matrix with one row per individual, defaulting
+to an intercept. It must have full column rank and be able to represent a
+constant (via an intercept column or all levels of a factor).
+<code><a href="https://diogro.github.io/stanimal/reference/animal_design.html" class="external-link">stanimal::animal_design()</a></code> builds <code>Y</code>, <code>X</code>, and <code>A</code> from a formula, data
+frame, and pedigree.</p></dd>
 
 
 <dt id="arg-a">A<a class="anchor" aria-label="anchor" href="#arg-a"></a></dt>
-<dd><p>Relationship matrix, individuals in the same order as <code>Y</code>. When both
-have row names they are matched by name.</p></dd>
+<dd><p>Relationship matrix with individuals ordered to match <code>Y</code> (matched
+by row name when both are named). The <code>"reml"</code> and <code>"stanimal"</code> engines
+reuse cached eigendecompositions of <code>A</code> across repeated fits and
+<code><a href="indri_gwas.html">indri_gwas()</a></code> scans within the same session (see <code><a href="indri_a_forms.html">indri_a_forms()</a></code>).</p></dd>
 
 
 <dt id="arg-s">s<a class="anchor" aria-label="anchor" href="#arg-s"></a></dt>
-<dd><p>Subset size parameter. Controls how many trait pairs each subset
-covers, not the number of traits in a subset; see <code><a href="indri_subsets.html">indri_subsets()</a></code>.
-Defaults to <code>min(floor(sqrt(K)), 3)</code>, at least 2 and kept narrow enough
-that a block never covers every trait: blocks of up to four traits. Larger
-blocks shrank the stanimal correlations more (and undercovered) and gave
-the REML engines nothing for their extra cost.</p></dd>
+<dd><p>Subset size parameter controlling how many trait pairs each subset
+covers (see <code><a href="indri_subsets.html">indri_subsets()</a></code>). Defaults to <code>min(floor(sqrt(K)), 3)</code>,
+floored at 2 and bounded so no single block contains all traits (at most
+four traits per block). In simulations, larger blocks increased shrinkage
+and lowered coverage for <code>stanimal</code> without improving accuracy for REML
+engines.</p></dd>
 
 
 <dt id="arg-min-cooccurrence">min_cooccurrence<a class="anchor" aria-label="anchor" href="#arg-min-cooccurrence"></a></dt>
-<dd><p>Minimum number of distinct subsets every trait pair
-must appear in. The default depends on the engine: 1 for the REML engines
-and 3 for <code>"stanimal"</code>. For REML, three distinct contexts per pair
-measured no better than one (same accuracy and interval coverage at half
-the cost).
-Identical subsets are never repeated, since a pair estimated twice in the
-same trait context adds nothing, so the value is capped at what the block
-width allows (1 for two-trait blocks).</p></dd>
+<dd><p>Minimum number of distinct subsets in which every
+trait pair must appear. Defaults to 1 for REML engines and 3 for
+<code>"stanimal"</code>; for REML, increasing coverage from 1 to 3 produced similar
+accuracy and interval coverage at higher runtime. Because identical
+subsets are never repeated, this value is capped at the maximum distinct
+subsets of the chosen width containing a pair (1 for two-trait blocks).</p></dd>
 
 
 <dt id="arg-subsets">subsets<a class="anchor" aria-label="anchor" href="#arg-subsets"></a></dt>
-<dd><p>Optional precomputed subset matrix, from <code><a href="indri_subsets.html">indri_subsets()</a></code>.</p></dd>
+<dd><p>Optional precomputed subset matrix returned by
+<code><a href="indri_subsets.html">indri_subsets()</a></code>.</p></dd>
 
 
 <dt id="arg-engine">engine<a class="anchor" aria-label="anchor" href="#arg-engine"></a></dt>
-<dd><p>Block engine. <code>"reml"</code> (the default) is built in: REML, with
-uncertainty from each block's sampling covariance. <code>"sommer"</code>, <code>"asreml"</code>
-and <code>"wombat"</code> (an external program) maximise the same likelihood with
-other software. <code>"stanimal"</code> is Bayesian and gives posterior draws; it
-needs CmdStan and takes much longer, and suits small samples or a <code>G</code>
-that is itself the result. See <code><a href="indri_engine.html">indri_engine()</a></code>.</p></dd>
+<dd><p>Fitting engine name (see <code><a href="indri_engine.html">indri_engine()</a></code>). The built-in
+default <code>"reml"</code> uses REML and draws uncertainty from each block's
+sampling covariance; <code>"sommer"</code>, <code>"asreml"</code>, and <code>"wombat"</code> optimise the
+same REML criterion via external software. <code>"stanimal"</code> fits a Bayesian
+model via CmdStan and returns posterior draws, requiring substantially
+more runtime and suiting smaller samples or analyses focused on <code>G</code>
+itself.</p></dd>
 
 
 <dt id="arg-engine-args">engine_args<a class="anchor" aria-label="anchor" href="#arg-engine-args"></a></dt>
-<dd><p>List of arguments passed to the engine's fit function.</p></dd>
+<dd><p>List of additional arguments passed to the engine's fit
+function.</p></dd>
 
 
 <dt id="arg-random">random<a class="anchor" aria-label="anchor" href="#arg-random"></a></dt>
-<dd><p>Optional extra random effects: a named list of factors (or
-vectors coerced to factors), one value per individual in the order of
-<code>Y</code>, such as <code>list(nurse = nurse_id, dam = mother_id)</code>. Each term gets
-its own unstructured trait covariance, <code>C_r (x) Z_r Z_r'</code>, next to
-<code>G (x) A</code> and the residual. Missing levels count as unshared (one level
-per individual). Needs the <code>"reml"</code>, <code>"sommer"</code> or <code>"asreml"</code> engine.</p></dd>
+<dd><p>Optional extra random effects specified as a named list of
+factors (or vectors coerced to factors) aligned with the rows of <code>Y</code>, such
+as <code>list(nurse = nurse_id, dam = mother_id)</code>. Each term receives its own
+unstructured trait covariance <code>C_r (x) Z_r Z_r'</code> alongside <code>G (x) A</code> and
+the residual term. Missing levels are treated as unshared singleton
+levels. Supported by the <code>"reml"</code>, <code>"sommer"</code>, and <code>"asreml"</code> engines.</p></dd>
 
 
 <dt id="arg-assembly">assembly<a class="anchor" aria-label="anchor" href="#arg-assembly"></a></dt>
-<dd><p><code>"ls"</code> fits the closest positive semi-definite matrix to all
-the subset estimates; <code>"average"</code> keeps the plain average, nudged onto the
-positive semi-definite cone.</p></dd>
+<dd><p><code>"ls"</code> projects subset estimates jointly onto the closest
+positive semi-definite matrix; <code>"average"</code> takes the entrywise mean and
+nudges it onto the positive semi-definite cone.</p></dd>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
-<dd><p><code>"none"</code> for LiMMBo's equal weights, or <code>"inverse_variance"</code>
-to weight each subset estimate by its reported uncertainty (per-entry
-standard error for REML engines, per-entry posterior variance for the
-draws-based stanimal engine). Weights apply to both the average and the
-projection.</p></dd>
+<dd><p><code>"none"</code> for equal weights (as in LiMMBo), or
+<code>"inverse_variance"</code> to weight entries in both averaging and projection by
+inverse uncertainty (squared standard errors for REML engines, or
+posterior variance across draws for <code>stanimal</code>).</p></dd>
 
 
 <dt id="arg-missing">missing<a class="anchor" aria-label="anchor" href="#arg-missing"></a></dt>
-<dd><p>What to do with gaps in <code>Y</code>. <code>"model"</code> (the default) keeps
-every observed value and lets the engine handle the gaps: stanimal
-integrates them out, and the REML engines use each individual's observed
-traits (a missing value is one missing record, not a missing individual).
-The time of a <code>"reml"</code> block grows with the cube of its number of gaps:
-with thousands of them, try <code>"sommer"</code>. It also refuses traits never
-observed in the same individual (a trait of each sex, say), which the
-other engines fit.
-<code>"complete_block"</code> drops incomplete individuals once, before subsetting;
-it discards information (with 15% of values missing at random, a third of
-the individuals and about 20% wider standard errors).</p></dd>
+<dd><p>Handling of missing values (<code>NA</code>) in <code>Y</code>. Under <code>"model"</code>
+(the default), all observed records are retained: <code>stanimal</code> integrates
+missing values out, while REML engines omit only the missing records
+rather than whole individuals. Runtime of a <code>"reml"</code> block scales with the
+cube of its missing cells, so <code>"sommer"</code> may be faster when thousands of
+values are missing. <code>"reml"</code> also requires every trait pair within a block
+to be jointly observed in at least one individual. <code>"complete_block"</code>
+drops any incomplete individual before subsetting, discarding information
+(in simulations with 15% missing values at random, roughly one-third of
+individuals were lost and standard errors widened by about 20%).</p></dd>
 
 
 <dt id="arg-spread">spread<a class="anchor" aria-label="anchor" href="#arg-spread"></a></dt>
-<dd><p>How <code>G_draws</code> and <code>corrG_draws</code> combine the block posteriors.
-<code>"mixture"</code> (the default) takes each entry of each draw from one covering
-block at random; <code>"average"</code> averages draw <code>d</code> across the covering blocks.
-Blocks are fitted to the same individuals, so averaging their independent
-chains is overconfident by roughly the square root of a pair's coverage
-(40% coverage of the true correlations at nominal 95%, against 95-97% for
-the mixture at the default settings). See <code><a href="indri_assemble_draws.html">indri_assemble_draws()</a></code>.</p></dd>
+<dd><p>Method for combining block draws into <code>G_draws</code> and
+<code>corrG_draws</code>. <code>"mixture"</code> (the default) samples each entry of each draw
+from one covering block at random; <code>"average"</code> averages draw <code>d</code> across
+covering blocks. Because subsets share the same individuals, averaging
+independent draws understates uncertainty by roughly the square root of
+pair coverage (yielding ~40% empirical coverage at nominal 95% in
+simulations, compared with 95-97% for <code>"mixture"</code>). See
+<code><a href="indri_assemble_draws.html">indri_assemble_draws()</a></code>.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
-<dd><p>Total number of concurrent processes for the whole fit,
-not the number of subsets to run at once. Defaults to 1, except for
-<code>"asreml"</code>, which defaults to 2: every worker checks out its own ASReml
-licence seat, and a standard licence allows two at once, on one machine at
-a time. When asreml is already loaded in the session (which usually holds
-a seat) the default drops to 1 and the blocks are fitted in-session. Use
-<code>cores = 1</code> with a single-seat licence; more workers than free seats stop
-with a licence error. The budget is divided between
-blocks and chains: a REML block uses one process, so <code>cores = 4</code> fits four
-blocks at once. A <code>"stanimal"</code> block uses one per chain (four by default),
-so <code>cores = 4</code> runs one block at a time with four chains in parallel, or
-four blocks at once with <code>engine_args = list(chains = 1)</code>.
-<code>chains</code> is never changed here; only how many run concurrently.</p></dd>
+<dd><p>Total concurrent process budget for the fit. Defaults to 1,
+except for <code>"asreml"</code>, which defaults to 2 because each worker checks out
+a separate licence seat (a standard licence allows two concurrent
+processes on one host). If <code>asreml</code> is already loaded in the main session,
+the default drops to 1 and fitting runs in-session; use <code>cores = 1</code> with a
+single-seat licence. REML blocks consume one process each, so <code>cores = 4</code>
+runs four blocks concurrently. For <code>"stanimal"</code>, each block allocates one
+process per chain (four by default), so <code>cores = 4</code> runs one block at a
+time across four chains, or four single-chain blocks with
+<code>engine_args = list(chains = 1)</code>. <code>chains</code> itself is never altered.</p></dd>
 
 
 <dt id="arg-n-draws">n_draws<a class="anchor" aria-label="anchor" href="#arg-n-draws"></a></dt>
-<dd><p>Number of draws per block for the REML engines, which
-report a joint sampling covariance of each block's G entries (the inverse
-average-information matrix) instead of posterior draws: indri draws from
-that normal approximation and assembles the draws like stanimal's.
-Ignored for <code>"stanimal"</code>.</p></dd>
+<dd><p>Number of normal draws per block generated from each REML
+block's joint sampling covariance (the inverse average-information
+matrix). Ignored for <code>"stanimal"</code>.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>Optional seed for the subset construction. The engine's sampler
-seed is passed through <code>engine_args</code>.</p></dd>
+<dd><p>Optional seed for subset construction. Sampler seeds for
+<code>stanimal</code> should be passed inside <code>engine_args</code>.</p></dd>
 
 
 <dt id="arg-progress">progress<a class="anchor" aria-label="anchor" href="#arg-progress"></a></dt>
-<dd><p>Show a progress bar of the block fits (blocks done, elapsed
-time, an estimate of the time left) on the console. Defaults to
-<code>getOption("indri.progress", interactive())</code>: on in an interactive
-session, off under <code>Rscript</code>. With parallel blocks the bar updates after
-each load-balanced round of about four blocks per worker. Engine output
-(for example CmdStan's own progress) is printed as before; silence it with
-<code>engine_args = list(refresh = 0, show_messages = FALSE)</code> for stanimal.</p></dd>
+<dd><p>Logical controlling display of a console progress bar showing
+completed blocks, elapsed time, and estimated time remaining. Defaults to
+<code>getOption("indri.progress", interactive())</code>. In parallel runs, updates
+occur after load-balanced batches of roughly four blocks per worker.
+Engine messages (such as CmdStan progress) remain visible unless silenced
+via <code>engine_args = list(refresh = 0, show_messages = FALSE)</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>indri_fit</code>. The estimate is <code>G</code>, in the units
-of <code>Y</code>, with <code>corrG</code> its correlation matrix; <code>G_bar</code> (the average before
-projection) and <code>sigma_G</code> are in the units of <code>Y</code> too. <code>E</code> is the
-residual covariance, for <code><a href="indri_gwas.html">indri_gwas()</a></code>: the covariance of the residuals
-of <code>Y</code> on <code>X</code> minus the assembled <code>G</code> (scaled for the relatedness in
-<code>A</code>), with eigenvalues floored at 1e-3 of the largest. <code>E_bar</code> is the
-average of the block residual covariances, for reference: at many traits
-it is not a covariance matrix, and a projection of it miscalibrates the
-association tests. With <code>random</code>, <code>E</code> also has each random term's
-covariance removed, and <code>random</code> holds those covariances (traits x
-traits, units of <code>Y</code>, assembled from the blocks like <code>E_bar</code> and
-projected onto the positive semi-definite cone). <code>blocks</code>
-holds the raw standardised-scale block fits. <code>G_draws</code> and <code>corrG_draws</code>
-(traits x traits x draws) carry the assembled block uncertainty, from
-the posterior draws of <code>"stanimal"</code> blocks or from the normal sampling
-approximation of the REML blocks (see <code>n_draws</code>); use
-<code>corrG_draws</code> for intervals on correlations, since it mixes each block's
-own correlation draws and stays within [-1, 1]. Mixed draws are
-pointwise: their entries are drawn independently, so a single draw need
-not be positive semi-definite, and they support per-entry intervals, not
-functions of the whole matrix. Neither is a posterior over the joint
-matrix.</p>
-    </div>
+    <p>An object of class <code>indri_fit</code> containing:</p><ul><li><p><code>G</code>, <code>corrG</code>, <code>G_bar</code>, <code>sigma_G</code>: assembled genetic covariance, genetic
+correlation matrix, pre-projection average, and genetic standard
+deviations (<code>G</code>, <code>G_bar</code>, and <code>sigma_G</code> in the units of <code>Y</code>).</p></li>
+<li><p><code>E</code>, <code>E_bar</code>: residual covariance matrix for <code><a href="indri_gwas.html">indri_gwas()</a></code>, computed as
+the residual covariance of <code>Y</code> after <code>X</code> minus the assembled <code>G</code> (scaled
+for relatedness in <code>A</code>) with eigenvalues floored at <code>1e-3</code> of the
+largest, alongside the plain block residual average <code>E_bar</code> (retained
+for reference; at higher trait counts it can be strongly indefinite and
+miscalibrate association tests).</p></li>
+<li><p><code>random</code>: when extra random terms are supplied, a named list of their
+assembled trait covariances (projected onto the PSD cone, in the units
+of <code>Y</code>); these covariances are also subtracted from <code>E</code>.</p></li>
+<li><p><code>blocks</code>: raw subset fits on the internal standardised scale.</p></li>
+<li><p><code>G_draws</code>, <code>corrG_draws</code>: traits-by-traits-by-draws arrays carrying
+block-level uncertainty (posterior draws for <code>"stanimal"</code>, or normal
+sampling draws for REML engines). Use <code>corrG_draws</code> for correlation
+intervals so draws remain within <code>[-1, 1]</code>. Because entries are sampled
+independently across blocks, draws are pointwise rather than joint PSD
+realisations and support marginal per-entry intervals only.</p></li>
+</ul></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Traits are standardised once, using every observed value, before the subsets
-are drawn. Every engine therefore sees the same numbers and estimates the same
-matrix on the same scale, whatever it does internally; the fixed effects in
-<code>X</code> are handled inside each block fit. Assembly and the positive
-semi-definite projection also run on that scale, and the assembled
-covariances (<code>G</code>, <code>G_bar</code>, <code>G_draws</code>, <code>sigma_G</code>) are then returned in the
-units of <code>Y</code>. The raw block fits in <code>blocks</code> stay on the standardised scale:
-do not combine them directly with the assembled outputs (<code>y_sd</code> converts
-between the two).</p>
+    <p>Traits are standardised once across all observed values before subsetting so
+that every engine operates on the same scale regardless of its internal
+conventions; fixed effects in <code>X</code> are accounted for inside each subset fit.
+Assembly and positive semi-definite projection run on this standardised
+scale, after which the assembled covariances (<code>G</code>, <code>G_bar</code>, <code>G_draws</code>, and
+<code>sigma_G</code>) are rescaled back to the original units of <code>Y</code>. Raw subset fits
+in <code>blocks</code> remain on the standardised scale and can be converted using
+<code>y_sd</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

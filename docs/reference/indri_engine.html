@@ -5,19 +5,17 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Block engines — indri_engine"><meta name="description" content="The per-subset fit is a plugin. An engine is a list with a name, a
-capabilities list and a fit function with the signature
-fit(Y, X, a_forms, control) returning at least G and E (on the
-standardised scale, in the column order of Y), plus either posterior
-draws (an s by s by D array; stanimal) or se and vcov, the joint
-sampling covariance of the lower-triangle G entries (the REML engines), from
-which fit_G() draws."><meta property="og:description" content="The per-subset fit is a plugin. An engine is a list with a name, a
-capabilities list and a fit function with the signature
-fit(Y, X, a_forms, control) returning at least G and E (on the
-standardised scale, in the column order of Y), plus either posterior
-draws (an s by s by D array; stanimal) or se and vcov, the joint
-sampling covariance of the lower-triangle G entries (the REML engines), from
-which fit_G() draws."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Block engines — indri_engine"><meta name="description" content="Per-subset model fitting is delegated to an interchangeable engine object
+containing a name, a capabilities list, and a fit(Y, X, a_forms, control) function. fit() returns at least G and E on the
+standardised scale in the column order of Y, together with either posterior
+draws (an s by s by D array, for stanimal) or se and vcov (the
+joint sampling covariance of the lower-triangle entries of G, used by
+fit_G() to generate normal draws for REML engines)."><meta property="og:description" content="Per-subset model fitting is delegated to an interchangeable engine object
+containing a name, a capabilities list, and a fit(Y, X, a_forms, control) function. fit() returns at least G and E on the
+standardised scale in the column order of Y, together with either posterior
+draws (an s by s by D array, for stanimal) or se and vcov (the
+joint sampling covariance of the lower-triangle entries of G, used by
+fit_G() to generate normal draws for REML engines)."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -25,7 +23,7 @@ which fit_G() draws."><meta property="og:image" content="https://diogro.github.i
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,13 +70,12 @@ which fit_G() draws."><meta property="og:image" content="https://diogro.github.i
     </div>
 
     <div class="ref-description section level2">
-    <p>The per-subset fit is a plugin. An engine is a list with a <code>name</code>, a
-<code>capabilities</code> list and a <code>fit</code> function with the signature
-<code>fit(Y, X, a_forms, control)</code> returning at least <code>G</code> and <code>E</code> (on the
-standardised scale, in the column order of <code>Y</code>), plus either posterior
-<code>draws</code> (an <code>s</code> by <code>s</code> by <code>D</code> array; stanimal) or <code>se</code> and <code>vcov</code>, the joint
-sampling covariance of the lower-triangle G entries (the REML engines), from
-which <code><a href="fit_G.html">fit_G()</a></code> draws.</p>
+    <p>Per-subset model fitting is delegated to an interchangeable engine object
+containing a <code>name</code>, a <code>capabilities</code> list, and a <code>fit(Y, X, a_forms, control)</code> function. <code>fit()</code> returns at least <code>G</code> and <code>E</code> on the
+standardised scale in the column order of <code>Y</code>, together with either posterior
+<code>draws</code> (an <code>s</code> by <code>s</code> by <code>D</code> array, for <code>stanimal</code>) or <code>se</code> and <code>vcov</code> (the
+joint sampling covariance of the lower-triangle entries of <code>G</code>, used by
+<code><a href="fit_G.html">fit_G()</a></code> to generate normal draws for REML engines).</p>
     </div>
 
     <div class="section level2">
@@ -103,24 +100,25 @@ which <code><a href="fit_G.html">fit_G()</a></code> draws.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>LiMMBo delegates its subset fits to limix. indri fits them with its own
-REML code by default, or delegates to stanimal, sommer, ASReml-R or the
-WOMBAT program, because the right engine also depends on the relationship
-matrix and on whether the caller wants a posterior or a likelihood. WOMBAT is a standalone REML program (Linux and Windows, free
-for academic use); the <code>"wombat"</code> engine finds it through
-<code>engine_args = list(wombat = &lt;path&gt;)</code>, <code>options(indri.wombat = &lt;path&gt;)</code> or
-the PATH, <code>engine_args = list(wombat_dir = &lt;dir&gt;)</code> keeps a block's
-WOMBAT files for inspection, and <code>engine_args = list(wombat_rank = q)</code>
-fits G at reduced rank q (the residual stays full rank).</p>
-<p>The <code>"reml"</code> engine, the default, is built in. It rotates the data by the eigenvectors of
-<code>A</code>, which makes the individuals independent, and gives the same estimates
-and standard errors as sommer and asreml in a small fraction of the time.
-Gaps in <code>Y</code> and <code>random</code> terms are handled exactly, as extra columns next to
-the rotated model: a fit costs the cube of the number of gaps in a block
-plus its traits times the levels of the random terms, so it is fast while
-those are well below the number of records. A singular <code>A</code> is accepted. Each
-pair of traits in a block must be observed together in some individual.
-<code>engine_args</code> takes <code>init</code> and <code>max_iter</code> (200).</p>
+    <p>Whereas LiMMBo delegates subset fits solely to limix, <code>indri</code> provides a
+built-in <code>"reml"</code> engine (the default) alongside interfaces to <code>stanimal</code>,
+<code>sommer</code>, ASReml-R, and WOMBAT, accommodating different relationship-matrix
+structures and inferential goals. WOMBAT is a standalone REML program for
+Linux and Windows (free for academic use). The <code>"wombat"</code> engine locates the
+executable via <code>engine_args = list(wombat = &lt;path&gt;)</code>,
+<code>options(indri.wombat = &lt;path&gt;)</code>, or <code>PATH</code>; <code>wombat_dir</code> retains temporary
+files for inspection, and <code>wombat_rank = q</code> fits <code>G</code> at reduced rank <code>q</code>
+while keeping the residual covariance full rank.</p>
+<p>The built-in <code>"reml"</code> engine rotates the data by the eigenvectors of <code>A</code> to
+decorrelate individuals and matches the estimates and standard errors of
+<code>sommer</code> and <code>asreml</code> at substantially lower runtime in most dense-<code>A</code>
+settings. Missing values in <code>Y</code> and extra <code>random</code> terms are handled exactly
+as additional columns alongside the rotated model; cost scales with the cube
+of missing cells plus traits times total random-effect levels, remaining fast
+when those dimensions are small relative to the number of records. Singular
+<code>A</code> matrices are supported, provided every pair of traits in a block is
+observed together in at least one individual. <code>engine_args</code> accepts <code>init</code>
+and <code>max_iter</code> (default 200).</p>
     </div>
 
     <div class="section level2">

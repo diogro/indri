@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,8 +60,8 @@
 
 <div id="using-indri--guide-for-agents" class="section level1">
 
-<p><code>indri</code> estimates the additive genetic covariance matrix <strong>G</strong> (traits × traits) for trait counts where one multivariate animal model is too slow or too poorly conditioned. It fits a small animal model on many overlapping trait subsets and reassembles the estimates into one positive semi-definite matrix (LiMMBo’s idea). The assembled <code>G</code>, with a residual covariance <code>E</code>, then drives genome-wide association scans. <code>G</code>, <code>E</code> and every effect are returned in the <strong>units of <code>Y</code></strong>.</p>
-<p>This file is the interface guide: what to call, what comes back, and what the measurements say about how far to trust it. It is written for anyone <em>using</em> the package. Worked examples are in <code>README.md</code> and the vignettes (<code>vignettes/</code>, rendered at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>); if you are changing the package itself, read <code>DEVELOPMENT.md</code>, which also holds the studies behind every number quoted here.</p>
+<p><code>indri</code> estimates the additive genetic covariance matrix <strong>G</strong> (traits × traits) for trait counts where fitting a single multivariate animal model is too slow or poorly conditioned. Following LiMMBo, it fits small animal models across overlapping trait subsets and reassembles the estimates into one positive semi-definite matrix. The assembled <code>G</code> and residual covariance <code>E</code> are then used in genome-wide association scans. <code>G</code>, <code>E</code>, and all effect estimates are returned in the <strong>units of <code>Y</code></strong>.</p>
+<p>This file summarises the package interface, return objects, and empirical accuracy for users and agents running analyses with <code>indri</code>. Worked examples are in <code>README.md</code> and <code>vignettes/</code> (rendered at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>). Package internals, development commands, and the full simulation tables behind the figures cited here live in <code>DEVELOPMENT.md</code>.</p>
 <div class="section level2">
 <h2 id="quick-decision-table">Quick decision table<a class="anchor" aria-label="anchor" href="#quick-decision-table"></a></h2>
 <table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>Goal</th>
@@ -130,39 +130,40 @@
 <span>           chunk_size <span class="op">=</span> <span class="fl">1000L</span>, random <span class="op">=</span> <span class="cn">NULL</span>, random_cov <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
 <p><code>Y</code> is a numeric matrix (individuals × traits), <code>A</code> a relationship matrix matched to <code>Y</code> by row name, and <code>X</code> a design with full column rank that can represent a constant (an intercept, or every level of a factor); it defaults to an intercept. <code><a href="reference/fit_G.html">fit_G()</a></code> refuses an <code>X</code> without a constant, because the engines would otherwise fit different models.</p>
 <div class="section level3">
-<h3 id="what-fit_g-returns">What <code>fit_G()</code> returns<a class="anchor" aria-label="anchor" href="#what-fit_g-returns"></a></h3>
+<h3 id="return-value-of-fit_g">Return value of <code>fit_G()</code>
+<a class="anchor" aria-label="anchor" href="#return-value-of-fit_g"></a></h3>
 <table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>slot</th>
-<th>what it is</th>
+<th>description</th>
 </tr></thead><tbody><tr><td>
 <code>G</code>, <code>corrG</code>, <code>sigma_G</code>
 </td>
-<td>the assembled estimate (<code>G</code> and <code>sigma_G</code> in the units of <code>Y</code>)</td>
+<td>assembled estimate (<code>G</code> and <code>sigma_G</code> in the units of <code>Y</code>)</td>
 </tr><tr><td>
 <code>G_draws</code>, <code>corrG_draws</code>
 </td>
-<td>assembled draws (traits × traits × draws), for per-entry intervals</td>
+<td>assembled draws (traits × traits × draws) for per-entry intervals</td>
 </tr><tr><td><code>G_bar</code></td>
-<td>the average of the blocks before the PSD projection</td>
+<td>average of the subset estimates before PSD projection</td>
 </tr><tr><td>
 <code>E</code>, <code>E_bar</code>
 </td>
-<td>the residual covariance the scans use (residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>, kept well conditioned), and the average of the block residual covariances</td>
+<td>residual covariance used by scans (residual covariance of <code>Y</code> after <code>X</code> minus <code>G</code>, eigenvalue-floored), and average of the block residual covariances</td>
 </tr><tr><td><code>random</code></td>
-<td>with <code>random =</code>: each extra term’s trait covariance; <code>E</code> has them removed</td>
+<td>when <code>random</code> is set, trait covariance for each extra random term (also subtracted from <code>E</code>)</td>
 </tr><tr><td>
 <code>subsets</code>, <code>s</code>, <code>min_cooccurrence</code>, <code>coverage</code>, <code>counts</code>
 </td>
-<td>the trait subsets fitted, and how many covered each pair</td>
+<td>fitted trait subsets and pairwise coverage counts</td>
 </tr><tr><td><code>diagnostics</code></td>
 <td>
-<code>converged</code>, <code>max_rhat</code>, <code>n_unconverged</code>, <code>unconverged</code> (blocks, by trait)</td>
+<code>converged</code>, <code>max_rhat</code>, <code>n_unconverged</code>, and <code>unconverged</code> (listed by trait)</td>
 </tr><tr><td><code>blocks</code></td>
-<td>the raw block fits, on the internal standardised scale</td>
+<td>raw subset fits on the internal standardised scale</td>
 </tr><tr><td>
 <code>y_mean</code>, <code>y_sd</code>
 </td>
-<td>that standardisation</td>
-</tr></tbody></table><p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> work on a fit, and on a scan (<code>plot(scan)</code> is a Manhattan plot, <code>plot(scan, type = "qq")</code> a QQ plot; <code>as.data.frame(scan)</code> gives one row per SNP).</p>
+<td>means and standard deviations used for internal standardisation</td>
+</tr></tbody></table><p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods are available for fits and scans (<code>plot(scan)</code> draws a Manhattan plot, <code>plot(scan, type = "qq")</code> draws a QQ plot, and <code>as.data.frame(scan)</code> returns one row per SNP).</p>
 </div>
 </div>
 <div class="section level2">
@@ -175,66 +176,67 @@
 <code>"reml"</code> (default)</td>
 <td>REML (built in)</td>
 <td>normal draws from each block’s sampling covariance</td>
-<td>same estimates as sommer and asreml; the fastest unless <code>A</code> has a sparse inverse and there are many gaps or levels; takes gaps and <code>random</code>
+<td>matches <code>sommer</code> and <code>asreml</code>; fastest unless <code>A</code> has a sparse inverse with many gaps or random-effect levels; supports gaps and <code>random</code>
 </td>
 </tr><tr><td><code>"stanimal"</code></td>
 <td>posterior mean, <code>lkj_prior = 1</code>
 </td>
 <td>posterior draws</td>
-<td>more accurate when the genetic correlations are weak; slowest by far; needs CmdStan</td>
+<td>lower error when genetic correlations are weak; slowest; requires CmdStan</td>
 </tr><tr><td><code>"sommer"</code></td>
 <td>REML</td>
 <td>normal draws from each block’s sampling covariance</td>
-<td>fast; takes gaps and <code>random</code>
+<td>fast; supports gaps and <code>random</code>
 </td>
 </tr><tr><td><code>"asreml"</code></td>
 <td>REML</td>
-<td>the same</td>
-<td>fast; a licence seat per worker; takes <code>random</code>
+<td>normal draws from each block’s sampling covariance</td>
+<td>fast; requires one licence seat per worker; supports <code>random</code>
 </td>
 </tr><tr><td><code>"wombat"</code></td>
-<td>REML (the WOMBAT program)</td>
-<td>the same</td>
+<td>REML (WOMBAT program)</td>
+<td>normal draws from each block’s sampling covariance</td>
 <td>Linux and Windows only</td>
-</tr></tbody></table><ul><li>One engine per fit: the estimands differ (a posterior mean under a prior against REML), so blocks are never mixed across engines.</li>
-<li>On simulations at 10 to 30 traits and 300 individuals, the correlation of the estimated genetic correlations with the truth was 0.95-0.97 for stanimal and 0.93-0.94 for the REML engines, which agree with each other to about 0.01. In a later comparison at 10 and 30 traits the <code>"reml"</code> and stanimal estimates were equally accurate when the genetic correlations were strong, and stanimal’s error was smaller when they were weak.</li>
-<li>For scans use the default. With 300 individuals and 10 traits, scans with the <code>"reml"</code> estimates were calibrated and had 2 to 3 points more power than with stanimal’s.</li>
-<li>The cost of a <code>"reml"</code> block grows with the cube of its gaps plus its traits times the levels of the random terms. With a genomic <code>A</code> it was 40 to 800 times faster than sommer at 300 and 600 individuals. With a pedigree whose inverse is sparse, sommer was faster once those columns neared half the number of records.</li>
-<li>asreml runs two workers by default, because a standard licence allows two processes on one machine. Use <code>cores = 1</code> with a single seat, and do not load asreml in the session that calls <code><a href="reference/fit_G.html">fit_G()</a></code>: loading takes a seat.</li>
+</tr></tbody></table><ul><li>Use one engine per fit: estimands differ (posterior mean under a prior versus REML), so blocks are never combined across engines.</li>
+<li>In simulations with 10 to 30 traits and 300 individuals, correlations between estimated and true genetic correlations were 0.95-0.97 for <code>stanimal</code> and 0.93-0.94 for the REML engines (which agreed with each other within ~0.01). In a later comparison at 10 and 30 traits, <code>"reml"</code> and <code>stanimal</code> had equal accuracy for strong genetic correlations, while <code>stanimal</code> achieved lower error for weak correlations.</li>
+<li>For association scans, the default <code>"reml"</code> engine is calibrated and yielded 2-3 percentage points higher power than <code>stanimal</code> at 300 individuals and 10 traits.</li>
+<li>Runtime of a <code>"reml"</code> block grows with the cube of its missing cells plus its traits times random-effect levels. With a dense genomic <code>A</code>, <code>"reml"</code> was 40 to 800 times faster than <code>sommer</code> at 300 and 600 individuals; with a sparse pedigree inverse, <code>sommer</code> became faster once those extra columns approached half the number of records.</li>
 <li>
-<code>cores</code> is a budget of processes, not a number of workers: a stanimal block uses one core per chain, so <code>cores = 4</code> with four chains runs one block at a time.</li>
-<li>Before anything parallel, cap the BLAS threads in the environment that starts R: <code>OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1</code>. Setting them inside R is too late, and each worker otherwise starts hundreds of threads.</li>
+<code>"asreml"</code> launches two workers by default (matching a standard two-process licence). Set <code>cores = 1</code> with a single-seat licence, and avoid loading <code>asreml</code> in the calling session because loading checks out a seat.</li>
+<li>
+<code>cores</code> specifies a total process budget across blocks and chains. Each <code>stanimal</code> block uses one process per chain, so <code>cores = 4</code> with four chains runs one block at a time.</li>
+<li>Set BLAS thread caps before starting R for parallel runs (<code>OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1</code>); setting them inside R takes effect too late and can oversubscribe workers.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="defaults-and-when-to-change-them">Defaults, and when to change them<a class="anchor" aria-label="anchor" href="#defaults-and-when-to-change-them"></a></h2>
-<p>Blocks hold up to four traits (<code>s = min(floor(sqrt(K)), 3)</code>; a subset holds up to <code>2 (s - 1)</code> traits). Every pair of traits is in at least one block for the REML engines and in three distinct ones for stanimal. Weights are equal, the assembly is a least-squares projection onto positive semi-definite matrices, and draws are assembled as a mixture. Each of these was measured against its alternatives (<code>DEVELOPMENT.md</code>); the ones worth knowing:</p>
+<p>By default, blocks hold up to four traits (<code>s = min(floor(sqrt(K)), 3)</code>, with each subset spanning up to <code>2 (s - 1)</code> traits). Every trait pair appears in at least one block for REML engines and in three distinct blocks for <code>stanimal</code>. Weights are equal, assembly uses least-squares PSD projection, and draws are combined as a mixture. Empirical findings behind these defaults (details in <code>DEVELOPMENT.md</code>):</p>
 <ul><li>
-<strong>Larger blocks do not help.</strong> Six-trait stanimal blocks shrank the correlations and their intervals undercovered; the REML engines gained nothing for two to five times the cost.</li>
+<strong>Block size:</strong> six-trait <code>stanimal</code> blocks increased shrinkage and lowered interval coverage; REML engines gained little accuracy relative to the two- to five-fold increase in runtime.</li>
 <li>
-<strong><code>lkj_prior = 1</code> for stanimal blocks</strong>, not stanimal’s own default of 2, which shrank the correlations more. The exception is thin data: on 35 skull traits of 329 mice, a third of the blocks had split-Rhat above 1.05 under LKJ 1 and longer chains did not change that. When <code><a href="reference/fit_G.html">fit_G()</a></code> warns about Rhat or divergent transitions, raise the prior (<code>engine_args = list(lkj_prior = 2)</code>) and do not lengthen the chains.</li>
+<strong>Prior strength:</strong> <code>stanimal</code> subsets use <code>lkj_prior = 1</code> rather than <code>stanimal</code>’s own default of 2, which increased correlation shrinkage. On weakly informative data (for example, 35 skull traits in 329 mice), roughly one-third of blocks showed <code>split-Rhat &gt;= 1.05</code> under LKJ(1) even with longer chains. When <code><a href="reference/fit_G.html">fit_G()</a></code> warns about <code>Rhat</code> or divergent transitions, try raising the prior (<code>engine_args = list(lkj_prior = 2)</code>) before increasing chain length.</li>
 <li>
-<strong>Non-converged REML blocks are reported, not refitted.</strong> They are uncertified optima of hard pairs (strong correlations, boundaries), as accurate as the rest, and no refit improved them. Read <code>fit$diagnostics</code>.</li>
+<strong>Non-converged REML blocks:</strong> these are reported in <code>fit$diagnostics</code> rather than refitted. They correspond to uncertified optima for difficult pairs (strong correlations or boundary estimates) and showed accuracy comparable to certified blocks; refitting did not improve them.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="reading-the-uncertainty">Reading the uncertainty<a class="anchor" aria-label="anchor" href="#reading-the-uncertainty"></a></h2>
 <ul><li>
-<strong>Intervals are per entry.</strong> The draws are assembled from blocks that share traits and data. Use them for intervals on single covariances and correlations (<code>apply(fit$corrG_draws, 1:2, quantile, c(0.025, 0.975))</code>), never for functions of the whole matrix (eigenvalues, integration, responses to selection): a mixed draw need not be positive semi-definite.</li>
+<strong>Per-entry intervals only:</strong> draws are pooled across dependent overlapping blocks and should be used for marginal intervals on single covariances or correlations (<code>apply(fit$corrG_draws, 1:2, quantile, c(0.025, 0.975))</code>). Because individual mixed draws need not be positive semi-definite, avoid computing whole-matrix summaries (eigenvalues, integration, selection responses) per draw.</li>
 <li>
-<strong>Report the measured coverage, not “95%”.</strong> At nominal 95% the intervals covered the true correlations 0.96-0.98 of the time for the REML engines (slightly conservative) and 0.95-0.96 for stanimal at the defaults.</li>
+<strong>Empirical coverage:</strong> at nominal 95%, intervals covered true correlations 96-98% of the time for REML engines (mildly conservative) and 95-96% for <code>stanimal</code> under default settings.</li>
 <li>
-<strong>Leave <code>spread = "mixture"</code>.</strong> Averaging the block draws is overconfident by about the square root of the number of blocks per pair: 40% coverage where 95% was asked.</li>
+<strong>Keep <code>spread = "mixture"</code>:</strong> averaging independent block draws narrows intervals by roughly the square root of pair coverage (40% empirical coverage at nominal 95% in simulations).</li>
 <li>
-<strong>Strong correlations are shrunk.</strong> The slope of estimate on truth was 0.93 (sommer) and 0.85 (stanimal) at 35 traits, so integration (the eigenvalue variance of <code>corrG</code>) came out at 0.83 and 0.74 of the truth’s. With a strong genetic structure indri understates integration.</li>
+<strong>Shrinkage of strong correlations:</strong> in 35-trait simulations, the slope of estimated on true correlations was 0.93 (<code>sommer</code>) and 0.85 (<code>stanimal</code>), reducing eigenvalue variance of <code>corrG</code> to 0.83 and 0.74 of the true value.</li>
 <li>
-<strong>With a weak structure the estimate is mostly noise.</strong> When the true genetic correlations are small and K is large for N (35 to 100 traits, 300 individuals), the relative error of <code>corrG</code> exceeded 1 and integration was <em>overstated</em> two to four times. No shrinkage option is offered: the one tried overshrank strong structure. Compare the width of the per-entry intervals with the spread of the estimates before interpreting a matrix.</li>
+<strong>Noise under weak structure:</strong> when true correlations are small and <code>K</code> is large relative to <code>N</code> (35 to 100 traits on 300 individuals), relative error in <code>corrG</code> exceeded 1 and integration was overstated two- to four-fold. No shrinkage option is currently exposed because the tested intensity overshrank strongly structured matrices. Compare per-entry interval widths against the spread of estimates before interpreting a matrix.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="missing-data">Missing data<a class="anchor" aria-label="anchor" href="#missing-data"></a></h2>
-<p>Put the <code>NA</code>s in <code>Y</code>. Every engine keeps an individual’s observed traits (<code>missing = "model"</code>, the default); <code>"complete_block"</code> drops incomplete individuals and costs information (29% wider standard errors against 7%, with 15% of values missing). Not yet measured: the assembled <code>G</code> when traits have very unequal gaps. A trait with many gaps is weakly estimated in every block it enters, and <code>coverage</code> does not show that. The scans need a complete <code>Y</code>.</p>
+<p>Place <code>NA</code> values directly in <code>Y</code>. Under the default <code>missing = "model"</code>, all engines retain each individual’s observed traits. <code>missing = "complete_block"</code> drops incomplete individuals prior to subsetting and widens standard errors (29% wider versus 7% under <code>"model"</code> with 15% missingness in simulations). Accuracy of the assembled <code>G</code> when missingness varies strongly across traits has not yet been benchmarked; pair <code>coverage</code> does not reflect per-trait sample sizes. Association scans require a complete <code>Y</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="association-scans">Association scans<a class="anchor" aria-label="anchor" href="#association-scans"></a></h2>
-<p>Every test is a likelihood ratio in a model whose covariance is diagonalised once, so a scan costs one <code>N × N</code> rotation of the genotypes plus <code>O(N P)</code> per SNP. The mixed models need <code>A</code>; the multi-trait one needs <code>G</code> and <code>E</code>, from <code>fit</code> or given directly. <code>genotypes</code> is an individuals × SNPs matrix (0/1/2); missing genotypes are replaced by the SNP’s mean, and monomorphic SNPs get <code>NA</code>.</p>
+<p>Each test is a likelihood ratio in a model whose covariance is diagonalised once, giving a cost of one <code>N × N</code> genotype rotation plus <code>O(N P)</code> operations per SNP. Mixed models require <code>A</code>, and the multi-trait LMM requires <code>G</code> and <code>E</code> (via <code>fit</code> or directly). <code>genotypes</code> is an individuals × SNPs matrix (0/1/2); missing genotypes are mean-imputed, and monomorphic SNPs return <code>NA</code>.</p>
 <table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>
 <code>mode</code>, <code>model</code>
 </th>
@@ -265,24 +267,23 @@
 <td>as above</td>
 <td>plus <code>Σ C_r ⊗ Z_r Z_r'</code>
 </td>
-</tr></tbody></table><p>A scan returns <code>pvalues</code> (per SNP, or SNP × trait), <code>a</code> (additive effects in the units of <code>Y</code> per allele), <code>delta</code>, <code>snp_info</code>, and with the matching option <code>pvalues_dominance</code>, <code>d</code>, <code>dominance_estimable</code>; <code>pvalues_gxe</code>, <code>gxe</code>, <code>gxe_estimable</code>; <code>pvalues_adjust</code>, <code>n_tests</code>; <code>pvalues_empirical</code>, <code>qvalues_empirical</code>, <code>fdr_threshold</code>.</p>
-<p>What the measurements say:</p>
+</tr></tbody></table><p>A scan returns <code>pvalues</code> (per SNP or SNP × trait), <code>a</code> (additive effects in the units of <code>Y</code> per allele), <code>delta</code>, and <code>snp_info</code>, plus option-specific slots: <code>pvalues_dominance</code>, <code>d</code>, <code>dominance_estimable</code>; <code>pvalues_gxe</code>, <code>gxe</code>, <code>gxe_estimable</code>; <code>pvalues_adjust</code>, <code>n_tests</code>; and <code>pvalues_empirical</code>, <code>qvalues_empirical</code>, <code>fdr_threshold</code>.</p>
+<p>Key empirical findings:</p>
 <ul><li>
-<strong>The mixed models are calibrated; the linear models are not.</strong> With indri’s <code>G</code> and <code>E</code> at 10 and 30 traits (N = 500) the genomic inflation factor was 0.98-0.99 and the type-I rate slightly below nominal; the linear models, which ignore relatedness, ran at 1.2-1.5.</li>
+<strong>Calibration:</strong> with <code>indri</code>’s estimated <code>G</code> and <code>E</code> at 10 and 30 traits (<code>N = 500</code>), mixed-model genomic inflation was 0.98-0.99 with type-I error slightly below nominal, whereas linear models ignoring relatedness showed inflation of 1.2-1.5.</li>
 <li>
-<strong>Check <code>scan$delta</code>.</strong> <code>G</code> and <code>E</code> set the shape of the covariance and the ratio <code>δ</code> is refitted under the null. It is near 1 when they describe the data scanned; far from 1 means they do not, though the test stays calibrated.</li>
+<strong>Inspect <code>scan$delta</code>:</strong> <code>G</code> and <code>E</code> specify covariance shape while <code>δ</code> is re-estimated under the null. Values near 1 indicate agreement between the supplied covariances and the scanned data; values far from 1 indicate a mismatch, although the test remains calibrated.</li>
 <li>
-<strong>K close to N is very conservative.</strong> At 100 traits and 300 individuals the multi-trait test ran at 1% of its nominal rate, because the assembled <code>G</code> is noise-dominated there. It kept its power ranking, but do not read its p-values as calibrated.</li>
+<strong>High <code>K / N</code> is conservative:</strong> at 100 traits and 300 individuals, the multi-trait test rejected at 1% of its nominal rate because <code>G</code> is noise-dominated. P-value ranking was preserved, but absolute p-values are uncalibrated.</li>
 <li>
-<strong>The joint test is the more powerful one</strong> in every effect pattern simulated, most when a SNP’s effects run against the phenotypic correlations. Bonferroni and the effective-tests adjustment gave nearly the same power for the single-trait tests.</li>
+<strong>Power:</strong> the joint test outperformed single-trait tests across all simulated effect patterns, with the largest gain when SNP effects opposed the phenotypic correlation. Bonferroni and effective-tests adjustments achieved similar single-trait power.</li>
 <li>
-<strong>The scans condition on the point estimates</strong> of <code>G</code> and <code>E</code>; their uncertainty is not propagated.</li>
+<strong>Fixed variance components:</strong> scans condition on point estimates of <code>G</code> and <code>E</code> without propagating their estimation uncertainty.</li>
 <li>
-<strong>Permutation p-values are a check, not the answer</strong>: permuting across relatives ignores their relatedness.</li>
+<strong>Permutations:</strong> permuting across relatives disrupts pedigree structure, so empirical p-values serve as a diagnostic reference alongside analytic mixed-model p-values.</li>
 </ul><div class="section level3">
-<h3 id="a-shared-environment-random">A shared environment: <code>random</code>
-<a class="anchor" aria-label="anchor" href="#a-shared-environment-random"></a></h3>
-<p>When a level of a litter, nurse or cage groups relatives, enter it as a random term in both steps, <code>fit_G(random = )</code> and <code>indri_gwas(random = )</code> (the scan takes the covariances from <code>fit$random</code>, or from <code>random_cov</code>). On simulated litters that were each one full-sib family:</p>
+<h3 id="shared-environment-random">Shared environment (<code>random</code>)<a class="anchor" aria-label="anchor" href="#shared-environment-random"></a></h3>
+<p>When a factor such as litter, nurse, or cage groups related individuals, pass it as a random term in both <code>fit_G(random = )</code> and <code>indri_gwas(random = )</code> (covariances are read from <code>fit$random</code> or <code>random_cov</code>). On simulated litters coinciding with full-sib families:</p>
 <table class="table"><thead><tr><th>litter</th>
 <th>lambda</th>
 <th>type-I at 0.05</th>
@@ -299,71 +300,69 @@
 <td>1.19</td>
 <td>0.083</td>
 <td>0.14</td>
-</tr></tbody></table><p>Ignoring the litter kept the test calibrated but made <code>G</code> three times too large; dummies absorbed the family means, inflated the test and lost power. <code>random</code> needs the reml, sommer or asreml engine in <code><a href="reference/fit_G.html">fit_G()</a></code>, and in a scan does not combine with <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p>
+</tr></tbody></table><p>Omitting litter left the test calibrated but inflated <code>G</code> roughly threefold; fixed dummies absorbed family means, inflated test statistics, and reduced power. <code>random</code> requires the <code>reml</code>, <code>sommer</code>, or <code>asreml</code> engine in <code><a href="reference/fit_G.html">fit_G()</a></code> and cannot currently be combined with <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code>, or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> object in <code><a href="reference/indri_gwas.html">indri_gwas()</a></code>.</p>
 </div>
 <div class="section level3">
 <h3 id="genotype-by-environment">Genotype by environment<a class="anchor" aria-label="anchor" href="#genotype-by-environment"></a></h3>
-<p><code>gxe = "sex"</code> (any columns of <code>X</code>) adds each SNP’s interaction with those environments: <code>pvalues</code> is the joint test, <code>pvalues_gxe</code> the interaction given the main effect. A polygenic G × E in the background that the scan’s covariance does not model inflates the interaction test (lambda about 1.15). Passing a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit as <code>fit</code> removes the inflation, and leaves the test conservative (lambda 0.91-0.99), because <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> still underestimates cross-environment genetic correlations: about 0.85 where the truth is 1. <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> is experimental; say so when reporting it.</p>
+<p>Setting <code>gxe = "sex"</code> (or any column names of <code>X</code>) adds SNP-by-environment interaction terms, with <code>pvalues</code> testing main plus interaction effects and <code>pvalues_gxe</code> testing interactions conditional on the main effect. Unmodelled polygenic G×E inflates the interaction test (<code>lambda</code> ~1.15). Passing a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> object as <code>fit</code> removes this inflation but leaves the test conservative (<code>lambda</code> 0.91-0.99), because <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> currently underestimates cross-environment genetic correlations (approximately 0.85 when the truth is 1). <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> should be labelled experimental when reporting results.</p>
 </div>
 <div class="section level3">
-<h3 id="dominance-haplotypes-gemma">Dominance, haplotypes, GEMMA<a class="anchor" aria-label="anchor" href="#dominance-haplotypes-gemma"></a></h3>
+<h3 id="dominance-haplotypes-and-gemma">Dominance, haplotypes, and GEMMA<a class="anchor" aria-label="anchor" href="#dominance-haplotypes-and-gemma"></a></h3>
 <ul><li>
-<code>dominance = TRUE</code> needs genotypes coded 0/1/2 with all three classes present; a SNP seen in two classes keeps the additive test and gets <code>NA</code> dominance results.</li>
+<code>dominance = TRUE</code> requires 0/1/2 genotypes with all three classes present; SNPs with two classes retain the additive test and receive <code>NA</code> for dominance outputs.</li>
 <li>
-<code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> tests the founder dosages of a multi-parent cross jointly at each position (<code>F - 1</code> degrees of freedom per trait) and returns an <code>indri_gwas</code> scan with founder effects centred on the mean founder.</li>
+<code><a href="reference/indri_gwas_haplotypes.html">indri_gwas_haplotypes()</a></code> tests multi-parent founder dosages jointly at each position (<code>F - 1</code> degrees of freedom per trait) and returns an <code>indri_gwas</code> object with founder effects centred on the unweighted founder mean.</li>
 <li>
-<code><a href="reference/indri_gemma.html">indri_gemma()</a></code> runs the GEMMA program (<code>options(indri.gemma = &lt;path&gt;)</code>) and returns the same kind of scan; each run writes its own files, so runs in parallel are safe.</li>
+<code><a href="reference/indri_gemma.html">indri_gemma()</a></code> wraps the GEMMA executable (<code>options(indri.gemma = &lt;path&gt;)</code>) using isolated temporary directories per run so parallel calls are safe.</li>
 <li>
-<code><a href="reference/indri_locus_G.html">indri_locus_G()</a></code> turns a scan’s <code>a</code> and <code>d</code> (or founder effects) into the additive and dominance covariance the loci imply, with its genic and linkage-disequilibrium parts and each locus’s contribution.</li>
+<code><a href="reference/indri_locus_G.html">indri_locus_G()</a></code> maps <code>a</code> and <code>d</code> (or founder effects) to the implied additive and dominance covariance matrices, decomposing <code>G</code> into genic and LD components plus per-locus contributions.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="multivariate-genotype-phenotype-mapping">Multivariate genotype-phenotype mapping<a class="anchor" aria-label="anchor" href="#multivariate-genotype-phenotype-mapping"></a></h3>
-<p><code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (Mitteroecker, Cheverud and Pavlicev 2016) summarises the association of all markers with all traits by a few pairs of latent variables, <code>Za</code> and <code>Yb</code>, from one singular value decomposition, and tests each pair as a whole by permutation. It is exploratory, like a PCA of the genotype-phenotype map, not a scan: no mixed model, no test per SNP.</p>
+<p><code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (Mitteroecker, Cheverud and Pavlicev 2016) uses a single SVD to summarise marker-by-trait associations as orthogonal pairs of latent variables (<code>Za</code> and <code>Yb</code>), testing each dimension sequentially by permutation. It is an exploratory decomposition without a mixed model or per-SNP tests.</p>
 <ul><li>
-<code>approach = "variance"</code> (default; reduced-rank regression) maximises the genetic variance of <code>Yb</code>, and its dimensions decompose <code>G_markers = Y'Z(Z'Z)^-1 Z'Y / df</code>. <code>"effect"</code>, <code>"heritability"</code> (canonical correlation) and <code>"covariance"</code> (PLS) are the other three.</li>
+<code>approach = "variance"</code> (default; reduced-rank regression) maximises the genetic variance of <code>Yb</code> and decomposes <code>G_markers = Y'Z(Z'Z)^-1 Z'Y / df</code>. Other options are <code>"effect"</code>, <code>"heritability"</code> (canonical correlation), and <code>"covariance"</code> (PLS).</li>
 <li>
-<strong>Choose <code>n_components</code>.</strong> Approaches other than <code>"covariance"</code> invert <code>Z'Z</code>. With 353 markers and dominance on 1521 LG/SM mice, 80 components held 75% of the genotype variation, and <code>r2_cv</code> (10 folds) peaked at 80 to 160 components for dimension 1 and fell to zero for dimension 2 at
-<ol start="320" style="list-style-type: decimal"><li>The first <code>b</code> hardly moved over 20 to 320; the first <code>a</code> did. With every component kept and as many columns as individuals, the fit is perfect and meaningless; the function warns. Report <code>r2_cv</code> next to <code>r2</code>.</li>
-</ol></li>
+<strong>Selecting <code>n_components</code>:</strong> approaches other than <code>"covariance"</code> invert <code>Z'Z</code>. With 353 markers plus dominance on 1521 LG/SM mice, 80 components captured 75% of genotype variation; 10-fold <code>r2_cv</code> plateaued at 80-160 components for dimension 1 and dropped to zero for dimension 2 at 320. The first <code>b</code> vector remained stable (cosine &gt;= 0.99) from 20 to 320 components, whereas <code>a</code> varied substantially. Retaining all components when columns approach sample size produces a trivial perfect in-sample fit and triggers a warning; always report <code>r2_cv</code> alongside <code>r2</code>.</li>
+<li>Set <code>scale = TRUE</code> when traits have different units so <code>b</code> has unit length.</li>
 <li>
-<code>scale = TRUE</code> for traits in different units: <code>b</code> has unit length.</li>
+<code>X</code> is partialled out of both <code>Y</code> and genotypes. Supplying <code>A</code> enables the GLS variant using <code>A</code> directly (<code>A + delta I</code> represents phenotypic covariance among relatives, whereas <code>A</code> alone removes all sib sharing). On the LG/SM organ weights, both preserved dimension directions (cosines &gt;= 0.97).</li>
 <li>
-<code>X</code> is partialled out of both <code>Y</code> and the genotypes; <code>A</code> gives the paper’s GLS variant, with <code>A</code> used as given. <code>A + delta I</code> is the covariance of relatives’ phenotypes; <code>A</code> alone discounts everything sibs share. On the LG/SM organ weights both kept the directions of the dimensions (cosines &gt;= 0.97).</li>
-<li>
-<strong>The test is sequential, not the paper’s.</strong> The paper compared the <code>k</code>-th singular value with the <code>k</code>-th permuted one, which rejects too often after a strong dimension (21% at 0.05 for a null second dimension, 3% sequentially; simulation in <code><a href="reference/indri_mgp.html">?indri_mgp</a></code>). P-values will not match the paper’s.</li>
-<li>The permutations treat individuals as exchangeable; <code>strata = family</code> restricts them to within families, testing segregation among sibs.</li>
-<li>On the six LG/SM organ and body weights (1521 F3, 80 components) all six dimensions were significant by every test, within families included, and <code>r2_cv</code> was positive for the first four: with many heritable traits and large N, expect every dimension to be “real”. Read <code>fraction</code> and <code>r2_cv</code> to decide how many to interpret.</li>
-<li>The vignette <em>Multivariate genotype-phenotype mapping</em> runs the paper’s analyses on those F3 mice. The paper’s own Dryad deposit is not usable: its weight and tail-length columns are not in the order of the mice (<code>DEVELOPMENT.md</code>).</li>
+<strong>Sequential testing:</strong> unlike the paper’s comparison of the <code>k</code>-th observed singular value to the <code>k</code>-th permuted value—which inflated false positives after a strong first dimension (21% at 0.05 on a null second dimension, versus 3% sequentially; see <code><a href="reference/indri_mgp.html">?indri_mgp</a></code>)—<code><a href="reference/indri_mgp.html">indri_mgp()</a></code> projects out earlier directions before permuting. P-values therefore differ from the paper’s.</li>
+<li>Unrestricted permutations assume exchangeability; <code>strata = family</code> restricts permutations within families to test segregation among sibs.</li>
+<li>With six heritable traits and 1521 LG/SM F3 mice (80 components), all six dimensions were statistically significant under both unrestricted and within-family tests, while <code>r2_cv</code> stayed positive for the first four. Inspect <code>fraction</code> and <code>r2_cv</code> to judge practical dimensionality.</li>
+<li>The <em>Multivariate genotype-phenotype mapping</em> vignette reproduces the paper’s analyses on <code>lgsm_f3</code>. The original Dryad deposit is unsuitable because its weight and tail-length columns are misaligned with mouse IDs (<code>DEVELOPMENT.md</code>).</li>
 </ul></div>
 </div>
 <div class="section level2">
 <h2 id="anti-patterns">Anti-patterns<a class="anchor" aria-label="anchor" href="#anti-patterns"></a></h2>
 <ul><li>
-<strong>Do not compute eigenvalues, integration or a response to selection per draw</strong> of <code>G_draws</code>: the draws are pointwise.</li>
+<strong>Do not compute eigenvalues, integration, or selection responses per draw</strong> of <code>G_draws</code>; mixed draws are pointwise only.</li>
 <li>
-<strong>Do not multiply <code>fit$G</code> by the trait standard deviations.</strong> It is in the units of <code>Y</code> since 0.2.0; only <code>blocks</code> are standardised.</li>
+<strong>Do not multiply <code>fit$G</code> by trait standard deviations.</strong> Since version 0.2.0, <code>G</code> is already in the units of <code>Y</code>; only <code>blocks</code> remain standardised.</li>
 <li>
-<strong>Do not pass litter or nurse as fixed dummies to a scan</strong> when each level is a family.</li>
+<strong>Do not enter litter or nurse as fixed dummies</strong> when levels coincide with families.</li>
 <li>
-<strong>Do not lengthen chains for an Rhat warning</strong> before trying a stronger <code>lkj_prior</code>.</li>
+<strong>Do not lengthen MCMC chains for an <code>Rhat</code> warning</strong> before trying a stronger <code>lkj_prior</code>.</li>
 <li>
-<strong>Do not scan with a <code>G</code> from 100 traits on 300 individuals</strong> and report calibrated p-values.</li>
+<strong>Do not report calibrated p-values from a multi-trait scan</strong> when <code>G</code> is estimated from ~100 traits on ~300 individuals.</li>
 <li>
-<strong>Do not average block draws</strong> (<code>spread = "average"</code>) to get narrower intervals.</li>
+<strong>Do not average block draws</strong> (<code>spread = "average"</code>) to obtain narrower intervals.</li>
 <li>
-<strong>Do not use <code>mclapply()</code> around <code><a href="reference/fit_G.html">fit_G()</a></code></strong> with the stanimal engine: forked children conflict with cmdstanr and die silently.</li>
+<strong>Do not wrap <code>fit_G(..., engine = "stanimal")</code> in <code>mclapply()</code>.</strong> Forked children conflict with <code>cmdstanr</code> and fail silently.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="where-to-look-next">Where to look next<a class="anchor" aria-label="anchor" href="#where-to-look-next"></a></h2>
 <ul><li>
-<code>README.md</code>: the narrative and runnable examples.</li>
-<li>The vignettes: four analyses of the LG/SM mouse growth data shipped with the package (<code>lgsm_f3</code>, <code>lgsm_genotypes</code>, <code>lgsm_A</code>): G and engines, genome scans, G from locus effects, genotype-by-environment scans; and the analyses of Mitteroecker, Cheverud and Pavlicev (2016) with <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> on the organ weights.</li>
+<code>README.md</code>: overview and runnable examples.</li>
 <li>
-<code>examples/</code>: the calibration and power studies (<code>examples/README.md</code>).</li>
+<code>vignettes/</code>: four LG/SM growth-trait analyses (<code>lgsm_f3</code>, <code>lgsm_genotypes</code>, <code>lgsm_A</code>) covering <code>G</code> estimation, genome scans, locus-implied <code>G</code>, and genotype-by-sex scans, plus the <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> vignette on organ and body weights.</li>
 <li>
-<code><a href="reference/fit_G.html">?fit_G</a></code>, <code><a href="reference/indri_gwas.html">?indri_gwas</a></code>, <code><a href="reference/fit_G_env.html">?fit_G_env</a></code>, <code><a href="reference/indri_locus_G.html">?indri_locus_G</a></code>, <code><a href="reference/indri_mgp.html">?indri_mgp</a></code>: argument-level detail.</li>
+<code>examples/</code>: calibration and power scripts (indexed in <code>examples/README.md</code>).</li>
 <li>
-<code>DEVELOPMENT.md</code>: <strong>only if you are changing indri itself</strong>, or need the full table behind a number above: layout, commands, the engine contract, the design, the measurements and what is still open.</li>
+<code><a href="reference/fit_G.html">?fit_G</a></code>, <code><a href="reference/indri_gwas.html">?indri_gwas</a></code>, <code><a href="reference/fit_G_env.html">?fit_G_env</a></code>, <code><a href="reference/indri_locus_G.html">?indri_locus_G</a></code>, <code><a href="reference/indri_mgp.html">?indri_mgp</a></code>: argument-level documentation.</li>
+<li>
+<code>DEVELOPMENT.md</code>: maintainer reference covering architecture, engine contract, simulation tables, and open issues.</li>
 </ul></div>
 </div>
 

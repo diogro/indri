@@ -1,15 +1,13 @@
 # Association scan with founder haplotypes
 
-Tests each position for an association between the traits in `Y` and the
-founder haplotypes of the individuals (multi-parent crosses: advanced
-intercrosses, the Diversity Outbred, MAGIC, heterogeneous stocks), in
+Tests each genomic position for association between the traits in `Y`
+and founder haplotype dosages in multi-parent crosses (such as advanced
+intercrosses, Diversity Outbred, MAGIC, or heterogeneous stocks) using
 the same linear mixed models as
 [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
-At each position the dosages of the founders (expected copies of each
-founder's haplotype, for example from
-[`qtl2::genoprob_to_alleleprob()`](https://rdrr.io/pkg/qtl2/man/genoprob_to_alleleprob.html)
-times 2) enter together, so the test has `F - 1` degrees of freedom per
-trait for `F` founders.
+At each position, all founder dosages (expected copies of each founder's
+haplotype, such as `2 * qtl2::genoprob_to_alleleprob()`) enter jointly,
+giving `F - 1` degrees of freedom per trait for `F` founders.
 
 ## Usage
 
@@ -30,7 +28,8 @@ indri_gwas_haplotypes(
   baseline = NULL,
   chunk_size = 500L,
   random = NULL,
-  random_cov = NULL
+  random_cov = NULL,
+  cores = 1L
 )
 ```
 
@@ -38,66 +37,70 @@ indri_gwas_haplotypes(
 
 - Y:
 
-  Numeric matrix, individuals by traits, with no missing values.
+  Numeric matrix with individuals in rows and traits in columns,
+  containing no missing values.
 
 - haplotypes:
 
-  Numeric array, individuals by founders by positions, of founder
-  dosages (each individual's dosages sum to 2 at every position). The
-  founder and position names are carried into the results.
+  Numeric array of founder dosages with dimensions individuals by
+  founders by positions (dosages per individual sum to 2 at each
+  position). Founder and position names are carried into the output.
 
 - fit, G, E, A, X, mode, model, single_trait_variance, delta, random,
   random_cov:
 
   As for
-  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md);
-  with `random`, see its Extra random effects section (a litter or nurse
-  term, for instance).
+  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
+  When using `random`, see the Extra random effects section of
+  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
 
 - snp_info:
 
   Optional data frame with one row per position (for example `snp`,
-  `chrom`, `pos`), carried into the results.
+  `chrom`, `pos`), carried into the output object.
 
 - baseline:
 
-  Founder whose dosage is left out of the model (dosages sum to 2, so
-  one is redundant with the intercept); by default the founder with the
-  largest mean dosage. Effects are reported for every founder, centred
-  on their mean, so the choice does not change them or the test.
+  Founder whose dosage is omitted from the design matrix because dosages
+  sum to 2 and are therefore collinear with the intercept; defaults to
+  the founder with the highest mean dosage. Returned effects are centred
+  on the unweighted founder mean and are therefore invariant to this
+  choice.
 
 - chunk_size:
 
-  Number of positions rotated at a time.
+  Number of positions rotated per batch.
+
+- cores:
+
+  Number of threads. Results are independent of `cores`.
 
 ## Value
 
-An object of class `indri_gwas`, so that
+An object of class `indri_gwas` compatible with
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html),
-[`summary()`](https://rdrr.io/r/base/summary.html) and
-[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) work on
-it: `pvalues` (a vector over positions, or positions by traits),
-`effects` (positions by founders by traits: founder effects on each
-trait, in the units of `Y` per copy of the founder's haplotype, centred
-on the mean founder), `a` (positions by traits: the spread of the
-founder effects, largest minus smallest), `df` (degrees of freedom of
-each test), `delta`, `snp_info`, `mode`, `model`, `founders`,
-`baseline`, `traits`, `n_individuals`, `haplotypes = TRUE` and `call`,
-and with `random`, `random_terms`.
+[`summary()`](https://rdrr.io/r/base/summary.html), and
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html),
+containing `pvalues` (vector over positions, or matrix of positions by
+traits), `effects` (positions by founders by traits, in the units of `Y`
+per copy of each founder's haplotype, centred on the founder mean), `a`
+(positions by traits, giving the range of founder effects), `df`
+(degrees of freedom per test), `delta`, `snp_info`, `mode`, `model`,
+`founders`, `baseline`, `traits`, `n_individuals`, `haplotypes = TRUE`,
+`call`, and (when `random` is set) `random_terms`.
 
 ## Details
 
-The model is that of
-[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
-with the single dosage replaced by the `F - 1` founder dosages: for the
+This function uses the same mixed-model formulation as
+[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
+replacing the single SNP dosage with the `F - 1` founder dosages: in the
 multi-trait LMM,
-`vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))`, and a
-likelihood-ratio test of `Beta = 0` with `P (F - 1)` degrees of freedom.
-The variance ratio `delta` is fitted once under the null by REML and
-held fixed, as in
-[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
-A position where the founder dosages are collinear in some rotated
-column (a founder absent, or two founders never told apart) gets `NA`.
+`vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))`,
+tested via a likelihood-ratio test of `Beta = 0` with `P (F - 1)`
+degrees of freedom. The null variance ratio `delta` is estimated once by
+REML and held fixed across positions. Positions with collinear rotated
+founder columns (for example, an absent founder or indistinguishable
+founder pairs) return `NA`.
 
 ## See also
 

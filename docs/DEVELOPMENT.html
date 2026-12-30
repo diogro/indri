@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,7 @@
 
 <div id="developing-indri" class="section level1">
 
-<p>This is the maintainer’s guide: how the repository is laid out, how to build and test it, why the estimator is built the way it is, what has been measured and what is still open. If you are <em>using</em> the package rather than changing it, read <code>AGENTS.md</code> instead.</p>
+<p>This guide documents the repository layout, build and test commands, design rationale, empirical benchmarks, and open issues for maintaining <code>indri</code>. For usage guidance, see <code>AGENTS.md</code>.</p>
 <div class="section level2">
 <h2 id="layout">Layout<a class="anchor" aria-label="anchor" href="#layout"></a></h2>
 <ul><li>The R package sits at the repository root. <code>README.md</code>, <code>AGENTS.md</code>, <code>DEVELOPMENT.md</code>, <code>examples/</code>, <code>results/</code> and <code>docs/</code> share the root with it and are listed in <code>.Rbuildignore</code>, so they are not in the built tarball.</li>
@@ -91,7 +91,17 @@
 </td>
 <td>the engines</td>
 </tr><tr><td><code>src/reml.cpp</code></td>
-<td>the fit of a <code>reml</code> block: likelihood, derivatives and optimiser (C++, Eigen headers from RcppEigen; <code>init.cpp</code> registers the routines)</td>
+<td>the fit of a <code>reml</code> block: likelihood, derivatives and optimiser</td>
+</tr><tr><td>
+<code>src/scan.cpp</code>, <code>src/scan_random.cpp</code>, <code>src/scan_local.cpp</code>, <code>src/mgp.cpp</code>
+</td>
+<td>the scans: rotation, REML <code>delta</code> and nested tests; the same with extra random effects; the window tests; the permutations of <code><a href="reference/indri_mgp.html">indri_mgp()</a></code>
+</td>
+</tr><tr><td>
+<code>src/common.h</code>, <code>src/regression.h</code>, <code>src/indri.h</code>, <code>src/init.cpp</code>
+</td>
+<td>shared helpers (conversions, errors, threads, Brent’s minimiser), the small regressions of the scans, declarations and registration. C++ with the Eigen headers of RcppEigen, called through <code>.Call</code>
+</td>
 </tr><tr><td><code>R/methods.R</code></td>
 <td>
 <code>print</code>, <code>summary</code>, <code>plot</code> for fits</td>
@@ -147,18 +157,18 @@
 </div>
 <div class="section level2">
 <h2 id="design">Design<a class="anchor" aria-label="anchor" href="#design"></a></h2>
-<p>Scope decision of record: <code>G</code> (and the <code>E</code> the scans need) from <code>Y</code>, <code>X</code> and a known <code>A</code>, with <strong>pluggable block engines</strong>, and association scans that use them. Out of scope: reporting <code>P</code> or <code>h2</code>, uncertainty on <code>E</code>, breeding values, imputation, model comparison, and CLI parity with <code>limmbo</code>.</p>
-<p>indri combines two parents. <strong>LiMMBo</strong> (Python, <code>../limmbo</code>) fits REML on many small trait subsets and reassembles the blocks into one matrix: cheap, but with no uncertainty. <strong>stanimal</strong> (<code>../stanimal</code>) fits full Bayesian animal models in Stan: a posterior, but expensive in the number of traits. indri takes the subsetting from the first and makes the block fit a plugin.</p>
+<p>Scope decision of record: <code>G</code> (and the <code>E</code> required by association scans) from <code>Y</code>, <code>X</code>, and a known <code>A</code>, fitted through interchangeable block engines, together with association scans built on those estimates. Out of scope: reporting <code>P</code> or <code>h2</code>, uncertainty on <code>E</code>, breeding values, imputation, model comparison, and CLI parity with <code>limmbo</code>.</p>
+<p><code>indri</code> draws on two existing packages. <strong>LiMMBo</strong> (Python, <code>../limmbo</code>) fits REML on overlapping trait subsets and reassembles them into one matrix without uncertainty estimates. <strong>stanimal</strong> (<code>../stanimal</code>) fits full Bayesian animal models in Stan, providing posterior draws at high computational cost in the number of traits. <code>indri</code> combines LiMMBo’s subsetting architecture with interchangeable Bayesian and REML block engines.</p>
 <div class="section level3">
 <h3 id="why-the-estimator-must-be-two-stage">Why the estimator must be two-stage<a class="anchor" aria-label="anchor" href="#why-the-estimator-must-be-two-stage"></a></h3>
-<p>The load-bearing argument, independent of the engine; re-read it before changing the architecture.</p>
-<p>LiMMBo’s speed does not come from fitting fewer columns. It comes from <strong>decentralising E</strong>: each subset gets its own small residual covariance and its own small optimisation, so the cost is <code>b * O(N s^4 + s^5)</code> with <code>s</code> small and fixed.</p>
-<p>The tempting alternative, one global <code>E</code> with the likelihood evaluated on subsets (a composite likelihood), buys nothing. Covering every pair needs <code>b ~ K^2 / s^2</code> subsets, so the total is <code>sum_j O(N s^2 + s^3) ~ O(N K^2)</code>: the cost of the full model, with a noisier objective and the same parameters.</p>
-<p>So a faithful translation decentralises <code>E</code> too, which forces two stages:</p>
+<p>This constraint holds independently of the chosen engine.</p>
+<p>LiMMBo’s runtime advantage comes from <strong>decentralising <code>E</code></strong>: each subset fits its own small residual covariance and optimisation problem, yielding total cost <code>b * O(N s^4 + s^5)</code> for small fixed <code>s</code>.</p>
+<p>The alternative—maintaining one global <code>E</code> while evaluating the likelihood on subsets (a composite likelihood)—does not reduce complexity. Covering all pairs requires <code>b ~ K^2 / s^2</code> subsets, giving total cost <code>sum_j O(N s^2 + s^3) ~ O(N K^2)</code>, matching the full model while introducing a noisier objective over the same parameters.</p>
+<p>A faithful implementation therefore decentralises <code>E</code> as well, enforcing a two-stage structure:</p>
 <pre><code>stage 1   b independent small fits (any engine)   -&gt;  G_j, E_j, + uncertainty
 stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code></pre>
-<p>Stage 2 (averaging, PSD projection, draw assembly) is indri’s; stage 1 is the engine’s. The engine is interchangeable; stage 2 is not.</p>
-<p><strong>What the output is.</strong> <code>G</code> is a least-squares PSD fit to the block estimates, the estimand LiMMBo targets. The draws (<code>G_draws</code>, <code>corrG_draws</code>) are an <em>assembled</em> spread, not a posterior over the joint matrix: blocks share traits and data, so they are dependent. Their coverage is measured, not assumed.</p>
+<p>Stage 2 (averaging, PSD projection, and draw assembly) belongs to <code>indri</code>; stage 1 is delegated to the selected engine.</p>
+<p><strong>Output interpretation.</strong> <code>G</code> is a least-squares PSD fit to the subset estimates, targeting LiMMBo’s estimand. Because subsets share traits and data, <code>G_draws</code> and <code>corrG_draws</code> represent an <em>assembled</em> marginal spread rather than a joint posterior over the full matrix; their empirical coverage is evaluated via simulation below.</p>
 </div>
 <div class="section level3">
 <h3 id="the-pipeline">The pipeline<a class="anchor" aria-label="anchor" href="#the-pipeline"></a></h3>
@@ -179,7 +189,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <ol style="list-style-type: decimal"><li>
 <strong>A common scale, by construction.</strong> Engines treat scale differently (stanimal standardises internally; sommer and asreml do not), so indri standardises once, globally, before subsetting, and every engine sees the same numbers. Fitting, weights, averaging, the projection and every draw run on that scale. Only the assembled covariances are converted to the units of <code>Y</code> at the end, and not re-projected: the unweighted projection objective depends on the units. <code>corrG</code> is scale-free; raw <code>blocks</code> stay standardised.</li>
 <li>
-<strong>A is prepared once.</strong> Each engine declares the form it needs (<code>dense</code>, <code>inverse</code>, <code>sparse_inverse</code>, <code>eigen</code>), and each form is built once per call, not per block. The stanimal engine shares one eigendecomposition of <code>A</code> across all blocks.</li>
+<strong>A is prepared once.</strong> Each engine declares the form it needs (<code>dense</code>, <code>inverse</code>, <code>sparse_inverse</code>, <code>eigen</code>), and each form is built once per call, not per block. The stanimal engine shares one eigendecomposition of <code>A</code> across all blocks. Eigendecompositions are also kept between calls (<code>.indri_eigen_A()</code>), for repeated fits and for the scans after a fit: the last five, up to <code>options(indri.eigen_cache)</code> megabytes, matched by <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code> on the values of <code>A</code>, not by a hash.</li>
 <li>
 <strong><code>cores</code> is a budget, not a worker count.</strong> A stanimal block brings its own chains, so <code>per_block_cores = engine_args$cores %||% min(chains, cores)</code> and <code>blocks_in_parallel = floor(cores / per_block_cores)</code>. <code>chains</code> is a statistical setting and is never changed. Blocks run in PSOCK workers.</li>
 <li>
@@ -277,7 +287,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>
 <strong>wombat</strong> writes <code>data.dat</code> (trait number, individual, <code>mu</code>, covariables, response; one record per observed trait, sorted by individual then trait), <code>animal.gin</code> (lower triangle of <code>A^-1</code> as column &lt;= row, after a line with log |A|) with <code>animal.codes</code>, and <code>indri.par</code> (<code>FIX mu</code>, <code>COV x(1)</code> for the columns of <code>X</code> beyond the constant, <code>RAN animal GIN</code>, <code>SUBJ animal</code>), runs <code>wombat --batch --threadsN</code> in a temporary directory per block, and reads <code>BestPoint</code> (header, then E and G as upper triangles), <code>AvInfoCovs</code> (information for E then G, inverted and reordered to vech order) and <code>Iterates</code> (its “seems to have converged” verdict). A covariance whose starting value is zero stays at zero, so identified covariances start at <code>0.25 / s</code> and residual covariances of traits never observed together start, and stay, at zero. WOMBAT runs under <code>ulimit -s unlimited</code> (the Linux build segfaults entering AI-REML at about 20 traits with an 8 MB stack), a non-zero exit is an error even when a <code>BestPoint</code> from an EM round exists, and <code>OVER MAXTRAIT</code> / <code>OVER MAXCOV</code> lines lift the compiled limits (42 traits, 19 covariables). <code>engine_args$wombat_rank = q</code> fits G at reduced rank (<code>ANAL MUV PC</code>, <code>VAR animal s q</code>); that also needs <code>animal.matrix</code> (A itself, inverted from the sparse inverse), and its log L depends on log |A| once per component, which is why the GIN header carries the true value.</li>
 <li>
-<strong>reml</strong> rotates <code>Y</code> and <code>X</code> by the eigenvectors of <code>A</code>, so that record <code>i</code> has covariance <code>lambda_i G + E</code>, and diagonalises <code>G</code> against <code>E</code>, which leaves a diagonal covariance <code>D</code>. Everything else is a column of a matrix <code>U</code> next to it: the fixed effects, one fixed effect per missing cell (the restricted likelihood is then exactly that of the observed records), and for each random term its levels times the traits, with a unit penalty and loadings from the Cholesky factor of its covariance. An evaluation factorises <code>H = U'D^-1 U + penalty</code>, and no <code>N x N</code> matrix. The parameters are the Cholesky factors of <code>G</code>, the random covariances and <code>E</code>; <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code> gets the exact gradient, and for the Hessian the average information plus the curvature of <code>L L'</code>. <code>E</code> has a floor of 1e-6 (the traits have unit variance), so a singular estimate can still be factorised. A block is certified when a Newton step would gain less than 1e-6 log-likelihood units and the derivatives with respect to <code>G</code> and the random covariances have no direction in which more variance helps. The second condition matters because <code>L L'</code> is stationary at a singular <code>L</code> whatever the likelihood does; a fit that fails it restarts from a step in that direction. <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code>’s own code is ignored: it can report false convergence at a singular covariance. Certified means a stationary point, not the global maximum. A pair of traits never observed together is refused (WOMBAT holds that residual covariance at zero), which rules out <code><a href="reference/fit_G_env.html">fit_G_env()</a></code>. <code>engine_args</code> takes <code>init</code> and <code>max_iter</code>.</li>
+<strong>reml</strong> rotates <code>Y</code> and <code>X</code> by the eigenvectors of <code>A</code>, so that record <code>i</code> has covariance <code>lambda_i G + E</code>, and diagonalises <code>G</code> against <code>E</code>, which leaves a diagonal covariance <code>D</code>. Everything else is a column of a matrix <code>U</code> next to it: the fixed effects, one fixed effect per missing cell (the restricted likelihood is then exactly that of the observed records), and for each random term its levels times the traits, with a unit penalty and loadings from the Cholesky factor of its covariance. An evaluation factorises <code>H = U'D^-1 U + penalty</code>, and no <code>N x N</code> matrix. The parameters are the Cholesky factors of <code>G</code>, the random covariances and <code>E</code>; <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code> gets the exact gradient, and for the Hessian the average information plus the curvature of <code>L L'</code>. <code>E</code> has a floor of 1e-6 (the traits have unit variance), so a singular estimate can still be factorised. A block is certified when a Newton step would gain less than 1e-6 log-likelihood units and the derivatives with respect to <code>G</code> and the random covariances have no direction in which more variance helps. The second condition matters because <code>L L'</code> is stationary at a singular <code>L</code> whatever the likelihood does; a fit that fails it restarts from a step in that direction. <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code>’s own code is ignored: it can report false convergence at a singular covariance. Certified means a stationary point rather than a guaranteed global maximum. A pair of traits never observed together is refused (WOMBAT holds that residual covariance at zero), which rules out <code><a href="reference/fit_G_env.html">fit_G_env()</a></code>. <code>engine_args</code> takes <code>init</code> and <code>max_iter</code>.</li>
 <li>
 <strong>Single-trait blocks</strong> are fitted by sommer and asreml with formulas that drop the <code>trait</code> factor; <code>init = list(G =, E =)</code> sets starting covariances for both.</li>
 </ul></div>
@@ -288,13 +298,13 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>
 <strong>Projection</strong> (<code>assembly = "ls"</code>, default): the PSD matrix <code>C = L L'</code> closest to all blocks at once, <code>sum_j || W_j * (C[I_j, I_j] - G_j) ||^2</code>, over the free entries of <code>L</code> by L-BFGS-B with an <strong>analytic gradient</strong>. <code>assembly = "average"</code> keeps the average, nudged onto the PSD cone.</li>
 <li>
-<strong>Weights</strong>: <code>"inverse_variance"</code> weights both the average and the projection, by <code>se</code> (REML) or posterior variance (stanimal). Measured as a wash; equal weights stay the default.</li>
+<strong>Weights</strong>: <code>"inverse_variance"</code> weights both averaging and projection by <code>se</code> (REML) or posterior variance (stanimal). Because it showed no clear advantage over equal weighting in benchmarks, equal weights remain the default.</li>
 <li>
-<strong>Draws.</strong> Every engine ends with draws for each block: posterior draws from stanimal, and for the REML engines <code>n_draws</code> (1000) joint normal draws from each block’s <code>vcov</code>, drawn in the main process from a seed derived from <code>seed</code>, so the result does not depend on the number of workers.</li>
+<strong>Draws.</strong> Every engine yields per-block draws: posterior draws for <code>stanimal</code>, and <code>n_draws</code> (1000) joint normal draws from each block’s <code>vcov</code> for REML engines. Normal draws are generated in the main process using a seed derived from <code>seed</code>, keeping results independent of worker count.</li>
 <li>
-<strong>Assemble by mixture, never by average.</strong> Blocks are fitted to the same individuals, so their errors are nearly perfectly correlated, while their chains are independent; averaging draw <code>d</code> over the <code>c</code> blocks covering an entry shrinks its spread by about <code>sqrt(c)</code> (measured: 40% coverage at nominal 95%). The mixture (<code>spread = "mixture"</code>, default) takes each entry of each draw from one randomly chosen covering block. <code>corrG_draws</code> mixes each block’s own correlation draws, so every entry is a correlation. Mixed draws are <strong>pointwise</strong>: a draw need not be PSD.</li>
+<strong>Assemble by mixture rather than average.</strong> Because blocks are fitted to the same individuals, their estimation errors are strongly correlated while their Monte Carlo draws are independent. Averaging draw <code>d</code> across <code>c</code> covering blocks narrows interval width by roughly <code>sqrt(c)</code> (measured: 40% coverage at nominal 95%). Under <code>spread = "mixture"</code> (the default), each entry of each draw is sampled from a single covering block chosen at random. <code>corrG_draws</code> mixes each block’s correlation draws directly so all entries lie in <code>[-1, 1]</code>. Mixed draws are pointwise and need not be PSD.</li>
 <li>
-<strong><code>E</code> is not assembled from the blocks.</strong> Their average is strongly indefinite at many traits (smallest eigenvalue -2.9 at 30), its projection has eigenvalues near zero, and the multi-trait scan ran at 66x its nominal rate at 1e-4. <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>E</code> is the residual covariance after <code>X</code> minus <code>c G</code> (<code>c = tr(M A) / (n - J)</code>) and minus each random term’s covariance, floored at 1e-3 of the largest eigenvalue; <code>E_bar</code> keeps the block average for reference.</li>
+<strong><code>E</code> is computed directly from residuals rather than block averages.</strong> The average of block residual covariances is strongly indefinite at high trait counts (smallest eigenvalue <code>-2.9</code> at 30 traits), its PSD projection has near-zero eigenvalues, and multi-trait scans using it ran at 66x the nominal false-positive rate at <code>1e-4</code>. <code><a href="reference/fit_G.html">fit_G()</a></code> therefore computes <code>E</code> as the residual covariance after <code>X</code> minus <code>c G</code> (<code>c = tr(M A) / (n - J)</code>) and minus random-term covariances, floored at <code>1e-3</code> of the largest eigenvalue; <code>E_bar</code> retains the block average for reference.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="the-scan-computation">The scan computation<a class="anchor" aria-label="anchor" href="#the-scan-computation"></a></h3>
@@ -307,17 +317,28 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>The fixed effects stay free under the rotation, so the any-effect test splits into <code>P</code> independent weighted regressions, residualised on <code>X*</code> once per column (Frisch-Waugh). The rotation of the genotypes, <code>O(N^2 M)</code>, dominates; it runs in chunks of SNPs.</li>
 <li>
 <strong><code>G</code> and <code>E</code> are shapes, not literal covariances.</strong> The covariance is <code>sigma^2 (G (x) A + delta E (x) I)</code>: <code>delta</code> is fitted once under the null by REML (unless given) and held fixed for every SNP, as in EMMAX/P3D, and <code>sigma^2</code> is profiled under each model. The statistic is the likelihood ratio <code>NP log(q0 / q1)</code>. Re-fitting <code>delta</code> keeps the test calibrated when <code>G</code> and <code>E</code> are off scale; with indri’s own fit it is near 1.</li>
-</ol><p>The single-trait LMM is the same rotation with <code>P = 1</code>. In single-trait mode with <code>random</code>, <code>delta</code> is the multiplier of <code>E</code> (not <code>E / G</code>), so that <code>single_trait_variance = "fit"</code> means <code>delta = 1</code>.</p>
-<p><strong>Extra random effects in scans</strong> (0.9.0, <code>R/gwas-random.R</code>) are a low-rank update of the rotation, with the variance components fixed:</p>
+</ol><p><strong>The compiled scans.</strong> Everything that runs per marker, window, permutation or evaluation of <code>delta</code> is C++ (<code>src/scan*.cpp</code>, <code>src/mgp.cpp</code>); R checks the input, whitens the traits, decomposes <code>A</code> and collects the results.</p>
 <ul><li>
-<strong>Why random and not fixed:</strong> a third covariance term (a litter, nurse or cage) breaks the single rotation, so it used to enter scans as fixed dummies. With whole-litter fostering, though, every nurse level is one full-sib family. The dummies then absorb the family means, which in the Atchley F5/F6 is 52% of the genotype variance, leaving a within-family test.</li>
+<strong>Products use Eigen, never the BLAS.</strong> On one core Eigen multiplies matrices about 15 times faster than the reference BLAS that R comes with on macOS (6 times on a Linux server). The eigendecompositions of <code>A</code> and of the environment scan stay in R’s <code><a href="https://rdrr.io/r/base/eigen.html" class="external-link">eigen()</a></code>: Eigen’s was at most twice as fast.</li>
 <li>
-<strong>Why not a dense whitening:</strong> a full whitening of the NP x NP covariance (one Cholesky per chromosome) was considered and dropped. It costs O((NP)^3) and O((NP)^2) memory: 460 MB at NP = 7572, and slow with R’s reference BLAS.</li>
+<strong>Threads:</strong> <code>cores</code> is the number of <code>std::thread</code>s of a scan. Each block of markers is computed alone and written to its own place, so the results are identical for any number. Inside forked processes (permutations, windows) the kernels get one thread. No R function is called from a thread.</li>
 <li>
-<strong>The method:</strong> the random terms are a low-rank matrix of width <code>P sum_r L_r</code>. The Woodbury identity keeps the rotation and corrects every quadratic form with one Cholesky factor of that width, so REML for <code>delta</code> stays cheap as well. <code>G</code>, <code>C_r</code> and <code>E</code> come from the null model and are held fixed for every marker; only <code>delta</code> is refitted.</li>
+<strong>Collinear markers:</strong> every term is first projected off <code>X</code> without weights. A marker with less than 1e-12 of its sum of squares left lies in the span of <code>X</code> and gets <code>NA</code>. The R version divided two rounding errors there and returned an arbitrary p-value.</li>
+<li>
+<strong><code>delta</code>:</strong> <code>minimise()</code> in <code>common.h</code> takes the same steps as R’s <code><a href="https://rdrr.io/r/stats/optimize.html" class="external-link">optimize()</a></code>, so the estimates agree to the tolerance of the search.</li>
+<li>
+<strong>Not compiled:</strong> <code><a href="reference/indri_locus_G.html">indri_locus_G()</a></code> (a few loci), <code><a href="reference/indri_gemma.html">indri_gemma()</a></code> (an external program) and the cross-validation of <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (LAPACK’s SVD).</li>
+</ul><p>The single-trait LMM is the same rotation with <code>P = 1</code>. In single-trait mode with <code>random</code>, <code>delta</code> is the multiplier of <code>E</code> (not <code>E / G</code>), so that <code>single_trait_variance = "fit"</code> means <code>delta = 1</code>.</p>
+<p><strong>Extra random effects in scans</strong> (0.9.0, <code>R/gwas-random.R</code>) use a low-rank update on top of the rotation, with variance components held fixed:</p>
+<ul><li>
+<strong>Rationale for random rather than fixed effects:</strong> a third covariance term (litter, nurse, or cage) breaks the single Kronecker rotation, so earlier scans entered it as fixed dummies. Under whole-litter cross-fostering, however, each nurse level coincides with a full-sib family, so dummies absorb family means (52% of genotype variance in Atchley F5/F6) and leave only within-family variation.</li>
+<li>
+<strong>Rationale against dense whitening:</strong> dense whitening of the <code>NP x NP</code> covariance (one Cholesky per chromosome) scales as <code>O((NP)^3)</code> time and <code>O((NP)^2)</code> memory (460 MB at <code>NP = 7572</code>), which is slow under R’s reference BLAS.</li>
+<li>
+<strong>Implementation:</strong> random terms form a low-rank matrix of width <code>P sum_r L_r</code>. Applying the Woodbury identity preserves the rotation and adjusts quadratic forms via one Cholesky factor of that width, keeping REML evaluation of <code>delta</code> inexpensive. Marker tests compute <code>F S^-1 F'</code> rather than factoring directly (<code>src/scan_random.h</code>), reducing per-term cost from <code>O(P^2 l^2)</code> to <code>O(P l^2)</code> for <code>l</code> levels. <code>G</code>, <code>C_r</code>, and <code>E</code> remain fixed at their null-model estimates while <code>delta</code> is refitted.</li>
 </ul><p><strong>Window variance-component scans</strong> (<code>R/gwas-local.R</code>, experimental) test a variance, not a fixed effect: the variance explained by local haplotype sharing in a window of markers, beyond the polygenic background, as in combined linkage-disequilibrium and linkage analysis (cLDLA; the Popgen48 <code>cldla</code> Nextflow pipeline runs it with blupf90+ or asreml, one trait and one full refit per window).</p>
 <ul><li>
-<strong>The model:</strong> <code>G (x) A + tau G (x) K_w + delta E (x) I</code>. The window term has the trait covariance shape of <code>G</code>, so every test has one parameter and the whitened traits stay independent: <code>V_c = diag(lambda d_c + delta) + tau d_c Lt Lt'</code>, with <code>K_w = L L'</code> low rank and <code>Lt = Q' L</code>. One <code>r x r</code> eigendecomposition per trait then makes each REML evaluation in <code>tau</code> cost <code>O(P r J^2)</code>. A free window covariance would add <code>P(P+1)/2</code> parameters per window; not tried.</li>
+<strong>The model:</strong> <code>G (x) A + tau G (x) K_w + delta E (x) I</code>. The window term has the trait covariance shape of <code>G</code>, so every test has one parameter and the whitened traits stay independent: <code>V_c = diag(lambda d_c + delta) + tau d_c Lt Lt'</code>, with <code>K_w = L L'</code> low rank and <code>Lt = Q' L</code>. One <code>r x r</code> tridiagonalisation per trait then makes each REML evaluation in <code>tau</code> cost <code>O(P r J^2)</code>, without eigenvectors. A free window covariance would add <code>P(P+1)/2</code> parameters per window; not tried.</li>
 <li>
 <strong>Parametrisation:</strong> the search is over the window variance relative to the residual one (<code>tau d / delta</code>, bounded), not over <code>tau</code>. With a trait whose polygenic variance is near zero, <code>delta</code> and <code>tau</code> both run off to infinity while their ratio stays finite; the first version bounded <code>tau</code> and lost the signal on such traits.</li>
 <li>
@@ -327,7 +348,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>
 <strong>Kernels:</strong> <code>"identical"</code> (a random effect of the distinct haplotypes of the window) and <code>"match"</code> (the proportion of matching alleles, weighted towards the middle; positive semi-definite by construction, rank at most window + 1). Neither is the IBD probability of cLDLA (Meuwissen and Goddard’s, computed by <code>cldla_snp</code>, a closed binary); such matrices enter through <code>windows</code> as loadings.</li>
 <li>
-<strong>Extra random effects:</strong> with a nurse or litter term the null covariance <code>V0 = D + W W'</code> couples the whitened traits, so the window update is applied by a second Woodbury step on <code>V0</code>, through the Cholesky factor of the null fit of <code>gwas-random.R</code>; <code>M = Lw' V0^-1 Lw</code> (<code>Pr x Pr</code>) is decomposed once per window. Fixed background only. Checked against a dense REML with the nurse term in <code>test-gwas-local.R</code>.</li>
+<strong>Extra random effects:</strong> with a nurse or litter term the null covariance <code>V0 = D + W W'</code> couples the whitened traits, so the window update is applied by a second Woodbury step on <code>V0</code>, through the null fit of <code>src/scan_random.h</code>; <code>M = Lw' V0^-1 Lw</code> (<code>Pr x Pr</code>) is reduced once per window. Fixed background only. Checked against a dense REML with the nurse term in <code>test-gwas-local.R</code>.</li>
 <li>
 <strong>Tests:</strong> a restricted LRT referred to the 50:50 mixture of 0 and chi-square(1), with <code>delta</code> held (<code>"fixed"</code>) or refitted (<code>"refit"</code>, which for one trait is cLDLA’s full refit); and a variance-component score test with Liu, Tang and Zhang’s (2009) moment matching.</li>
 </ul><p>The limmbo parity tests pass LIMIX’s fitted <code>delta</code> (<code>log_delta.csv</code>): LIMIX grid-searches it (refined for the multi-trait test, not for the single-trait one), indri fits it by REML. They check the scan, not the optimiser; <code>test-gwas-dense.R</code> checks indri’s <code>delta</code> against dense REML. LIMIX stays out of user documentation.</p>
@@ -360,7 +381,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </td>
 </tr><tr><td><code>weights</code></td>
 <td><code>"none"</code></td>
-<td>inverse-variance was a wash</td>
+<td>inverse-variance weighting showed no advantage over equal weights</td>
 </tr><tr><td><code>assembly</code></td>
 <td><code>"ls"</code></td>
 <td>guarantees a PSD <code>G</code>; no measured alternative is better on every metric</td>
@@ -842,7 +863,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 </div>
 <div class="section level3">
 <h3 id="weights">Weights<a class="anchor" aria-label="anchor" href="#weights"></a></h3>
-<p>12 traits, seed 1: inverse-variance (median error 0.0894, q90 0.209) vs equal weights (0.0866, 0.213), a wash; equal weights stay the default.</p>
+<p>12 traits, seed 1: inverse-variance (median error 0.0894, q90 0.209) versus equal weights (0.0866, 0.213) performed comparably; equal weights remain the default.</p>
 </div>
 <div class="section level3">
 <h3 id="shared-eigendecomposition-of-a-eigen_a_timingr">Shared eigendecomposition of A (<code>eigen_A_timing.R</code>)<a class="anchor" aria-label="anchor" href="#shared-eigendecomposition-of-a-eigen_a_timingr"></a></h3>
@@ -976,7 +997,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>0.0116 / 0.0013 / 0.0001</td>
 <td>0.99</td>
 </tr></tbody></table><ul><li>
-<strong>Shrinking E buys nothing.</strong> At 30 traits both are calibrated; at 100 traits and 300 individuals both are very conservative (1% of the nominal rate at 1e-2) while the truth is calibrated, so the loss is in <code>G</code>, which is noise-dominated at that size (below).</li>
+<strong>Shrinking <code>E</code> does not resolve conservatism at high <code>K / N</code>.</strong> At 30 traits both are calibrated; at 100 traits and 300 individuals both are very conservative (1% of the nominal rate at <code>1e-2</code>) while the true <code>G</code> and <code>E</code> are calibrated, indicating that the conservatism stems from estimation noise in <code>G</code> (below).</li>
 <li>Power with the LKJ <code>G</code>: the joint test still leads in every pattern, by less for a single trait (30 traits, h = 0.25%: 0.87 against 0.675; 100 traits, h = 0.1%: 0.66 against 0.38), and keeps its power at 100 traits despite being conservative there. <code>h</code> is a share of <code>trace(G + E)</code>, so the same <code>h</code> is a larger effect per trait at more traits: compare tests within a column, not across trait counts.</li>
 </ul><p><strong>Shrinking the assembled genetic correlations</strong> (<code>shrinkage_G.R</code>, sommer, N = 300; Ledoit-Wolf intensity from the per-entry variance of <code>corrG_draws</code>; scores against the true genetic correlations):</p>
 <table class="table"><colgroup><col width="12%"><col width="12%"><col width="12%"><col width="12%"><col width="12%"><col width="12%"><col width="12%"><col width="12%"></colgroup><thead><tr><th>G, K</th>
@@ -1047,10 +1068,80 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <ul><li>
 <strong>With a strong genetic structure, shrinkage only hurts.</strong> The intensity from the draws is too large there (the REML bands are conservative, 0.96-0.98 coverage), and the strongest correlations are pulled in by a factor of 3.</li>
 <li>
-<strong>With a weak structure the estimate is mostly noise.</strong> The relative error of the unshrunk <code>corrG</code> exceeds 1, and it <em>overstates</em> integration 2.2x (35 traits) to 3.9x (100 traits): the opposite of the strong-<code>G</code> case above (“Integration”, 0.75-0.85). The intensity goes to 1 for every target, so “shrinkage” is replacement, and the phenotypic correlations beat the assembled <code>G</code> on median and Frobenius error. That is a statement about these data sizes, not a reason to report <code>P</code>.</li>
+<strong>With a weak structure the estimate is mostly noise.</strong> The relative error of the unshrunk <code>corrG</code> exceeds 1, and it <em>overstates</em> integration 2.2x (35 traits) to 3.9x (100 traits): the opposite of the strong-<code>G</code> case above (“Integration”, 0.75-0.85). The intensity goes to 1 for every target, so “shrinkage” is replacement, and the phenotypic correlations beat the assembled <code>G</code> on median and Frobenius error at these sample sizes (though <code>P</code> remains a different estimand).</li>
 <li>
 <strong>No shrinkage option for now.</strong> A useful one would need an intensity that is not overconservative for strong structure, and a check of what it does to the association tests at K close to N.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="the-compiled-scans-measured-2026-12-30">The compiled scans (measured 2026-12-30)<a class="anchor" aria-label="anchor" href="#the-compiled-scans-measured-2026-12-30"></a></h3>
+<p>Seconds on an Apple M1 Pro, one thread, R’s reference BLAS. Each row is one simulated data set and one run, with several processes running at once, so read the ratios as approximate.</p>
+<table class="table"><thead><tr><th>scan</th>
+<th>R version</th>
+<th>compiled</th>
+</tr></thead><tbody><tr><td>multi-trait, 100 traits</td>
+<td>5.4</td>
+<td>0.29</td>
+</tr><tr><td>single-trait, 100 traits</td>
+<td>5.2</td>
+<td>0.30</td>
+</tr><tr><td>dominance, 20 traits</td>
+<td>3.2</td>
+<td>0.23</td>
+</tr><tr><td>
+<code>gxe</code>, 20 traits</td>
+<td>1.2</td>
+<td>0.07</td>
+</tr><tr><td>permutations, 20 traits</td>
+<td>16.1</td>
+<td>1.2</td>
+</tr><tr><td>
+<code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit, 4 traits</td>
+<td>13.9</td>
+<td>4.8</td>
+</tr><tr><td>haplotypes, 10 traits</td>
+<td>2.0</td>
+<td>0.17</td>
+</tr><tr><td>nurse term, 10 traits</td>
+<td>12.0</td>
+<td>0.66</td>
+</tr><tr><td>nurse term, single-trait</td>
+<td>7.2</td>
+<td>0.25</td>
+</tr><tr><td>
+<code><a href="reference/indri_gls.html">indri_gls()</a></code>, 10 traits</td>
+<td>9.9</td>
+<td>0.69</td>
+</tr><tr><td>windows, LRT</td>
+<td>6.5</td>
+<td>0.51</td>
+</tr><tr><td>windows, LRT with <code>"refit"</code>
+</td>
+<td>23.5</td>
+<td>1.1</td>
+</tr><tr><td>windows, score test</td>
+<td>5.6</td>
+<td>0.49</td>
+</tr></tbody></table><ul><li>p-values differ from the R version’s by less than 1e-5 in log10 in all of them. The differences come from the search for <code>delta</code>.</li>
+<li>
+<code><a href="reference/indri_mgp.html">indri_mgp()</a></code> with 500 individuals, 1000 loci and 50 traits: 100 permutations take about 0.6 s instead of 10. The cross-validation did not change.</li>
+<li>Mapping eQTLs for two groups of 100 traits, 10,000 SNPs, <code><a href="reference/fit_G.html">fit_G()</a></code> included:</li>
+</ul><table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>N</th>
+<th>scan, R</th>
+<th>scan, compiled</th>
+<th>both groups, R</th>
+<th>both groups, compiled</th>
+</tr></thead><tbody><tr><td>1000</td>
+<td>23</td>
+<td>1.3</td>
+<td>59</td>
+<td>16</td>
+</tr><tr><td>2000</td>
+<td>66</td>
+<td>4</td>
+<td>155</td>
+<td>32</td>
+</tr></tbody></table><p>The fits now take most of the time. The type I error at 0.01 is 0.0064 to 0.0067, the same as before. - Threads, N = 2000, 100 traits, 10,000 SNPs: 3.2, 1.9, 1.2 and 1.1 s with 1, 2, 4 and 8.</p>
+</div>
 <div class="section level3">
 <h3 id="genotype-by-environment-tests-gwas_gxe_calibrationr-2026-11-09">Genotype-by-environment tests (<code>gwas_gxe_calibration.R</code>, 2026-11-09)<a class="anchor" aria-label="anchor" href="#genotype-by-environment-tests-gwas_gxe_calibrationr-2026-11-09"></a></h3>
 <p>Null SNPs, sex as the environment (<code>gxe = "sex"</code>), LKJ <code>G</code>, N = 500, 20 replicates, <code><a href="reference/fit_G.html">fit_G()</a></code> with sommer on each scenario’s phenotypes; the scan’s covariance has no background GxE. Interaction test (<code>pvalues_gxe</code>):</p>
@@ -1084,7 +1175,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td><strong>1.147 / 0.00029</strong></td>
 </tr></tbody></table><ul><li>Without background GxE the interaction tests are calibrated, and a residual variance that differs between the sexes does no harm here (balanced sexes, genotypes independent of sex).</li>
 <li>
-<strong>Unmodelled polygenic GxE inflates the interaction test</strong> (lambda ~1.15, 3-6x the nominal rate at 1e-4), and the joint test less (lambda 1.06-1.08). The polygenic GxE is in the residual of the interaction: SNPs that track relatedness pick it up, the classic GxE-GWAS problem.</li>
+<strong>Unmodelled polygenic G×E inflates the interaction test</strong> (<code>lambda</code> ~1.15, 3-6x nominal at <code>1e-4</code>), and inflates the joint test to a lesser degree (<code>lambda</code> 1.06-1.08), because markers tagging relatedness absorb residual background G×E variance.</li>
 </ul><p><strong>With the environment-specific background</strong> (<code><a href="reference/fit_G_env.html">fit_G_env()</a></code> on each scenario’s phenotypes, then <code>indri_gwas(fit = fit_env, gxe = "sex")</code>; same replicates):</p>
 <table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>background</th>
 <th>P</th>
@@ -1305,7 +1396,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>29</td>
 <td>20</td>
 <td>24 / 32 (15 / 16)</td>
-</tr></tbody></table><p>The window LRT’s -log10 p correlates 0.97 with the founder scan’s along the genome: with six founders the variance-component test and the 5-df fixed test say the same thing. Null traits drawn from the fitted model (<code>G</code> on the genome-wide kinship, nurse, <code>E</code>; no QTL), four draws:</p>
+</tr></tbody></table><p>The window LRT’s <code>-log10 p</code> correlates at 0.97 with the founder scan’s along the genome: with six founders, the variance-component test and the 5-df fixed test produce closely aligned results. Null traits drawn from the fitted model (<code>G</code> on the genome-wide kinship, nurse, <code>E</code>; no QTL), four draws:</p>
 <table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>kinship in the scan</th>
 <th>test</th>
 <th>rate 0.05</th>
@@ -1399,7 +1490,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>0.54</td>
 <td>0.25 / -0.01</td>
 <td>0.998</td>
-</tr></tbody></table><ul><li>Dimension 1 is general size (every trait positive, body weight largest). Its <code>b</code> does not move with the components; its <code>a</code> does (correlation 0.41-1 with the 80-component one). Past 80-160 components <code>r2</code> keeps rising while <code>r2_cv</code> falls: the overfitting the paper’s Appendix B warns about. Leave-one-out <code>r2</code> at 80: 0.32 / 0.16 / 0.05 / 0.10 for dimensions 1-4.</li>
+</tr></tbody></table><ul><li>Dimension 1 is general size (every trait positive, body weight largest). Its <code>b</code> vector remains stable across component counts; its <code>a</code> vector varies (correlation 0.41-1 with the 80-component one). Past 80-160 components <code>r2</code> continues rising while <code>r2_cv</code> declines, reflecting the overfitting described in the paper’s Appendix B. Leave-one-out <code>r2</code> at 80: 0.32 / 0.16 / 0.05 / 0.10 for dimensions 1-4.</li>
 <li>Approaches i and iv found the same first two <code>b</code> (cosines &gt;= 0.99); iii departed most (0.91), as the paper found.</li>
 <li>GLS on <code>lgsm_A</code> lowered dimension 1’s fraction to 0.56 (<code>A + I</code>: 0.60) and kept the directions (cosines &gt;= 0.97).</li>
 </ul><p><strong>The permutation test.</strong> The paper compares the <code>k</code>-th singular value with the <code>k</code>-th of permuted data. Simulated with one real dimension and noise beyond (600 individuals, 100 markers, 6 traits, 100 replicates, 199 permutations), dimension 2 had p &lt;= 0.05 in 21% of replicates and dimension 3 in 9%; removing the earlier dimensions’ trait directions before permuting (the sequential test, the only one <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> offers) gave 3% and 0%. On the F3 weights every dimension was significant by both tests and within families (p &lt;= 3e-4 with 9999 permutations).</p>
@@ -1409,7 +1500,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <div class="section level2">
 <h2 id="open">Open<a class="anchor" aria-label="anchor" href="#open"></a></h2>
 <ol style="list-style-type: decimal"><li><p><strong>Missing data across the assembly.</strong> Every engine handles gaps within a block (the REML engines agree exactly on gapped data); still unmeasured: coverage and accuracy of the assembled G when traits have unequal gaps, and stanimal’s imputation against REML on the same gapped data. A trait with many gaps is weakly estimated in every block it enters, and pair coverage does not see it.</p></li>
-<li><p><strong>The stanimal <code>lkj_prior</code> default on thin data.</strong> LKJ 1 won on the simulations and lost on ratones (above); a data-size rule may be needed.</p></li>
+<li><p><strong>The <code>stanimal</code> <code>lkj_prior</code> default on small samples.</strong> LKJ(1) outperformed LKJ(2) in simulations but exhibited poor mixing on the <code>ratones</code> dataset (above); a sample-size-dependent rule may be warranted.</p></li>
 <li><p><strong>Large-N overhead.</strong> With the decomposition shared, about 12 s per block remains at N = 4000, probably CmdStan reading the N x N <code>Q</code> as JSON per block. Measure before optimising.</p></li>
 <li><p><strong>The multi-trait test at K close to N</strong> (100 traits, N = 300) is very conservative with indri’s <code>G</code> (1% of the nominal rate at 1e-2): the assembled <code>G</code> is noise-dominated there. Try a regularised <code>G</code> in the scan (shrunk towards the phenotypic correlations, or a factor <code>G</code>) and score calibration and power; and record when <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code> should be trusted (per-entry draw variance against the spread of the estimate).</p></li>
 <li><p><strong>Shrinkage intensity.</strong> The Ledoit-Wolf intensity from the REML draws overshrinks a strong <code>G</code>; a cross-validated or bootstrap intensity, or stanimal’s posterior draws, may do better. Bending (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.</p></li>
@@ -1441,7 +1532,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li>
 <strong>Write stdout and data streams separately</strong>: anything a remote command prints corrupts a <code>ssh host 'tar cf - ...' | tar xf -</code> transfer. Batch transfers into one connection; many connections can trip SSH rate limits.</li>
 <li>
-<strong>Results</strong>: the summary tables listed in <code>.gitignore</code> are tracked, everything else under <code>results/</code> is ignored. On a remote checkout, copy them back and commit locally, then discard the remote copies before the next fast-forward. A rename step must check its source exists, or a failed run passes off an old file as new.</li>
+<strong>Results</strong>: summary tables listed in <code>.gitignore</code> are tracked; all other files under <code>results/</code> are ignored. After remote runs, copy summary tables back and commit locally, then discard remote copies before the next fast-forward. Rename steps should verify that source files exist so a failed run cannot silently retain a stale output file.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="conventions">Conventions<a class="anchor" aria-label="anchor" href="#conventions"></a></h2>

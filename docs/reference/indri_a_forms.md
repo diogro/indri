@@ -1,10 +1,11 @@
-# Relationship matrices in the forms the engines want
+# Relationship matrices formatted for the fitting engines
 
-The engines do not agree on how the relationship matrix arrives: a
-Bayesian model takes it dense or as its eigendecomposition, sommer takes
-its inverse marked as such, and ASReml takes a sparse three-column
-inverse. Build the forms once per run so that a loop over many trait
-subsets pays for each one only once.
+Each engine expects the relationship matrix in a specific
+representation: `stanimal` and the built-in `"reml"` engine accept a
+dense matrix or its eigendecomposition, `sommer` requires its dense
+inverse with matching attributes, and ASReml requires a sparse
+three-column inverse. Constructing these forms once per run avoids
+repeating matrix inversions or decompositions across trait subsets.
 
 ## Usage
 
@@ -20,15 +21,31 @@ indri_a_forms(A, need = c("dense", "inverse", "sparse_inverse", "eigen"))
 
 - need:
 
-  Which forms to build. `"dense"` is always returned.
+  Character vector specifying which representations to compute.
+  `"dense"` is always returned.
 
 ## Value
 
-A list with some of `dense`, `inverse`, `sparse_inverse` and `eigen`.
-`eigen` is `list(Q, lambda)`, the eigenvectors and eigenvalues of `A` in
-ascending order, as `stanimal::lmm_animal(eigen_A = )` takes them (and
-in the order stanimal would compute them itself, so a block fitted with
-it is identical to one fitted without).
+A list containing any requested entries among `dense`, `inverse`,
+`sparse_inverse`, and `eigen`. `eigen` is `list(Q, lambda)`, giving the
+eigenvectors and eigenvalues of `A` in ascending order as expected by
+`stanimal::lmm_animal(eigen_A = )`, producing identical block fits to
+passing `A` directly.
+
+## Saved decompositions
+
+Because eigendecomposition dominates runtime when `N` is in the
+thousands, `indri` caches up to five decompositions for the duration of
+the R session and reuses them across
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md),
+[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
+and related functions whenever `A` has identical values in the same
+order. Cached results are numerically identical to fresh decompositions.
+Each cached entry occupies `16 N^2` bytes (64 MB for 2000 individuals),
+with a total default limit of 1024 MB, so matrices larger than roughly
+8000 individuals are not stored. Set
+`options(indri.eigen_cache = <megabytes>)` to adjust this limit; `0`
+disables caching and clears saved entries on the next decomposition.
 
 ## Examples
 

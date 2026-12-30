@@ -2,7 +2,8 @@
 
 ## Estimating G
 
-Split the traits into overlapping subsets, fit each, reassemble.
+Subset-based estimation of G, environment-specific covariance, and
+locus-implied covariance.
 
 - [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) :
   Estimate the additive genetic covariance matrix
@@ -41,7 +42,8 @@ Split the traits into overlapping subsets, fit each, reassemble.
 
 ## Genotype-phenotype maps
 
-The association of all markers with all traits, by dimension.
+Singular value decomposition of marker-trait associations across
+dimensions.
 
 - [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
   : Multivariate genotype-phenotype mapping
@@ -50,16 +52,16 @@ The association of all markers with all traits, by dimension.
 
 ## Building blocks
 
-The steps fit_G() runs, for custom pipelines.
+Lower-level components used by fit_G(), exposed for custom workflows.
 
 - [`indri_subsets()`](https://diogro.github.io/indri/reference/indri_subsets.md)
   : Trait subsets for the block estimator
 - [`indri_a_forms()`](https://diogro.github.io/indri/reference/indri_a_forms.md)
-  : Relationship matrices in the forms the engines want
+  : Relationship matrices formatted for the fitting engines
 - [`indri_inflate()`](https://diogro.github.io/indri/reference/indri_inflate.md)
   : Place a subset covariance matrix into the full trait space
 - [`indri_assemble()`](https://diogro.github.io/indri/reference/indri_assemble.md)
-  : Average the subset estimates into one matrix
+  : Average subset estimates into a single matrix
 - [`indri_assemble_draws()`](https://diogro.github.io/indri/reference/indri_assemble_draws.md)
   : Assemble block draws into one array
 - [`indri_project_psd()`](https://diogro.github.io/indri/reference/indri_project_psd.md)

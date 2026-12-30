@@ -5,17 +5,19 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Multivariate genotype-phenotype mapping — indri_mgp"><meta name="description" content="Finds pairs of latent variables, a combination of genotype scores Za
-and a combination of traits Yb, with maximal association, by a singular
-value decomposition of a markers-by-traits association matrix
-(Mitteroecker, Cheverud and Pavlicev 2016). Instead of one test per SNP
-and trait, the genotype-phenotype map is summarised by a few dimensions,
-each of which can be tested as a whole by permutation."><meta property="og:description" content="Finds pairs of latent variables, a combination of genotype scores Za
-and a combination of traits Yb, with maximal association, by a singular
-value decomposition of a markers-by-traits association matrix
-(Mitteroecker, Cheverud and Pavlicev 2016). Instead of one test per SNP
-and trait, the genotype-phenotype map is summarised by a few dimensions,
-each of which can be tested as a whole by permutation."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Multivariate genotype-phenotype mapping — indri_mgp"><meta name="description" content="Extracts orthogonal pairs of latent variables (a linear combination of
+genotype scores Za and a linear combination of traits Yb) maximising
+their association via a singular value decomposition (SVD) of a
+marker-by-trait association matrix (Mitteroecker, Cheverud and Pavlicev
+2016). Rather than testing each SNP and trait individually, this summarises
+the genotype-phenotype map in a small number of dimensions that can each be
+tested sequentially by permutation."><meta property="og:description" content="Extracts orthogonal pairs of latent variables (a linear combination of
+genotype scores Za and a linear combination of traits Yb) maximising
+their association via a singular value decomposition (SVD) of a
+marker-by-trait association matrix (Mitteroecker, Cheverud and Pavlicev
+2016). Rather than testing each SNP and trait individually, this summarises
+the genotype-phenotype map in a small number of dimensions that can each be
+tested sequentially by permutation."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -23,7 +25,7 @@ each of which can be tested as a whole by permutation."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,12 +72,13 @@ each of which can be tested as a whole by permutation."><meta property="og:image
     </div>
 
     <div class="ref-description section level2">
-    <p>Finds pairs of latent variables, a combination of genotype scores <code>Za</code>
-and a combination of traits <code>Yb</code>, with maximal association, by a singular
-value decomposition of a markers-by-traits association matrix
-(Mitteroecker, Cheverud and Pavlicev 2016). Instead of one test per SNP
-and trait, the genotype-phenotype map is summarised by a few dimensions,
-each of which can be tested as a whole by permutation.</p>
+    <p>Extracts orthogonal pairs of latent variables (a linear combination of
+genotype scores <code>Za</code> and a linear combination of traits <code>Yb</code>) maximising
+their association via a singular value decomposition (SVD) of a
+marker-by-trait association matrix (Mitteroecker, Cheverud and Pavlicev
+2016). Rather than testing each SNP and trait individually, this summarises
+the genotype-phenotype map in a small number of dimensions that can each be
+tested sequentially by permutation.</p>
     </div>
 
     <div class="section level2">
@@ -106,211 +109,202 @@ each of which can be tested as a whole by permutation.</p>
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Numeric matrix, individuals by traits, with no missing values.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.</p></dd>
 
 
 <dt id="arg-genotypes">genotypes<a class="anchor" aria-label="anchor" href="#arg-genotypes"></a></dt>
-<dd><p>Numeric matrix, individuals by SNPs (0/1/2 dosages, or
-any numeric scores, such as founder probabilities or imputed loci).
-Missing values are replaced by the column mean; columns with no
-variation left after <code>X</code> get <code>NA</code> coefficients.</p></dd>
+<dd><p>Numeric matrix of genotype scores with individuals in rows
+and markers in columns (0/1/2 dosages, founder probabilities, or imputed
+values). Missing entries are imputed with the column mean; columns with no
+residual variance after <code>X</code> receive <code>NA</code> coefficients.</p></dd>
 
 
 <dt id="arg-x">X<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>Covariates partialled out of both <code>Y</code> and the genotype scores,
-with full column rank and able to represent a constant, as for
-<code><a href="fit_G.html">fit_G()</a></code>; defaults to an intercept. The coefficients are then
-conditional on them.</p></dd>
+<dd><p>Full-rank covariate design matrix able to represent a constant, as
+in <code><a href="fit_G.html">fit_G()</a></code>, partialled out of both <code>Y</code> and <code>genotypes</code>; defaults to an
+intercept.</p></dd>
 
 
 <dt id="arg-a">A<a class="anchor" aria-label="anchor" href="#arg-a"></a></dt>
-<dd><p>Optional relationship matrix of the individuals, for the
-generalised least-squares variant; see the Relatedness section. Must be
-positive definite.</p></dd>
+<dd><p>Optional positive-definite relationship matrix for the GLS variant;
+see the Relatedness section.</p></dd>
 
 
 <dt id="arg-approach">approach<a class="anchor" aria-label="anchor" href="#arg-approach"></a></dt>
-<dd><p>Which association to maximise; see the Approaches
-section. <code>"variance"</code> (the default) is the one the paper used.</p></dd>
+<dd><p>Criterion to maximise; see the Approaches section. Defaults
+to <code>"variance"</code> (reduced-rank regression).</p></dd>
 
 
 <dt id="arg-dominance">dominance<a class="anchor" aria-label="anchor" href="#arg-dominance"></a></dt>
-<dd><p>If <code>TRUE</code>, each SNP also enters as a heterozygote
-indicator (1 for genotype 1, 0 for both homozygotes), and the
-coefficients are split into additive (<code>a</code>) and dominance (<code>d</code>) parts.
-Needs genotypes coded 0, 1 and 2.</p></dd>
+<dd><p>Logical; if <code>TRUE</code>, adds a heterozygote indicator (1 for
+genotype 1, 0 for homozygotes) for each SNP and returns separate additive
+(<code>a</code>) and dominance (<code>d</code>) coefficients. Requires 0/1/2 coding.</p></dd>
 
 
 <dt id="arg-n-components">n_components<a class="anchor" aria-label="anchor" href="#arg-n-components"></a></dt>
-<dd><p>Optional number of principal components of the
-genotype scores kept in <code>(Z'Z)^-1</code> and <code>(Z'Z)^-1/2</code>.</p></dd>
+<dd><p>Optional number of genotype principal components
+retained in <code>(Z'Z)^-1</code> and <code>(Z'Z)^-1/2</code>.</p></dd>
 
 
 <dt id="arg-ridge">ridge<a class="anchor" aria-label="anchor" href="#arg-ridge"></a></dt>
-<dd><p>Optional ridge constant <code>gamma &gt;= 0</code> added to the
-eigenvalues of <code>Z'Z</code>.</p></dd>
+<dd><p>Optional ridge penalty <code>gamma &gt;= 0</code> added to the eigenvalues of
+<code>Z'Z</code>.</p></dd>
 
 
 <dt id="arg-n-components-y">n_components_Y<a class="anchor" aria-label="anchor" href="#arg-n-components-y"></a></dt>
-<dd><p>Optional number of principal components of <code>Y</code> kept
-in <code>(Y'Y)^-1/2</code>, for <code>approach = "heritability"</code>.</p></dd>
+<dd><p>Optional number of trait principal components retained
+in <code>(Y'Y)^-1/2</code> for <code>approach = "heritability"</code>.</p></dd>
 
 
 <dt id="arg-n-dim">n_dim<a class="anchor" aria-label="anchor" href="#arg-n-dim"></a></dt>
-<dd><p>Number of dimensions returned; all of them by default.
-<code>fraction</code> always refers to all of them.</p></dd>
+<dd><p>Number of dimensions to return (all by default). <code>fraction</code> is
+always normalised over all dimensions.</p></dd>
 
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
-<dd><p>If <code>TRUE</code>, each trait is divided by its residual standard
-deviation after <code>X</code> before the analysis. <code>b</code>, the scores and the
-quantities in <code>dims</code> then refer to the standardised traits;
-<code>G_markers</code> is returned in the units of <code>Y</code> either way.</p></dd>
+<dd><p>Logical; if <code>TRUE</code>, standardises each trait by its residual
+standard deviation after <code>X</code>. <code>b</code>, scores, and summaries in <code>dims</code> reflect
+the standardised scale, while <code>G_markers</code> is always returned in the units
+of <code>Y</code>.</p></dd>
 
 
 <dt id="arg-n-permutations">n_permutations<a class="anchor" aria-label="anchor" href="#arg-n-permutations"></a></dt>
-<dd><p>Number of permutations for the test of each
-dimension (<code>0</code>, the default, for none).</p></dd>
+<dd><p>Number of permutations for sequential dimension tests
+(<code>0</code> by default).</p></dd>
 
 
 <dt id="arg-strata">strata<a class="anchor" aria-label="anchor" href="#arg-strata"></a></dt>
-<dd><p>Optional factor (one value per individual) within whose
-levels the permutations are restricted.</p></dd>
+<dd><p>Optional factor aligned with rows of <code>Y</code> restricting
+permutations within levels.</p></dd>
 
 
 <dt id="arg-cv">cv<a class="anchor" aria-label="anchor" href="#arg-cv"></a></dt>
-<dd><p><code>NULL</code> (no cross-validation), a number of folds, or <code>"loo"</code> for
-leave-one-out.</p></dd>
+<dd><p>Cross-validation scheme: <code>NULL</code> (none), integer number of folds,
+or <code>"loo"</code> for leave-one-out.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>Optional seed for the permutations and folds; the caller's
-random stream is restored afterwards.</p></dd>
+<dd><p>Optional seed for permutations and cross-validation folds; the
+caller's random state is restored afterwards.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
-<dd><p>Number of processes for permutations and folds (forked; one
-on Windows).</p></dd>
+<dd><p>Number of forked processes used for permutations and
+cross-validation (forced to 1 on Windows).</p></dd>
 
 
 <dt id="arg-snp-info">snp_info<a class="anchor" aria-label="anchor" href="#arg-snp-info"></a></dt>
-<dd><p>Optional data frame with one row per column of
-<code>genotypes</code> (for example <code>snp</code>, <code>chrom</code>, <code>pos</code>), carried into the result
-and used by <code>plot(type = "genetic")</code>.</p></dd>
+<dd><p>Optional data frame with one row per column of <code>genotypes</code>
+(for example <code>snp</code>, <code>chrom</code>, <code>pos</code>), carried into the output and used by
+<code>plot(type = "genetic")</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>indri_mgp</code>:</p><ul><li><p><code>dims</code>: one row per dimension, with <code>singular_value</code>, the approach's
-quantity (<code>effect</code>, <code>genetic_variance</code>, <code>heritability</code> or
-<code>covariance</code>), <code>fraction</code> (<code>lambda^2</code> over the sum over all
-dimensions, as in the paper's scree plots), <code>phenotypic_variance</code>
-(<code>Var(Yb)</code>), <code>r2</code> (<code>Cor(Za, Yb)^2</code>, the share of <code>Var(Yb)</code> the
-genetic latent variable explains), and with the options <code>p_value</code> and
-<code>r2_cv</code>;</p></li>
-<li><p><code>b</code>: traits by dimensions, the phenotypic coefficients;</p></li>
-<li><p><code>a</code>, <code>d</code>: SNPs by dimensions, the genetic (additive, and dominance)
-coefficients, in units of the phenotypic latent variable per unit of
-the genotype score;</p></li>
-<li><p><code>scores_genetic</code>, <code>scores_phenotypic</code>: individuals by dimensions,
-<code>Za</code> and <code>Yb</code> on the residualised (and whitened) scale;</p></li>
-<li><p><code>G_markers</code>: for <code>"variance"</code>, the marker-implied genetic covariance
-of the traits, in the units of <code>Y</code>;</p></li>
-<li><p><code>n_components</code>, <code>component_variance</code> (the share of the variation in
-the genotype scores the retained components hold), <code>ridge</code>, <code>df</code>,
-<code>y_sd</code> (with <code>scale</code>), <code>permuted_values</code> (with permutations: the
-permuted statistic, permutations by dimensions),
-<code>snp_info</code>, <code>approach</code>, <code>dominance</code>, <code>traits</code>, <code>n_individuals</code>,
-<code>call</code>.</p></li>
-</ul><p>The signs of a dimension are arbitrary; each is set so that the
-largest phenotypic coefficient is positive.</p>
+    <p>An object of class <code>indri_mgp</code> containing:</p><ul><li><p><code>dims</code>: data frame with one row per dimension, holding <code>singular_value</code>,
+the approach-specific criterion (<code>effect</code>, <code>genetic_variance</code>,
+<code>heritability</code>, or <code>covariance</code>), <code>fraction</code> (<code>lambda^2</code> divided by the
+sum over all dimensions), <code>phenotypic_variance</code> (<code>Var(Yb)</code>), <code>r2</code>
+(<code>Cor(Za, Yb)^2</code>), and (when requested) <code>p_value</code> and <code>r2_cv</code>;</p></li>
+<li><p><code>b</code>: traits-by-dimensions matrix of phenotypic coefficients;</p></li>
+<li><p><code>a</code>, <code>d</code>: SNPs-by-dimensions matrices of additive (and dominance)
+coefficients in units of the phenotypic latent variable per unit of
+genotype score;</p></li>
+<li><p><code>scores_genetic</code>, <code>scores_phenotypic</code>: individuals-by-dimensions
+matrices of <code>Za</code> and <code>Yb</code> on the residualised (and whitened) scale;</p></li>
+<li><p><code>G_markers</code>: under <code>"variance"</code>, the marker-implied genetic covariance
+matrix in the units of <code>Y</code>;</p></li>
+<li><p><code>n_components</code>, <code>component_variance</code> (proportion of genotype variation
+captured by retained components), <code>ridge</code>, <code>df</code>, <code>y_sd</code> (when <code>scale = TRUE</code>), <code>permuted_values</code> (permutations-by-dimensions matrix of test
+statistics), <code>snp_info</code>, <code>approach</code>, <code>dominance</code>, <code>traits</code>,
+<code>n_individuals</code>, and <code>call</code>.</p></li>
+</ul><p>Dimension signs are arbitrary and oriented so the largest-magnitude
+phenotypic coefficient in each dimension is positive.</p>
     </div>
     <div class="section level2">
     <h2 id="approaches">Approaches<a class="anchor" aria-label="anchor" href="#approaches"></a></h2>
 
 
-<p>With <code>Z</code> the genotype scores (additive 0/1/2 dosages, and with
-<code>dominance = TRUE</code> also heterozygote indicators) and <code>Y</code> the traits, both
-with the covariates in <code>X</code> partialled out, each approach maximises one
-measure of association between <code>Za</code> and <code>Yb</code>, through the singular value
-decomposition <code>U Lambda V'</code> of its matrix:</p><table class="table table"><tr><td><code>approach</code></td><td>maximises</td><td>matrix</td><td><code>a</code>, <code>b</code></td><td>quantity</td></tr><tr><td><code>"effect"</code> (i)</td><td>slope <code>Cov(Za, Yb) / Var(Za)</code></td><td><code>(Z'Z)^-1 Z'Y</code></td><td><code>u</code>, <code>v</code></td><td><code>lambda</code></td></tr><tr><td><code>"variance"</code> (ii)</td><td><code>Cov(Za, Yb)^2 / Var(Za)</code></td><td><code>(Z'Z)^-1/2 Z'Y</code></td><td><code>(Z'Z)^-1/2 u</code>, <code>v</code></td><td><code>lambda^2 / df</code></td></tr><tr><td><code>"heritability"</code> (iii)</td><td><code>Cor(Za, Yb)^2</code></td><td><code>(Z'Z)^-1/2 Z'Y (Y'Y)^-1/2</code></td><td><code>(Z'Z)^-1/2 u</code>, <code>(Y'Y)^-1/2 v</code></td><td><code>lambda^2</code></td></tr><tr><td><code>"covariance"</code> (iv)</td><td><code>Cov(Za, Yb)</code></td><td><code>Z'Y</code></td><td><code>u</code>, <code>v</code></td><td><code>lambda / df</code></td></tr></table><p><code>df</code> is the number of individuals minus the columns of <code>X</code> (<code>n - 1</code> in
-the paper, whose only covariate is the mean). Each later dimension is the
-next singular pair. <code>"variance"</code> is reduced-rank regression; its quantity
-is the genetic variance of <code>Yb</code> (additive, or additive plus dominance
-with <code>dominance = TRUE</code>), and its dimensions decompose the marker-implied
-genetic covariance <code>G_markers = Y'Z(Z'Z)^-1 Z'Y / df</code> (the paper's
-Eq. B2). <code>"heritability"</code> is canonical correlation analysis and
-<code>"covariance"</code> partial least squares.</p>
-<p><code>"effect"</code>, <code>"variance"</code> and <code>"covariance"</code> constrain <code>b</code> to unit length,
-so they need traits on commensurate scales: use <code>scale = TRUE</code> for traits
-in different units (the paper standardised its traits). <code>"heritability"</code>
-is invariant to the scale of the traits, and <code>"variance"</code> and
-<code>"heritability"</code> are invariant (in their singular values and <code>b</code>) to
-linear transformations of the genotype scores, so allele coding and
-linkage disequilibrium do not change them (as long as no components are
-dropped).</p>
+<p>Let <code>Z</code> denote the genotype scores (additive 0/1/2 dosages, plus
+heterozygote indicators when <code>dominance = TRUE</code>) and <code>Y</code> the traits, both
+after partialling out the covariates in <code>X</code>. Each approach decomposes its
+association matrix as <code>U Lambda V'</code>, maximising a distinct association
+criterion between <code>Za</code> and <code>Yb</code>:</p><table class="table table"><tr><td><code>approach</code></td><td>maximises</td><td>matrix</td><td><code>a</code>, <code>b</code></td><td>quantity</td></tr><tr><td><code>"effect"</code> (i)</td><td>slope <code>Cov(Za, Yb) / Var(Za)</code></td><td><code>(Z'Z)^-1 Z'Y</code></td><td><code>u</code>, <code>v</code></td><td><code>lambda</code></td></tr><tr><td><code>"variance"</code> (ii)</td><td><code>Cov(Za, Yb)^2 / Var(Za)</code></td><td><code>(Z'Z)^-1/2 Z'Y</code></td><td><code>(Z'Z)^-1/2 u</code>, <code>v</code></td><td><code>lambda^2 / df</code></td></tr><tr><td><code>"heritability"</code> (iii)</td><td><code>Cor(Za, Yb)^2</code></td><td><code>(Z'Z)^-1/2 Z'Y (Y'Y)^-1/2</code></td><td><code>(Z'Z)^-1/2 u</code>, <code>(Y'Y)^-1/2 v</code></td><td><code>lambda^2</code></td></tr><tr><td><code>"covariance"</code> (iv)</td><td><code>Cov(Za, Yb)</code></td><td><code>Z'Y</code></td><td><code>u</code>, <code>v</code></td><td><code>lambda / df</code></td></tr></table><p>Here <code>df</code> equals the number of individuals minus <code>ncol(X)</code> (<code>n - 1</code> when
+only an intercept is fitted). Subsequent dimensions correspond to successive
+singular pairs. <code>"variance"</code> corresponds to reduced-rank regression, whose
+criterion equals the genetic variance of <code>Yb</code> (additive, or additive plus
+dominance when <code>dominance = TRUE</code>), decomposing the marker-implied genetic
+covariance <code>G_markers = Y'Z(Z'Z)^-1 Z'Y / df</code> (Eq. B2 of the paper).
+<code>"heritability"</code> corresponds to canonical correlation analysis and
+<code>"covariance"</code> to partial least squares.</p>
+<p>Because <code>"effect"</code>, <code>"variance"</code>, and <code>"covariance"</code> constrain <code>b</code> to unit
+length, traits should be placed on commensurate scales (set <code>scale = TRUE</code>
+when units differ). <code>"heritability"</code> is scale-invariant with respect to
+<code>Y</code>. When no genotype components are truncated, singular values and <code>b</code>
+under <code>"variance"</code> and <code>"heritability"</code> are invariant to linear
+transformations of <code>Z</code> (such as allele recoding or collinearity).</p>
     </div>
     <div class="section level2">
     <h2 id="more-markers-than-individuals">More markers than individuals<a class="anchor" aria-label="anchor" href="#more-markers-than-individuals"></a></h2>
 
 
 <p>Approaches i-iii invert <code>Z'Z</code>, which is singular when markers are
-collinear or outnumber the individuals. <code>n_components</code> keeps the first
-principal components of <code>Z</code> (a truncated Moore-Penrose inverse, as the
-paper did with 80 components), and <code>ridge = gamma</code> replaces <code>Z'Z</code> by
-<code>Z'Z + gamma I</code>. By default every non-null component is kept: the exact
-least-squares solution when <code>Z</code> has full column rank, the minimum-norm
-one otherwise. When the retained components span all <code>df</code> residual
-dimensions, every trait combination is "explained" perfectly and the
-function warns. The results depend on this choice; the paper suggests
-looking for a range of components over which they are stable, and
-cross-validation (<code>cv</code>) to check for overfitting. <code>"covariance"</code> needs no
-inverse and ignores both. With <code>"heritability"</code>, <code>n_components_Y</code> does
-the same for <code>(Y'Y)^-1/2</code> (the paper used four of 11 trait components).</p>
+collinear or outnumber individuals. Setting <code>n_components</code> retains the first
+principal components of <code>Z</code> (a truncated Moore-Penrose inverse, as in the
+paper's 80-component analysis), while <code>ridge = gamma</code> substitutes
+<code>Z'Z + gamma I</code>. By default all non-null components are retained, giving the
+ordinary least-squares solution for full-rank <code>Z</code> and the minimum-norm
+solution otherwise. When retained components span all <code>df</code> residual degrees
+of freedom, the in-sample fit is trivially exact and a warning is issued.
+Because estimates depend on regularisation strength, the paper recommends
+evaluating stability across component counts and checking overfitting with
+cross-validation (<code>cv</code>). <code>"covariance"</code> requires no inversion and ignores
+both arguments. For <code>"heritability"</code>, <code>n_components_Y</code> similarly truncates
+<code>(Y'Y)^-1/2</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="relatedness">Relatedness<a class="anchor" aria-label="anchor" href="#relatedness"></a></h2>
 
 
-<p>With <code>A</code>, the analysis is the paper's generalised least-squares variant:
-<code>Y</code>, <code>Z</code> and <code>X</code> are premultiplied by <code>L^-1</code>, with <code>A = L L'</code>, so that
-every <code>Z'Z</code> above becomes <code>Z' A^-1 Z</code> (Appendix B). <code>A</code> is used as given
-(as the paper's <code>Omega</code>): pass <code>A + delta I</code> for a phenotypic rather than
-a genetic covariance between individuals. Permutations and
-cross-validation then act on the whitened rows.</p>
+<p>Supplying <code>A</code> applies the paper's generalised least-squares (GLS)
+formulation by premultiplying <code>Y</code>, <code>Z</code>, and <code>X</code> by <code>L^-1</code>, where <code>A = L L'</code>,
+replacing <code>Z'Z</code> with <code>Z' A^-1 Z</code> (Appendix B). Because <code>A</code> is used directly
+as <code>Omega</code>, pass <code>A + delta I</code> to reflect phenotypic covariance among
+relatives rather than purely genetic covariance. Permutations and
+cross-validation operate on the whitened rows.</p>
     </div>
     <div class="section level2">
     <h2 id="testing-and-cross-validation">Testing and cross-validation<a class="anchor" aria-label="anchor" href="#testing-and-cross-validation"></a></h2>
 
 
-<p>The approaches are exploratory: the paper argues against tests per marker
-and tests each dimension as a whole. With <code>n_permutations</code>, the rows of
-the (residualised) traits are permuted and the singular values
-recomputed. The test is sequential: for dimension <code>k</code>, the trait
-directions of dimensions <code>1, ..., k - 1</code> are removed from the association
-matrix, observed and permuted, and the statistic is the first singular
-value of what is left (for the observed data, <code>lambda_k</code>). <code>p_value</code> is
-<code>(1 + #{permuted statistic &gt;= lambda_k}) / (n_permutations + 1)</code>: the
-test of association beyond the first <code>k - 1</code> dimensions.</p>
-<p>This departs from the paper, which compared <code>lambda_k</code> with the <code>k</code>-th
-singular value of the permuted data. After a strong dimension, the
-observed <code>lambda_2</code> is the largest of the remaining noise while the
-permuted <code>lambda_2</code> is only the second largest, so that test rejects too
-often: with one true dimension and noise beyond it (600 individuals, 100
-markers, 6 traits, 100 replicates), dimension 2 had p &lt;= 0.05 in 21% of
-them, against 3% for the sequential test.</p>
-<p>Permuting across relatives treats them as exchangeable; <code>strata</code> (for
-example the family) restricts the permutations to within its levels, the
-restricted permutation the paper recommends for structured pedigrees.
-Within families the null keeps every association with the family means,
-so it tests segregation within families.</p>
-<p>With <code>cv</code>, each fold's individuals are predicted from coefficients
-computed without them: the held-out phenotypic latent variable
-<code>(y - mean) b</code> against its prediction <code>slope * (z - mean) a</code>, with <code>a</code>,
-<code>b</code> and the slope from the other folds, signs matched to the full fit.
-<code>r2_cv</code> is <code>1 - PRESS / SS</code> of those predictions per dimension, the
-out-of-sample counterpart of <code>r2</code>. <code>cv = "loo"</code> is the paper's
-leave-one-out; it refits once per individual.</p>
+<p>These methods are exploratory and test each dimension as a whole rather than
+marker by marker. When <code>n_permutations &gt; 0</code>, rows of the residualised traits
+are permuted and singular values recomputed sequentially: for dimension <code>k</code>,
+trait directions from dimensions <code>1, ..., k - 1</code> are projected out of both
+observed and permuted association matrices, and the test statistic is the
+leading singular value of the remainder (equal to <code>lambda_k</code> for the
+observed data). <code>p_value</code> is
+<code>(1 + #{permuted statistic &gt;= lambda_k}) / (n_permutations + 1)</code>, testing
+association beyond the first <code>k - 1</code> dimensions.</p>
+<p>This sequential procedure differs from the paper's comparison of <code>lambda_k</code>
+against the <code>k</code>-th permuted singular value. Following a strong leading
+dimension, the observed <code>lambda_2</code> behaves like the largest remaining noise
+singular value whereas the permuted <code>lambda_2</code> is only the second largest,
+inflating false positives (in 100 simulated replicates with one true
+dimension, 600 individuals, 100 markers, and 6 traits, dimension 2 yielded
+<code>p &lt;= 0.05</code> in 21% of replicates under the paper's test versus 3% under the
+sequential test).</p>
+<p>Because unrestricted permutation assumes exchangeable individuals, <code>strata</code>
+(such as family) restricts permutations within strata as recommended for
+structured pedigrees, holding family means constant and testing within-family
+segregation.</p>
+<p>When <code>cv</code> is specified, held-out individuals in each fold are predicted from
+parameters estimated on the remaining folds: <code>(y - mean) b</code> is compared
+against <code>slope * (z - mean) a</code> with signs aligned to the full fit, and
+<code>r2_cv = 1 - PRESS / SS</code> gives the out-of-sample analogue of <code>r2</code>.
+<code>cv = "loo"</code> performs leave-one-out cross-validation by refitting once per
+individual.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

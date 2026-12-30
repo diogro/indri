@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,7 @@
     <div class="section level2">
       <h2 id="estimating-g">Estimating G<a class="anchor" aria-label="anchor" href="#estimating-g"></a></h2>
 
-      <div class="section-desc"><p>Split the traits into overlapping subsets, fit each, reassemble.</p></div>
+      <div class="section-desc"><p>Subset-based estimation of G, environment-specific covariance, and locus-implied covariance.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -183,7 +183,7 @@
       </dl></div><div class="section level2">
       <h2 id="genotype-phenotype-maps">Genotype-phenotype maps<a class="anchor" aria-label="anchor" href="#genotype-phenotype-maps"></a></h2>
 
-      <div class="section-desc"><p>The association of all markers with all traits, by dimension.</p></div>
+      <div class="section-desc"><p>Singular value decomposition of marker-trait associations across dimensions.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -206,7 +206,7 @@
       </dl></div><div class="section level2">
       <h2 id="building-blocks">Building blocks<a class="anchor" aria-label="anchor" href="#building-blocks"></a></h2>
 
-      <div class="section-desc"><p>The steps fit_G() runs, for custom pipelines.</p></div>
+      <div class="section-desc"><p>Lower-level components used by fit_G(), exposed for custom workflows.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -225,7 +225,7 @@
           <code><a href="indri_a_forms.html">indri_a_forms()</a></code>
 
         </dt>
-        <dd>Relationship matrices in the forms the engines want</dd>
+        <dd>Relationship matrices formatted for the fitting engines</dd>
 
         <dt>
 
@@ -239,7 +239,7 @@
           <code><a href="indri_assemble.html">indri_assemble()</a></code>
 
         </dt>
-        <dd>Average the subset estimates into one matrix</dd>
+        <dd>Average subset estimates into a single matrix</dd>
 
         <dt>
 

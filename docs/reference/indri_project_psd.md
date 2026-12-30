@@ -1,9 +1,9 @@
 # Fit the assembled blocks to the closest positive semi-definite matrix
 
-The average of overlapping subset estimates is not a covariance matrix:
-it is a patchwork, and nothing constrains it to be positive
-semi-definite. This fits the full matrix that is closest to all the
-subset estimates at once,
+Because the entrywise average of overlapping subset estimates need not
+be positive semi-definite, this function finds the full positive
+semi-definite matrix that minimises the weighted squared discrepancy
+across all subsets:
 
 ## Usage
 
@@ -22,12 +22,12 @@ indri_project_psd(
 
 - blocks:
 
-  List of subset fits, each with a `G` matrix and, when
+  List of subset fits, each containing a `G` matrix and, when
   `weights = "inverse_variance"`, a `se` matrix or `draws` array.
 
 - subsets:
 
-  Integer matrix of trait indices, one subset per row.
+  Integer matrix of trait indices with one subset per row.
 
 - K:
 
@@ -39,29 +39,28 @@ indri_project_psd(
 
 - weights:
 
-  `"none"` for LiMMBo's equal weights, or `"inverse_variance"` to weight
-  each block's entries by their inverse uncertainty.
+  `"none"` for equal weights (as in LiMMBo), or `"inverse_variance"` to
+  weight entries by their inverse uncertainty.
 
 - control:
 
-  Optional list of controls for
+  Optional list of control parameters passed to
   [`stats::optim()`](https://rdrr.io/r/stats/optim.html).
 
 ## Value
 
-A list with `matrix`, the fitted PSD matrix, plus `convergence`, `value`
-and the raw `optim` result.
+A list containing `matrix` (the fitted PSD matrix), `convergence`,
+`value`, and the raw `optim` output.
 
 ## Details
 
 `C* = argmin over C >= 0 of sum_j || W_j * (C[I_j, I_j] - G_j) ||_F^2`
 
-by writing `C = L L'` with `L` lower triangular, which makes every
-candidate positive semi-definite by construction, and optimising the
-`K (K + 1) / 2` free entries of `L` with L-BFGS-B. The average is used
-as the starting point. The per-entry weights `W_j` are all one unless
-`weights = "inverse_variance"`, in which case they come from each
-block's `se` or `draws` (see
+Parameterising `C = L L'` with lower-triangular `L` enforces positive
+semi-definiteness by construction, and the `K (K + 1) / 2` free entries
+of `L` are optimised with L-BFGS-B starting from the subset average.
+Weights `W_j` equal 1 unless `weights = "inverse_variance"`, in which
+case they are derived from each block's `se` or `draws` (see
 [`indri_assemble()`](https://diogro.github.io/indri/reference/indri_assemble.md)).
 
 ## Examples

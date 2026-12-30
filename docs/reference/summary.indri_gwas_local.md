@@ -1,10 +1,10 @@
 # Summarise a window variance-component scan
 
-The windows with the smallest p-values, and for the likelihood-ratio
-test the share of tests whose estimate is on the boundary (`tau = 0`;
-about half under the null). Genomic inflation (`lambda_gc`) is not
-reported: the p-values of a variance on its boundary are not chi-square,
-and more than half are exactly one under the null.
+Reports the windows with the smallest p-values and, for likelihood-ratio
+tests, the proportion of windows estimated on the lower boundary
+(`tau = 0`, expected to be roughly 0.5 under the null). Genomic
+inflation (`lambda_gc`) is omitted because boundary-variance p-values
+follow a mixture distribution rather than a chi-square distribution.
 
 ## Usage
 
@@ -17,11 +17,11 @@ summary(object, n = 10L, ...)
 
 - object:
 
-  An `indri_gwas_local` scan.
+  An `indri_gwas_local` object.
 
 - n:
 
-  Number of windows to show.
+  Number of top windows to display.
 
 - ...:
 
@@ -29,9 +29,9 @@ summary(object, n = 10L, ...)
 
 ## Value
 
-An object of class `summary.indri_gwas_local`: `top` (a data frame),
-`n_tested`, `boundary` (share of tests with `tau = 0`, or `NA` for the
-score test) and the scan's description.
+An object of class `summary.indri_gwas_local` containing `top` (a data
+frame), `n_tested`, `boundary` (proportion of tests with `tau = 0`, or
+`NA` for the score test), and the scan metadata.
 
 ## See also
 

@@ -12,12 +12,11 @@ lgsm_markers
 
 ## Format
 
-A data frame: `snp` (marker name), `chrom` (1 to 19), `cM` (genetic map
-position) and `bp` (physical position; `NA` for rs3684333, unknown in
-the source). Pass it as `snp_info` to
+A data frame with columns `snp` (marker name), `chrom` (1 to 19), `cM`
+(genetic map position), and `bp` (physical position; `NA` for
+`rs3684333`, which is missing in the source). Pass as `snp_info` to
 [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
-(with `pos = bp` or `pos = cM`) to place the markers on a Manhattan
-plot.
+(with `pos = bp` or `pos = cM`) for Manhattan plots.
 
 ## Source
 

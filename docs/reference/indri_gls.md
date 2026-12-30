@@ -1,15 +1,14 @@
 # Generalised least squares with the scan covariance
 
-Fits the fixed effects `B` of `Y = X B + U + Eps` by generalised least
-squares under the covariance of the multi-trait scans,
-`V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I` (see
-[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md),
-sections Models and Extra random effects), with `delta` fitted by REML.
-Useful for models with many marker terms at once, such as the founder
-effects of all QTL estimated jointly, where the scan's
-one-marker-at-a-time tests do not apply. It uses the same rotation and
-low-rank update as the scans, so it never forms the `NP x NP`
-covariance.
+Fits the fixed-effect matrix `B` in `Y = X B + U + Eps` by generalised
+least squares under the multi-trait scan covariance
+`V = G (x) A + sum_r C_r (x) Z_r Z_r' + delta E (x) I` (see the Models
+and Extra random effects sections of
+[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)),
+estimating `delta` by REML. This supports joint multi-locus models (such
+as estimating founder effects across all mapped QTLs simultaneously)
+using the same rotation and low-rank Woodbury update as the scans,
+without forming the full `NP x NP` covariance matrix.
 
 ## Usage
 
@@ -31,16 +30,17 @@ indri_gls(
 
 - Y:
 
-  Numeric matrix, individuals by traits, with no missing values.
+  Numeric matrix with individuals in rows and traits in columns,
+  containing no missing values.
 
 - X:
 
-  Fixed-effects design (individuals by effects), full column rank.
+  Full-rank fixed-effects design matrix (individuals by effects).
 
 - G, E:
 
-  Genetic and residual covariances of the traits, in the units of `Y`
-  (or `fit`).
+  Genetic and residual trait covariance matrices in the units of `Y` (or
+  supplied via `fit`).
 
 - A:
 
@@ -48,7 +48,7 @@ indri_gls(
 
 - fit:
 
-  Optional `indri_fit` supplying `G`, `E` and `random_cov`.
+  Optional `indri_fit` object supplying `G`, `E`, and `random`.
 
 - random, random_cov:
 
@@ -57,16 +57,16 @@ indri_gls(
 
 - delta:
 
-  Optional fixed multiplier of `E`; by default fitted by REML.
+  Optional fixed multiplier for `E`; fitted by REML by default.
 
 ## Value
 
-A list: `coefficients` (effects by traits, in the units of `Y`), `vcov`
-(the covariance of `c(coefficients)`, which stacks the traits), `se`
-(effects by traits), `delta`, `sigma2` (the profiled scale; the
-covariance is `vcov` for `sigma2 = 1`, as the scans assume), `reml` (the
-REML criterion at `delta`, half of minus twice the restricted
-log-likelihood up to a constant) and `n`.
+A list containing `coefficients` (effects by traits, in the units of
+`Y`), `vcov` (covariance matrix of `c(coefficients)`, stacked by trait),
+`se` (effects by traits), `delta`, `sigma2` (profiled variance scale;
+`vcov` is scaled to `sigma2 = 1`), `reml` (the REML criterion at
+`delta`, equal to minus the restricted log-likelihood up to a constant),
+and `n`.
 
 ## See also
 

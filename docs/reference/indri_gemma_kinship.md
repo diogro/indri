@@ -1,10 +1,10 @@
 # Genomic relationship matrices as GEMMA computes them
 
-The centred relationship matrix of GEMMA's `-gk 1`: \\Z Z' / M\\, where
-`Z` holds the `M` SNP dosages each centred on its mean (missing dosages
-set to the mean). With `groups`, one matrix per group (chromosome) from
-the SNPs of all other groups, the leave-one-chromosome-out (LOCO)
-matrices.
+Computes GEMMA's centred genomic relationship matrix (`-gk 1`), \\Z Z' /
+M\\, where `Z` contains the `M` mean-centred SNP dosages (with missing
+entries imputed at the SNP mean). When `groups` is provided, returns one
+leave-one-group-out (typically leave-one-chromosome-out, LOCO) matrix
+per group using all remaining SNPs.
 
 ## Usage
 
@@ -16,13 +16,15 @@ indri_gemma_kinship(genotypes, groups = NULL)
 
 - genotypes:
 
-  Numeric matrix, individuals by SNPs (dosages).
+  Numeric matrix of dosages with individuals in rows and SNPs in
+  columns.
 
 - groups:
 
-  Optional vector, one value per SNP (typically the chromosome).
+  Optional vector of length `ncol(genotypes)` defining groups (such as
+  chromosomes).
 
 ## Value
 
-A relationship matrix (individuals by individuals), or with `groups` a
-list of them named by group.
+A symmetric relationship matrix (individuals by individuals), or a list
+of matrices named by group when `groups` is supplied.

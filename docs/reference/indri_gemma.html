@@ -5,17 +5,15 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Association scan with GEMMA — indri_gemma"><meta name="description" content="Runs the linear mixed model association tests of GEMMA (Zhou and Stephens
-2012, 2014) from R and returns them as an indri_gwas scan, so that the
-plot(), summary() and indri_locus_G() methods work on its results as
-on those of indri_gwas(). GEMMA fits the genetic and residual covariances
-itself, by REML under the null model, for each relationship matrix; no
-fit_G() is needed."><meta property="og:description" content="Runs the linear mixed model association tests of GEMMA (Zhou and Stephens
-2012, 2014) from R and returns them as an indri_gwas scan, so that the
-plot(), summary() and indri_locus_G() methods work on its results as
-on those of indri_gwas(). GEMMA fits the genetic and residual covariances
-itself, by REML under the null model, for each relationship matrix; no
-fit_G() is needed."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Association scan with GEMMA — indri_gemma"><meta name="description" content="Calls GEMMA's linear mixed-model association tests (Zhou and Stephens 2012,
+2014) from R and returns the output as an indri_gwas object compatible
+with plot(), summary(), and indri_locus_G(). GEMMA estimates the
+genetic and residual covariances internally by REML under the null model for
+each relationship matrix, so no prior fit_G() call is needed."><meta property="og:description" content="Calls GEMMA's linear mixed-model association tests (Zhou and Stephens 2012,
+2014) from R and returns the output as an indri_gwas object compatible
+with plot(), summary(), and indri_locus_G(). GEMMA estimates the
+genetic and residual covariances internally by REML under the null model for
+each relationship matrix, so no prior fit_G() call is needed."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -23,7 +21,7 @@ fit_G() is needed."><meta property="og:image" content="https://diogro.github.io/
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,12 +68,11 @@ fit_G() is needed."><meta property="og:image" content="https://diogro.github.io/
     </div>
 
     <div class="ref-description section level2">
-    <p>Runs the linear mixed model association tests of GEMMA (Zhou and Stephens
-2012, 2014) from R and returns them as an <code>indri_gwas</code> scan, so that the
-<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="indri_locus_G.html">indri_locus_G()</a></code> methods work on its results as
-on those of <code><a href="indri_gwas.html">indri_gwas()</a></code>. GEMMA fits the genetic and residual covariances
-itself, by REML under the null model, for each relationship matrix; no
-<code><a href="fit_G.html">fit_G()</a></code> is needed.</p>
+    <p>Calls GEMMA's linear mixed-model association tests (Zhou and Stephens 2012,
+2014) from R and returns the output as an <code>indri_gwas</code> object compatible
+with <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, and <code><a href="indri_locus_G.html">indri_locus_G()</a></code>. GEMMA estimates the
+genetic and residual covariances internally by REML under the null model for
+each relationship matrix, so no prior <code><a href="fit_G.html">fit_G()</a></code> call is needed.</p>
     </div>
 
     <div class="section level2">
@@ -102,87 +99,87 @@ itself, by REML under the null model, for each relationship matrix; no
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Numeric matrix, individuals by traits, with no missing values.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.</p></dd>
 
 
 <dt id="arg-genotypes">genotypes<a class="anchor" aria-label="anchor" href="#arg-genotypes"></a></dt>
-<dd><p>Numeric matrix, individuals by SNPs: dosages (0 to 2) of
-the allele the effects refer to. GEMMA replaces missing values by the
-SNP's mean.</p></dd>
+<dd><p>Numeric matrix of SNP dosages (0 to 2, individuals by SNPs)
+counting the effect allele. GEMMA imputes missing values with the SNP
+mean.</p></dd>
 
 
 <dt id="arg-a">A<a class="anchor" aria-label="anchor" href="#arg-a"></a></dt>
-<dd><p>Relationship matrix of the individuals (in the row order of <code>Y</code>),
-or, with <code>loco = TRUE</code>, a list of them named by chromosome. <code>NULL</code> (the
-default) computes GEMMA's centred genomic relationship matrix from
-<code>genotypes</code>, \(Z Z' / M\) with each SNP centred on its mean (<code>-gk 1</code>);
-with <code>loco = TRUE</code>, one per chromosome from the SNPs on the other
-chromosomes.</p></dd>
+<dd><p>Relationship matrix of the individuals ordered to match <code>Y</code>, or a
+chromosome-named list of matrices when <code>loco = TRUE</code>. When <code>NULL</code>, GEMMA's
+centred genomic relationship matrix (<code>-gk 1</code>, \(Z Z' / M\)) is computed
+from <code>genotypes</code> (or one per chromosome excluding that chromosome's SNPs
+when <code>loco = TRUE</code>).</p></dd>
 
 
 <dt id="arg-x">X<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>Fixed-effects design with full column rank, including the
-intercept (GEMMA adds none when covariates are given); defaults to an
-intercept.</p></dd>
+<dd><p>Full-rank fixed-effects design matrix including an intercept
+(GEMMA omits an automatic intercept when covariates are supplied); defaults
+to an intercept.</p></dd>
 
 
 <dt id="arg-snp-info">snp_info<a class="anchor" aria-label="anchor" href="#arg-snp-info"></a></dt>
-<dd><p>Data frame with one row per column of <code>genotypes</code> and
-columns <code>snp</code>, <code>chrom</code> and <code>pos</code>; required for <code>loco = TRUE</code>.</p></dd>
+<dd><p>Data frame with one row per column of <code>genotypes</code> containing
+<code>snp</code>, <code>chrom</code>, and <code>pos</code>; required when <code>loco = TRUE</code>.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
-<dd><p><code>"multi_trait"</code> for GEMMA's multivariate LMM (one joint test of
-all traits per SNP), <code>"single_trait"</code> for a univariate LMM per trait.</p></dd>
+<dd><p><code>"multi_trait"</code> for GEMMA's multivariate LMM (one joint test per
+SNP across all traits), or <code>"single_trait"</code> for univariate LMMs per trait.</p></dd>
 
 
 <dt id="arg-test">test<a class="anchor" aria-label="anchor" href="#arg-test"></a></dt>
-<dd><p>GEMMA's test: <code>"wald"</code> (<code>-lmm 1</code>), <code>"lrt"</code> (<code>-lmm 2</code>) or
-<code>"score"</code> (<code>-lmm 3</code>).</p></dd>
+<dd><p>GEMMA test statistic: <code>"wald"</code> (<code>-lmm 1</code>), <code>"lrt"</code> (<code>-lmm 2</code>),
+or <code>"score"</code> (<code>-lmm 3</code>).</p></dd>
 
 
 <dt id="arg-loco">loco<a class="anchor" aria-label="anchor" href="#arg-loco"></a></dt>
-<dd><p>If <code>TRUE</code>, test the SNPs of each chromosome with a relationship
-matrix that leaves that chromosome out.</p></dd>
+<dd><p>Logical; if <code>TRUE</code>, tests each chromosome using a relationship
+matrix constructed without that chromosome's SNPs.</p></dd>
 
 
 <dt id="arg-maf-miss">maf, miss<a class="anchor" aria-label="anchor" href="#arg-maf-miss"></a></dt>
-<dd><p>GEMMA's SNP filters: minimum minor allele frequency and
-maximum missingness. SNPs that fail them get <code>NA</code>.</p></dd>
+<dd><p>GEMMA's minimum minor allele frequency and maximum
+missingness thresholds. Filtered SNPs return <code>NA</code>.</p></dd>
 
 
 <dt id="arg-gemma">gemma<a class="anchor" aria-label="anchor" href="#arg-gemma"></a></dt>
-<dd><p>Path to the GEMMA executable; by default
-<code>getOption("indri.gemma")</code>, then <code>gemma</code> on the PATH.</p></dd>
+<dd><p>Path to the GEMMA executable; defaults to
+<code>getOption("indri.gemma")</code>, then <code>gemma</code> on <code>PATH</code>.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
-<dd><p>Number of GEMMA runs at a time (forked; one on Windows).</p></dd>
+<dd><p>Number of concurrent GEMMA runs (forked; forced to 1 on
+Windows).</p></dd>
 
 
 <dt id="arg-keep-dir">keep_dir<a class="anchor" aria-label="anchor" href="#arg-keep-dir"></a></dt>
-<dd><p>Directory in which to keep GEMMA's input and output files,
-one subdirectory per run; by default they are written to a temporary
-directory and removed.</p></dd>
+<dd><p>Optional directory to retain GEMMA input and output files
+(one subdirectory per run); by default temporary directories are removed
+after reading.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>indri_gwas</code>, as from <code><a href="indri_gwas.html">indri_gwas()</a></code>: <code>pvalues</code>
-(a vector over SNPs, or SNPs by traits), <code>a</code> (the effects, SNPs by traits,
-in the units of <code>Y</code> per copy of the allele <code>genotypes</code> counts),
-<code>snp_info</code>, <code>mode</code>, <code>model</code> (<code>"lmm"</code>), <code>traits</code>, <code>n_individuals</code> and
-<code>call</code>; and from GEMMA, <code>engine = "gemma"</code>, <code>test</code>, <code>se</code> (standard errors
-of <code>a</code>) and <code>null</code>, GEMMA's REML estimates of the genetic (<code>Vg</code>) and
-residual (<code>Ve</code>) covariances under the null model, one per run.</p>
+    <p>An object of class <code>indri_gwas</code> containing <code>pvalues</code> (vector over
+SNPs, or matrix of SNPs by traits), <code>a</code> (effects in the units of <code>Y</code> per
+copy of the counted allele), <code>snp_info</code>, <code>mode</code>, <code>model</code> (<code>"lmm"</code>),
+<code>traits</code>, <code>n_individuals</code>, <code>call</code>, <code>engine = "gemma"</code>, <code>test</code>, <code>se</code>
+(standard errors of <code>a</code>), and <code>null</code> (list of GEMMA's null-model REML
+estimates <code>Vg</code> and <code>Ve</code> per run).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Each run (one per chromosome with <code>loco = TRUE</code>, one per trait in
-single-trait mode) writes its own BIMBAM files to its own directory, so runs
-in parallel cannot read each other's results. Effects are per copy of the
-allele that <code>genotypes</code> counts: the BIMBAM files list it as GEMMA's effect
-allele.</p>
+    <p>Each run (one per chromosome under <code>loco = TRUE</code>, or one per trait in
+single-trait mode) writes BIMBAM input and output files into an isolated
+subdirectory so parallel runs do not collide. Effects correspond to one copy
+of the allele counted in <code>genotypes</code>, which is designated as the effect
+allele in the BIMBAM files.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

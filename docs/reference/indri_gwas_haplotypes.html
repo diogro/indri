@@ -5,19 +5,19 @@
       fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/output/chtml/fonts/woff-v2"
     }
   };
-</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Association scan with founder haplotypes — indri_gwas_haplotypes"><meta name="description" content="Tests each position for an association between the traits in Y and the
-founder haplotypes of the individuals (multi-parent crosses: advanced
-intercrosses, the Diversity Outbred, MAGIC, heterogeneous stocks), in the
-same linear mixed models as indri_gwas(). At each position the dosages of
-the founders (expected copies of each founder's haplotype, for example
-from qtl2::genoprob_to_alleleprob() times 2) enter together, so the test
-has F - 1 degrees of freedom per trait for F founders."><meta property="og:description" content="Tests each position for an association between the traits in Y and the
-founder haplotypes of the individuals (multi-parent crosses: advanced
-intercrosses, the Diversity Outbred, MAGIC, heterogeneous stocks), in the
-same linear mixed models as indri_gwas(). At each position the dosages of
-the founders (expected copies of each founder's haplotype, for example
-from qtl2::genoprob_to_alleleprob() times 2) enter together, so the test
-has F - 1 degrees of freedom per trait for F founders."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
+</script><script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Association scan with founder haplotypes — indri_gwas_haplotypes"><meta name="description" content="Tests each genomic position for association between the traits in Y and
+founder haplotype dosages in multi-parent crosses (such as advanced
+intercrosses, Diversity Outbred, MAGIC, or heterogeneous stocks) using the
+same linear mixed models as indri_gwas(). At each position, all founder
+dosages (expected copies of each founder's haplotype, such as
+2 * qtl2::genoprob_to_alleleprob()) enter jointly, giving F - 1 degrees
+of freedom per trait for F founders."><meta property="og:description" content="Tests each genomic position for association between the traits in Y and
+founder haplotype dosages in multi-parent crosses (such as advanced
+intercrosses, Diversity Outbred, MAGIC, or heterogeneous stocks) using the
+same linear mixed models as indri_gwas(). At each position, all founder
+dosages (expected copies of each founder's haplotype, such as
+2 * qtl2::genoprob_to_alleleprob()) enter jointly, giving F - 1 degrees
+of freedom per trait for F founders."><meta property="og:image" content="https://diogro.github.io/indri/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -25,7 +25,7 @@ has F - 1 degrees of freedom per trait for F founders."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,13 +72,13 @@ has F - 1 degrees of freedom per trait for F founders."><meta property="og:image
     </div>
 
     <div class="ref-description section level2">
-    <p>Tests each position for an association between the traits in <code>Y</code> and the
-founder haplotypes of the individuals (multi-parent crosses: advanced
-intercrosses, the Diversity Outbred, MAGIC, heterogeneous stocks), in the
-same linear mixed models as <code><a href="indri_gwas.html">indri_gwas()</a></code>. At each position the dosages of
-the founders (expected copies of each founder's haplotype, for example
-from <code><a href="https://rdrr.io/pkg/qtl2/man/genoprob_to_alleleprob.html" class="external-link">qtl2::genoprob_to_alleleprob()</a></code> times 2) enter together, so the test
-has <code>F - 1</code> degrees of freedom per trait for <code>F</code> founders.</p>
+    <p>Tests each genomic position for association between the traits in <code>Y</code> and
+founder haplotype dosages in multi-parent crosses (such as advanced
+intercrosses, Diversity Outbred, MAGIC, or heterogeneous stocks) using the
+same linear mixed models as <code><a href="indri_gwas.html">indri_gwas()</a></code>. At each position, all founder
+dosages (expected copies of each founder's haplotype, such as
+<code>2 * qtl2::genoprob_to_alleleprob()</code>) enter jointly, giving <code>F - 1</code> degrees
+of freedom per trait for <code>F</code> founders.</p>
     </div>
 
     <div class="section level2">
@@ -99,7 +99,8 @@ has <code>F - 1</code> degrees of freedom per trait for <code>F</code> founders.
 <span>  baseline <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  chunk_size <span class="op">=</span> <span class="fl">500L</span>,</span>
 <span>  random <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  random_cov <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  random_cov <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  cores <span class="op">=</span> <span class="fl">1L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -108,58 +109,65 @@ has <code>F - 1</code> degrees of freedom per trait for <code>F</code> founders.
 
 
 <dl><dt id="arg-y">Y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
-<dd><p>Numeric matrix, individuals by traits, with no missing values.</p></dd>
+<dd><p>Numeric matrix with individuals in rows and traits in columns,
+containing no missing values.</p></dd>
 
 
 <dt id="arg-haplotypes">haplotypes<a class="anchor" aria-label="anchor" href="#arg-haplotypes"></a></dt>
-<dd><p>Numeric array, individuals by founders by positions, of
-founder dosages (each individual's dosages sum to 2 at every position).
-The founder and position names are carried into the results.</p></dd>
+<dd><p>Numeric array of founder dosages with dimensions
+individuals by founders by positions (dosages per individual sum to 2 at
+each position). Founder and position names are carried into the output.</p></dd>
 
 
 <dt id="arg-fit-g-e-a-x-mode-model-single-trait-variance-delta-random-random-cov">fit, G, E, A, X, mode, model, single_trait_variance, delta, random, random_cov<a class="anchor" aria-label="anchor" href="#arg-fit-g-e-a-x-mode-model-single-trait-variance-delta-random-random-cov"></a></dt>
-<dd><p>As for <code><a href="indri_gwas.html">indri_gwas()</a></code>; with <code>random</code>, see its Extra random effects
-section (a litter or nurse term, for instance).</p></dd>
+<dd><p>As for <code><a href="indri_gwas.html">indri_gwas()</a></code>. When using <code>random</code>, see the Extra random effects
+section of <code><a href="indri_gwas.html">indri_gwas()</a></code>.</p></dd>
 
 
 <dt id="arg-snp-info">snp_info<a class="anchor" aria-label="anchor" href="#arg-snp-info"></a></dt>
 <dd><p>Optional data frame with one row per position (for example
-<code>snp</code>, <code>chrom</code>, <code>pos</code>), carried into the results.</p></dd>
+<code>snp</code>, <code>chrom</code>, <code>pos</code>), carried into the output object.</p></dd>
 
 
 <dt id="arg-baseline">baseline<a class="anchor" aria-label="anchor" href="#arg-baseline"></a></dt>
-<dd><p>Founder whose dosage is left out of the model (dosages sum
-to 2, so one is redundant with the intercept); by default the founder with
-the largest mean dosage. Effects are reported for every founder, centred
-on their mean, so the choice does not change them or the test.</p></dd>
+<dd><p>Founder whose dosage is omitted from the design matrix
+because dosages sum to 2 and are therefore collinear with the intercept;
+defaults to the founder with the highest mean dosage. Returned effects are
+centred on the unweighted founder mean and are therefore invariant to this
+choice.</p></dd>
 
 
 <dt id="arg-chunk-size">chunk_size<a class="anchor" aria-label="anchor" href="#arg-chunk-size"></a></dt>
-<dd><p>Number of positions rotated at a time.</p></dd>
+<dd><p>Number of positions rotated per batch.</p></dd>
+
+
+<dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
+<dd><p>Number of threads. Results are independent of <code>cores</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>indri_gwas</code>, so that <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and
-<code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> work on it: <code>pvalues</code> (a vector over positions, or
-positions by traits), <code>effects</code> (positions by founders by traits: founder
-effects on each trait, in the units of <code>Y</code> per copy of the founder's
-haplotype, centred on the mean founder), <code>a</code> (positions by traits: the
-spread of the founder effects, largest minus smallest), <code>df</code> (degrees of
-freedom of each test), <code>delta</code>, <code>snp_info</code>, <code>mode</code>, <code>model</code>, <code>founders</code>,
-<code>baseline</code>, <code>traits</code>, <code>n_individuals</code>, <code>haplotypes = TRUE</code> and <code>call</code>,
-and with <code>random</code>, <code>random_terms</code>.</p>
+    <p>An object of class <code>indri_gwas</code> compatible with <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>,
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>, containing <code>pvalues</code> (vector over
+positions, or matrix of positions by traits), <code>effects</code> (positions by
+founders by traits, in the units of <code>Y</code> per copy of each founder's
+haplotype, centred on the founder mean), <code>a</code> (positions by traits, giving
+the range of founder effects), <code>df</code> (degrees of freedom per test),
+<code>delta</code>, <code>snp_info</code>, <code>mode</code>, <code>model</code>, <code>founders</code>, <code>baseline</code>, <code>traits</code>,
+<code>n_individuals</code>, <code>haplotypes = TRUE</code>, <code>call</code>, and (when <code>random</code> is set)
+<code>random_terms</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The model is that of <code><a href="indri_gwas.html">indri_gwas()</a></code> with the single dosage replaced by the
-<code>F - 1</code> founder dosages: for the multi-trait LMM,
-<code>vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))</code>, and a
-likelihood-ratio test of <code>Beta = 0</code> with <code>P (F - 1)</code> degrees of freedom.
-The variance ratio <code>delta</code> is fitted once under the null by REML and held
-fixed, as in <code><a href="indri_gwas.html">indri_gwas()</a></code>. A position where the founder dosages are
-collinear in some rotated column (a founder absent, or two founders never
-told apart) gets <code>NA</code>.</p>
+    <p>This function uses the same mixed-model formulation as <code><a href="indri_gwas.html">indri_gwas()</a></code>,
+replacing the single SNP dosage with the <code>F - 1</code> founder dosages: in the
+multi-trait LMM,
+<code>vec(Y - X B - H Beta) ~ N(0, sigma^2 (G (x) A + delta E (x) I))</code>, tested
+via a likelihood-ratio test of <code>Beta = 0</code> with <code>P (F - 1)</code> degrees of
+freedom. The null variance ratio <code>delta</code> is estimated once by REML and held
+fixed across positions. Positions with collinear rotated founder columns
+(for example, an absent founder or indistinguishable founder pairs) return
+<code>NA</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

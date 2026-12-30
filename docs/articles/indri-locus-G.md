@@ -1,22 +1,23 @@
 # G from locus effects
 
-How much of the genetic covariance between traits do the mapped loci
-explain?
 [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md)
-turns the additive and dominance effects of loci into the covariance
-matrices they imply (Melo, Marroig and Wolf 2019). This vignette applies
-it to the loci found in the vignette *Genome scans for many traits* and
-compares the result with the polygenic `G` of *Estimating G for many
-traits*. It was precomputed.
+maps the additive and dominance effects of QTLs to the genetic
+covariance matrices they imply (Melo, Marroig and Wolf 2019), allowing
+comparison between mapped-locus covariance and the total polygenic `G`.
+This vignette applies the function to the loci identified in *Genome
+scans for many traits* and compares the resulting matrix with the
+polygenic `G` from *Estimating G for many traits*. The results shown
+here are precomputed.
 
 ## The idea
 
-A locus with allele frequency `p` (and `q = 1 - p`), additive effects
-`a` and dominance effects `d` across the traits contributes `2pq α α'`
-to the additive covariance matrix `G`, where `α = a + (q - p) d` is the
-average effect of an allele substitution, and `(2pq)² d d'` to the
-dominance matrix `D`. Loci in linkage disequilibrium add cross terms.
-Summing over loci gives the `G` and `D` the loci imply.
+A locus with allele frequency `p` (`q = 1 - p`), additive effect vector
+`a`, and dominance effect vector `d` across traits contributes
+`2pq α α'` to the additive covariance matrix `G`, where
+`α = a + (q - p) d` is the average effect of allele substitution, and
+`(2pq)² d d'` to the dominance covariance matrix `D`. When loci are in
+linkage disequilibrium, pairwise cross terms are added to the sum to
+obtain the total implied `G` and `D`.
 
 ## Setup
 
@@ -51,10 +52,11 @@ dom <- if (file.exists("cache/scan_dominance.rds")) readRDS("cache/scan_dominanc
 
 ## Choosing the loci
 
-Markers in an F3 are strongly linked, so the effects of neighbouring
-markers mostly measure the same QTL. Taking every significant marker
-would count each QTL many times; one marker per peak, the strongest of
-each chromosome with a signal, avoids that:
+Because markers in an F3 cross are strongly linked, neighbouring
+significant markers largely reflect the same QTL. Retaining every
+significant marker would count each QTL multiple times; selecting the
+single strongest marker on each chromosome with a Bonferroni-significant
+signal avoids that duplication:
 
 ``` r
 
@@ -101,11 +103,13 @@ round(cov2cor(locus$G), 2)
 #> growth910     0.82      1.00
 ```
 
-The allele frequencies and the linkage disequilibrium between the chosen
-loci come from the genotypes (`ld = TRUE`, the default), so loci on the
-same chromosome are not counted as independent.
+Allele frequencies and pairwise linkage disequilibrium among the
+selected loci are estimated directly from the genotype matrix
+(`ld = TRUE`, the default), accounting for correlations between loci on
+the same chromosome.
 
-How much of the genetic variance of each trait do they account for?
+The diagonal ratios below show the share of each trait’s polygenic
+genetic variance explained by these loci:
 
 ``` r
 
@@ -117,11 +121,12 @@ round(share, 2)
 #>      0.11
 ```
 
-The 11 loci account for 7 to 28% of each trait’s genetic variance: the
-rest is spread over loci too small to map here. Their genetic
-correlations are much stronger than the polygenic ones: a few large
-loci, each affecting several weeks of growth, make a tightly integrated
-`G`.
+Together, the 11 loci account for 7 to 28% of the genetic variance per
+trait, leaving the remainder to smaller-effect loci below the mapping
+threshold. Their genetic correlations are substantially higher than the
+polygenic estimates, because a small set of pleiotropic large-effect
+loci affecting multiple weekly intervals generates a tightly integrated
+covariance matrix.
 
 ## Comparing with the polygenic G
 
@@ -140,12 +145,14 @@ round(rbind(`loci G vs polygenic G` = compare(locus$G, fit$G),
 #> loci D vs loci G                0.55       0.63                   0.34
 ```
 
-Random skewers compares the responses of the two matrices to the same
-random selection gradients; Krzanowski’s statistic the subspaces of
-their first four principal components. Despite the difference in
-strength, the loci’s `G` responds to selection much like the polygenic
-one (random skewers 0.79): the mapped loci reproduce the main directions
-of genetic covariance, if not its spread.
+Random skewers measures the similarity in predicted responses to random
+selection gradients, and Krzanowski’s statistic compares the subspaces
+spanned by the first four principal components. Although the
+locus-implied correlations are larger in magnitude, the locus-based `G`
+produces similar predicted selection responses to the polygenic `G`
+(random skewers correlation 0.79), indicating that the mapped loci
+capture the primary directions of genetic covariance while omitting much
+of the polygenic variance along minor axes.
 
 ``` r
 
@@ -175,15 +182,21 @@ round(c(with_ld = sum(diag(locus$G)), without_ld = sum(diag(no_ld$G))), 4)
 #>     0.6101     0.5703
 ```
 
+Total additive genetic variance summed across the nine traits is 0.6101
+when linkage disequilibrium among the 11 loci is included, compared with
+0.5703 under linkage equilibrium, reflecting small net positive LD
+covariances across the selected markers.
+
 ## Effects from other software
 
 [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md)
-accepts effects from any mapping method, as a matrix or a data frame
-with a column of marker names, with traits in columns or
-(`traits_in = "rows"`) in rows. Its help page lists the conventions
-those effects must follow: the effect allele must be the allele the
-genotypes count, `d` the heterozygote’s deviation from the homozygote
-midpoint, and the units those of the traits.
+accepts effect tables from any mapping tool, supplied as a matrix or a
+data frame containing a marker-name column, with traits arranged in
+columns or (using `traits_in = "rows"`) in rows. Effects must match the
+conventions documented on the help page: the effect allele must be the
+allele counted in `genotypes`, `d` must be the heterozygote deviation
+from the homozygote midpoint, and effects must be expressed in the trait
+units.
 
 ``` r
 
@@ -195,12 +208,13 @@ all.equal(other$G, indri_locus_G(dom$a[loci, , drop = FALSE], genotypes = dosage
 
 ## Caveats
 
-- Effects from a single-marker scan are marginal and, at the markers
-  chosen for being significant, biased upwards (the winner’s curse); a
-  joint multi-locus model, as in the original analysis, gives better
-  estimates.
-- The loci found are those with large effects; many small ones make up
-  the rest of `G`.
+- Effect estimates from a single-marker scan are marginal and, when
+  selected for statistical significance, biased upward (winner’s curse).
+  Joint multi-locus models, as used in the original analysis, yield less
+  biased estimates.
+- Mapping captures primarily large-effect loci; the remaining polygenic
+  variance arises from smaller-effect loci distributed across the
+  genome.
 
 ## Reference
 

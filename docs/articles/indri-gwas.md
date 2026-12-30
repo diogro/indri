@@ -1,9 +1,10 @@
 # Genome scans for many traits: additive and dominance effects
 
 This vignette scans the genome of the LG/SM F3 mice for loci affecting
-nine weekly weight gains: jointly across the nine traits, trait by
-trait, and for dominance. It uses the `G` and `E` estimated in the
-vignette *Estimating G for many traits*, and was precomputed.
+nine weekly weight gains using joint multi-trait tests, single-trait
+tests, and dominance models. It reuses the `G` and `E` matrices
+estimated in *Estimating G for many traits*, and the results shown here
+are precomputed.
 
 ## Setup
 
@@ -36,14 +37,16 @@ c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
 #>    1548       9     353
 ```
 
-The genotypes are the additive coding of `lgsm_genotypes` plus one: 0, 1
-and 2 copies of one parental allele. `info` places the 353 markers on
-the genetic map (cM).
+The genotype matrix equals the additive coding of `lgsm_genotypes` plus
+one, representing 0, 1, and 2 copies of one parental allele. The `info`
+data frame places the 353 markers on the genetic map in centimorgans
+(cM).
 
 ## The multi-trait scan
 
-One test per marker against all nine traits at once, in a linear mixed
-model whose covariance is `G` and `E` with the relationship matrix `A`:
+Each marker is tested jointly against all nine traits in a linear mixed
+model whose covariance matrix combines `G`, `E`, and the relationship
+matrix `A`:
 
 ``` r
 
@@ -70,16 +73,16 @@ summary(multi, n = 8)
 #>    mCV23042866     6 54.62 117194262 54.62 5.815e-16
 ```
 
-`delta` is the ratio between `E` and `G` that the scan re-fits under the
-null; at 0.998 it says the `G` and `E` from
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) describe
-the data being scanned. The genomic inflation factor `lambda_gc`
-compares the median test statistic with its null expectation, here 2.32.
-That is not a miscalibrated test: in a cross between lines selected for
-size every chromosome carries loci, and in an F3 each marker is linked
-to long stretches of its chromosome, so most markers are associated with
-growth. The calibration of these tests on simulated null markers is in
-DEVELOPMENT.md.
+`delta` is the variance ratio between `E` and `G` re-estimated under the
+null model. Its value of 0.998 indicates that the `G` and `E` estimated
+by [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) match
+the covariance structure of the scanned data. The genomic inflation
+factor `lambda_gc`, which compares the median test statistic with its
+null expectation, is 2.32. In an F3 intercross between lines divergently
+selected for body size, high inflation is expected because polygenic
+differences span every chromosome and long-range linkage disequilibrium
+links most markers to causal regions. Calibration of these tests on
+simulated null markers is documented in `DEVELOPMENT.md`.
 
 ``` r
 
@@ -91,9 +94,10 @@ plot(multi, threshold = threshold)
 
 plot of chunk multi-plot
 
-The dashed line is the Bonferroni threshold for 353 markers. Markers in
-an F3 are strongly linked, so a QTL lifts a whole stretch of chromosome;
-a region, not a single marker, is the unit of discovery.
+The dashed line marks the Bonferroni threshold across 353 markers.
+Because of extensive linkage disequilibrium in an F3 population, each
+QTL produces a broad peak spanning multiple adjacent markers, so
+associations correspond to genomic regions rather than isolated SNPs.
 
 ## Trait by trait
 
@@ -110,10 +114,10 @@ plot(single, threshold = threshold)
 
 plot of chunk single
 
-The single-trait tests are adjusted for the number of traits by their
-effective number (Galwey 2009), counted from the correlations of the
-traits after the fixed effects. Each marker’s smallest adjusted p-value
-is plotted.
+Single-trait p-values are adjusted using the effective number of
+independent traits (Galwey 2009), computed from the residual
+correlations after accounting for the fixed effects. The Manhattan plot
+shows each marker’s smallest adjusted p-value across the nine traits.
 
 ``` r
 
@@ -127,18 +131,19 @@ hits
 #> 1          78           49   44
 ```
 
-At the Bonferroni threshold the joint test finds 78 markers and the
-single-trait tests 49, 44 of them in common. The joint test gains where
-a locus has modest effects on several traits; a single-trait test gains
-where one trait carries all of the effect. In simulations the joint test
-was the more powerful one for most patterns of effects (DEVELOPMENT.md),
-with the largest gains when the effects run against the correlations
-between traits.
+At the Bonferroni threshold, the joint test identifies 78 markers and
+the adjusted single-trait tests identify 49, with 44 shared between
+them. The joint test has higher power when a locus exerts modest effects
+across multiple traits, whereas single-trait tests are favoured when an
+effect is restricted to a single trait. In simulations reported in
+`DEVELOPMENT.md`, the joint test was more powerful across most effect
+patterns, with the largest advantage when locus effects oppose the
+residual or genetic correlations among traits.
 
 ## Empirical thresholds
 
-Permuting the genotypes across mice gives empirical p-values and a
-permutation estimate of the false discovery rate:
+Permuting genotypes across mice yields empirical p-values and a
+permutation-based estimate of the false discovery rate:
 
 ``` r
 
@@ -150,16 +155,17 @@ sum(perm$qvalues_empirical <= 0.05)
 #> [1] 182
 ```
 
-At a false discovery rate of 5%, 182 of the 353 markers are discoveries:
-linkage again, each QTL carrying its neighbours. Permuting genotypes
-across relatives ignores their relatedness (the permuted genotypes no
-longer follow the pedigree), so treat these as a check on the analytic
-p-values, not a replacement.
+At a 5% false discovery rate, 182 of the 353 markers exceed the
+threshold, again reflecting extensive linkage around QTLs in the F3
+cross. Because permuting genotypes across individuals disrupts pedigree
+relationships, empirical p-values should be treated as a diagnostic
+reference alongside the mixed-model analytic p-values.
 
 ## Dominance
 
-In an F3 the three genotypes occur at about 1/4, 1/2 and 1/4 at every
-marker, so dominance is estimable everywhere:
+In an F3 cross, the three genotype classes occur at expected frequencies
+of 1/4, 1/2, and 1/4 at every marker, making dominance estimable across
+the genome:
 
 ``` r
 
@@ -176,18 +182,18 @@ plot(dom, which = "dominance", threshold = threshold)
 
 plot of chunk dominance
 
-Dominance is rare in these data: 1 marker passes the Bonferroni
-threshold for dominance given the additive effect. `pvalues` is now the
-joint test of the additive and dominance effects, and
-`pvalues_dominance` tests dominance given the additive effect. `a` is
-the effect of one allele copy (half the difference between the
-homozygotes) and `d` the deviation of the heterozygote from their
-midpoint.
+Only 1 marker passes the Bonferroni threshold for dominance conditional
+on the additive effect. When `dominance = TRUE`, `pvalues` stores the
+joint additive-plus-dominance test and `pvalues_dominance` tests the
+dominance deviation given the additive effect. The additive effect `a`
+is half the difference between homozygotes, and `d` is the deviation of
+the heterozygote from the homozygote midpoint.
 
 ## Effects across the growth curve
 
-The additive and dominance effects at the strongest marker of each
-chromosome with a signal, across the nine weeks:
+The figure below shows the additive and dominance effect profiles across
+all nine weekly intervals at the strongest marker on each chromosome
+exceeding the Bonferroni threshold:
 
 ``` r
 
@@ -213,18 +219,10 @@ ggplot(effects, aes(week, value, colour = effect)) +
 
 plot of chunk effects
 
-Additive effects concentrated early or late in growth separate loci
-acting on early and late growth, the pattern the original analysis of
-these mice reported for the first seven intervals (Melo, Marroig and
-Wolf 2019).
-
-## Summary
-
-- One joint test per marker across nine traits, in a mixed model with
-  `G`, `E` and `A`.
-- Single-trait tests adjusted for the effective number of traits.
-- Dominance and additive effects together, and their profiles across the
-  growth curve.
+Some loci show additive effects concentrated in early weeks while others
+act primarily in later weeks, matching the separation of early- and
+late-growth QTLs reported for the first seven intervals by Melo, Marroig
+and Wolf (2019).
 
 ## References
 
