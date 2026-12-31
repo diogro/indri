@@ -6,7 +6,8 @@
   given the additive and dominance effects of both SNPs. It takes all pairs,
   chosen SNPs against the genome, or a list of pairs. Scans of more than 200,000
   pairs are screened with a fast approximate test, and the candidates are fitted
-  exactly.
+  exactly. Extra random effects, such as litter or nurse, are passed in `random`
+  as in `indri_gwas()`.
 
 # indri 1.5.0
 

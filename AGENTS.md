@@ -271,7 +271,7 @@ and each given the others.
 
 - **Pass `snp_info` with `chrom`.** Pairs on the same chromosome are then left
   out. A QTL with dominance makes the SNPs around it look epistatic (up to 87%
-  of `aa` tests at p < 0.05 for flanking markers, 5% with an additive QTL), and
+  of `aa` tests at p < 0.05 for flanking markers, 6% with an additive QTL), and
   a low `r2` does not protect against it. To
   test linked SNPs, put the known QTL (dosage and heterozygote indicator) in
   `X`.
@@ -284,7 +284,9 @@ and each given the others.
   single-trait mode, also for the number of traits.
 - Rare genotypes: an interaction needs `min_count` individuals in each cell of
   its table, so with rare alleles most pairs are tested for `aa` only.
-- Not available: `random`, `fit_G_env()` fits, permutations.
+- **Pass `random`** (litter, nurse) when the fit has it: `fit$random` gives the
+  covariances, and the scan warns if the levels are missing.
+- Not available: `fit_G_env()` fits, permutations.
 
 ### Dominance, haplotypes, and GEMMA
 

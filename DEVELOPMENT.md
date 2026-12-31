@@ -499,6 +499,11 @@ SNPs' additive and dominance terms, given the four main effects.
   exact, while `lambda` comes from the screen.
 - **Rare cells:** `usable()` in C++ and `.indri_epi_usable()` in R hold the same
   `min_count` rule. Change both.
+- **Extra random effects** reuse `src/scan_random.cpp`. The exact fits hold all
+  eight terms in one system per pair and solve its submatrices for the reduced
+  models. For the screen the whitened traits are correlated, so the mean
+  denominator is a matrix over traits, `Gamma = L L'`, and the residuals are
+  multiplied by `L^-T`, which makes it the identity.
 - **No epistatic kernel:** an unmodelled additive by additive background did not
   inflate the test (measured below), unlike polygenic GxE.
 
