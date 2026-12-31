@@ -207,8 +207,8 @@ added <- indri_epistasis(Y_added, dosage, fit = fit_added, A = A, X = X,
 print(added, n = 5)
 ```
 
-The strongest pairs all lie in the two simulated regions, and the pair that we simulated comes second, with a joint p-value of 1.8 &times; 10<sup>-8</sup>.
-Its `aa` test is stronger (2.6 &times; 10<sup>-12</sup>) because it spends 9 degrees of freedom on the interaction that is present, whereas the joint test spends 36 on the four.
+The strongest pairs all lie in the two simulated regions, and the pair that we simulated comes second, with a joint p-value of 8.5 &times; 10<sup>-8</sup>.
+Its `aa` test is stronger (1.8 &times; 10<sup>-11</sup>) because it spends 9 degrees of freedom on the interaction that is present, whereas the joint test spends 36 on the four.
 The `ad`, `da` and `dd` tests of this pair have p-values above 0.05, so the scan also identifies the type of the interaction.
 
 ```{r peak, fig.height = 4}
@@ -246,7 +246,7 @@ effect <- indri_epistasis(Y_added, dosage, fit = fit_added, A = A, X = X,
 round(cbind(added = size, effect[, c("a1", "a2", "aa", "ad", "da", "dd")]), 3)
 ```
 
-The `aa` coefficients of the three affected traits are 0.32, 0.25 and 0.18 grams, against simulated values of 0.28, 0.24 and 0.22, and those of the other traits are at most 0.07 grams from zero.
+The `aa` coefficients of the three affected traits are 0.33, 0.23 and 0.17 grams, against simulated values of 0.28, 0.24 and 0.22, and those of the other traits are at most 0.07 grams from zero.
 Estimates of the strongest pairs of a scan tend to be too large, because pairs are chosen for their estimates.
 
 ```{r means}
@@ -323,10 +323,10 @@ Each point is a pair of markers, the dashed lines mark the QTL, and the colour i
 Dark grey points are pairs of markers too similar to be tested.
 
 The false signal comes from the dominance of the QTL.
-With an additive QTL, 6% of the tests have p < 0.05, close to the expected 5%.
-With a dominant QTL the average is 15%, and it reaches 87% for the markers on its two sides.
+With an additive QTL, 5% of the tests have p < 0.05, as expected.
+With a dominant QTL the average is 15%, and it reaches 85% for the markers on its two sides.
 The dominance terms of the two markers do not capture the heterozygotes at the QTL completely, and the product of their additive terms picks up part of the remainder.
-With the QTL in `X` the rate returns to 6%.
+With the QTL in `X` the rate returns to 5%.
 
 We simulated an intercross, where linkage is the same in the two directions of the cross.
 In outbred populations an additive QTL in linkage disequilibrium with both markers can also produce apparent epistasis (Wood et al. 2014).

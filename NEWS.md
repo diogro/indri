@@ -3,8 +3,8 @@
 * `random` in `indri_gwas()` now works with `dominance`, `gxe`, permutations and
   `fdr`, and with a background from `fit_G_env()`, which takes `random` too.
 * The vignettes include the nurse of each mouse as a random effect. In the LG/SM
-  cross, where many pups were cross-fostered, leaving it out overestimated the
-  heritability of all nine weight gains.
+  cross, where many pups were cross-fostered, leaving it out raised the estimated
+  heritability of all nine weight gains, by up to 0.35.
 
 # indri 1.6.0
 

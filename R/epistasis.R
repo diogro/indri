@@ -92,8 +92,8 @@
 #' **Linked SNPs.** A QTL with dominance makes the SNPs on its two sides look
 #' epistatic when it acts alone, because the terms of the two SNPs capture its
 #' heterozygotes only in part and the `"aa"` product picks up some of the rest.
-#' In simulations on the LG/SM F3, up to 87% of the `"aa"` tests of SNPs around a
-#' dominant QTL had p < 0.05, and 6% around an additive one (see
+#' In simulations on the LG/SM F3, up to 85% of the `"aa"` tests of SNPs around a
+#' dominant QTL had p < 0.05, and 5% around an additive one (see
 #' `vignette("indri-epistasis")`). In an outbred population additive QTL can do
 #' the same (Wood et al. 2014). Give `snp_info` so that pairs on the same
 #' chromosome are left out. Where linkage disequilibrium is short, a finite

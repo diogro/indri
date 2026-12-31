@@ -132,7 +132,7 @@ c(estimable = sum(dom$dominance_estimable),
 plot(dom, which = "dominance", threshold = threshold)
 ```
 
-Only `r sum(dom$pvalues_dominance <= threshold, na.rm = TRUE)` marker passes
+Only `r sum(dom$pvalues_dominance <= threshold, na.rm = TRUE)` markers pass
 the Bonferroni threshold for dominance conditional on the additive effect. When
 `dominance = TRUE`, `pvalues` stores the joint additive-plus-dominance test and
 `pvalues_dominance` tests the dominance deviation given the additive effect.

@@ -302,7 +302,8 @@ the nine weekly weight gains and one uses the organ weights; the rendered
 articles are hosted at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and priors**](https://diogro.github.io/indri/articles/indri-G.html):
-  reml, asreml and stanimal on the same data, reading a fit, the prior of the
+  reml, asreml and stanimal on the same data, the nurse as a random effect,
+  reading a fit, the prior of the
   stanimal blocks, and `G` against `P`.
 - [**Genome scans for many traits**](https://diogro.github.io/indri/articles/indri-gwas.html):
   multi- and single-trait scans, thresholds and permutations, dominance,

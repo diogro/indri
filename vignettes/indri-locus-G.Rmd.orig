@@ -81,9 +81,9 @@ round(share, 2)
 Together, the `r length(loci)` loci account for `r round(100 * min(share))` to
 `r round(100 * max(share))`% of the genetic variance per trait, leaving the
 remainder to smaller-effect loci below the mapping threshold. Their genetic
-correlations are substantially higher than the polygenic estimates, because a
-small set of pleiotropic large-effect loci affecting multiple weekly intervals
-generates a tightly integrated covariance matrix.
+correlations are on average slightly higher than the polygenic estimates (mean
+0.38 against 0.32). They are strongest between adjacent weeks, where the same
+loci act, and near zero or negative between early and late growth.
 
 ## Comparing with the polygenic G
 
@@ -100,12 +100,11 @@ round(rbind(`loci G vs polygenic G` = compare(locus$G, fit$G),
 
 Random skewers measures the similarity in predicted responses to random
 selection gradients, and Krzanowski's statistic compares the subspaces spanned
-by the first four principal components. Although the locus-implied correlations
-are larger in magnitude, the locus-based `G` produces similar predicted
-selection responses to the polygenic `G` (random skewers correlation
+by the first four principal components. The locus-based `G` predicts selection
+responses similar to those of the polygenic `G` (random skewers correlation
 `r round(compare(locus$G, fit$G)[["random_skewers"]], 2)`), indicating that
-the mapped loci capture the primary directions of genetic covariance while
-omitting much of the polygenic variance along minor axes.
+the mapped loci capture the main directions of genetic covariance, although they
+explain a small part of the genetic variance.
 
 ```{r compare-figure, fig.height = 4}
 library(ggplot2)

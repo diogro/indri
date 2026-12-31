@@ -14,7 +14,8 @@ genetic covariance matrices they imply (Melo, Marroig and Wolf 2019), allowing
 comparison between mapped-locus covariance and the total polygenic `G`. This
 vignette applies the function to the loci identified in *Genome scans for many
 traits* and compares the resulting matrix with the polygenic `G` from
-*Estimating G for many traits*. The results shown here are precomputed.
+*Estimating G for many traits*, both estimated with the nurse as a random
+effect. The results shown here are precomputed.
 
 ## The idea
 
@@ -30,7 +31,8 @@ the sum to obtain the total implied `G` and `D`.
 
 ``` r
 # The data every vignette uses: the nine weekly weight gains of the LG/SM F3
-# mice, with the fixed effects of the original analyses.
+# mice, with the fixed effects of the original analyses and the female that
+# nursed each mouse.
 library(indri)
 traits <- lgsm_traits$growth
 d <- lgsm_f3[lgsm_f3$ID %in% rownames(lgsm_genotypes$A), ]
@@ -39,6 +41,7 @@ Y <- as.matrix(d[traits])
 rownames(Y) <- d$ID
 X <- stats::model.matrix(~ SEX + factor(COHORT) + LSB + LSW, d)
 rownames(X) <- d$ID
+nurse <- as.character(d$NURSE)
 A <- lgsm_A[rownames(Y), rownames(Y)]
 dosage <- lgsm_genotypes$A[rownames(Y), ] + 1
 info <- transform(lgsm_markers, pos = cM)
@@ -50,10 +53,10 @@ dir.create("cache", showWarnings = FALSE)
 ``` r
 fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
   fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-        progress = FALSE)
+        progress = FALSE, random = list(nurse = nurse))
 dom <- if (file.exists("cache/scan_dominance.rds")) readRDS("cache/scan_dominance.rds") else
   indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-             dominance = TRUE)
+             random = list(nurse = nurse), dominance = TRUE)
 ```
 
 ## Choosing the loci
@@ -70,8 +73,8 @@ best <- tapply(seq_along(dom$pvalues), info$chrom, function(i)
   i[which.min(dom$pvalues[i])])
 loci <- info$snp[best[dom$pvalues[best] <= threshold]]
 loci
-#>  [1] "rs3683945"  "rs8263587"  "rs13477831" "rs6377710"  "rs3722157" 
-#>  [6] "rs3683030"  "rs6410533"  "rs13480678" "rs3661657"  "rs3679276" 
+#>  [1] "rs3688042"   "mCV23002990" "rs13477831"  "rs6377710"   "rs3722157"  
+#>  [6] "rs3683030"   "rs6410533"   "rs13480678"  "rs3661657"   "rs3679276"  
 #> [11] "rs6352085"
 ```
 
@@ -82,30 +85,30 @@ loci
 locus <- indri_locus_G(dom$a[loci, , drop = FALSE], dom$d[loci, , drop = FALSE], genotypes = dosage)
 round(sqrt(diag(locus$G)), 3)
 #>  growth12  growth23  growth34  growth45  growth56  growth67  growth78  growth89 
-#>     0.140     0.250     0.427     0.380     0.249     0.234     0.147     0.177 
+#>     0.137     0.241     0.408     0.359     0.251     0.232     0.139     0.168 
 #> growth910 
-#>     0.180
+#>     0.161
 round(cov2cor(locus$G), 2)
 #>           growth12 growth23 growth34 growth45 growth56 growth67 growth78
-#> growth12      1.00     0.23     0.43     0.03     0.10     0.03     0.01
-#> growth23      0.23     1.00     0.75     0.11     0.50     0.37     0.27
-#> growth34      0.43     0.75     1.00     0.51     0.72     0.57     0.47
-#> growth45      0.03     0.11     0.51     1.00     0.86     0.62     0.53
-#> growth56      0.10     0.50     0.72     0.86     1.00     0.79     0.70
-#> growth67      0.03     0.37     0.57     0.62     0.79     1.00     0.96
-#> growth78      0.01     0.27     0.47     0.53     0.70     0.96     1.00
-#> growth89      0.20     0.42     0.48     0.33     0.59     0.88     0.84
-#> growth910    -0.04     0.12     0.04    -0.03     0.27     0.68     0.69
+#> growth12      1.00     0.31     0.38    -0.06    -0.06    -0.18    -0.07
+#> growth23      0.31     1.00     0.81     0.12     0.41     0.30     0.36
+#> growth34      0.38     0.81     1.00     0.49     0.64     0.51     0.52
+#> growth45     -0.06     0.12     0.49     1.00     0.85     0.62     0.46
+#> growth56     -0.06     0.41     0.64     0.85     1.00     0.81     0.60
+#> growth67     -0.18     0.30     0.51     0.62     0.81     1.00     0.89
+#> growth78     -0.07     0.36     0.52     0.46     0.60     0.89     1.00
+#> growth89      0.05     0.25     0.39     0.30     0.52     0.85     0.81
+#> growth910    -0.23    -0.09    -0.12    -0.05     0.22     0.63     0.57
 #>           growth89 growth910
-#> growth12      0.20     -0.04
-#> growth23      0.42      0.12
-#> growth34      0.48      0.04
-#> growth45      0.33     -0.03
-#> growth56      0.59      0.27
-#> growth67      0.88      0.68
-#> growth78      0.84      0.69
-#> growth89      1.00      0.82
-#> growth910     0.82      1.00
+#> growth12      0.05     -0.23
+#> growth23      0.25     -0.09
+#> growth34      0.39     -0.12
+#> growth45      0.30     -0.05
+#> growth56      0.52      0.22
+#> growth67      0.85      0.63
+#> growth78      0.81      0.57
+#> growth89      1.00      0.80
+#> growth910     0.80      1.00
 ```
 
 Allele frequencies and pairwise linkage disequilibrium among the selected loci
@@ -120,17 +123,17 @@ variance explained by these loci:
 share <- diag(locus$G) / diag(fit$G)
 round(share, 2)
 #>  growth12  growth23  growth34  growth45  growth56  growth67  growth78  growth89 
-#>      0.07      0.08      0.28      0.14      0.15      0.15      0.08      0.10 
+#>      0.16      0.12      0.31      0.21      0.22      0.20      0.15      0.16 
 #> growth910 
 #>      0.11
 ```
 
-Together, the 11 loci account for 7 to
-28% of the genetic variance per trait, leaving the
+Together, the 11 loci account for 11 to
+31% of the genetic variance per trait, leaving the
 remainder to smaller-effect loci below the mapping threshold. Their genetic
-correlations are substantially higher than the polygenic estimates, because a
-small set of pleiotropic large-effect loci affecting multiple weekly intervals
-generates a tightly integrated covariance matrix.
+correlations are on average slightly higher than the polygenic estimates (mean
+0.38 against 0.32). They are strongest between adjacent weeks, where the same
+loci act, and near zero or negative between early and late growth.
 
 ## Comparing with the polygenic G
 
@@ -145,18 +148,17 @@ compare <- function(x, y) c(
 round(rbind(`loci G vs polygenic G` = compare(locus$G, fit$G),
             `loci D vs loci G` = compare(locus$D + diag(1e-8, nrow(locus$D)), locus$G)), 2)
 #>                       random_skewers krzanowski correlation_of_entries
-#> loci G vs polygenic G           0.79       0.75                   0.43
-#> loci D vs loci G                0.55       0.63                   0.34
+#> loci G vs polygenic G           0.87       0.74                   0.61
+#> loci D vs loci G                0.53       0.56                   0.31
 ```
 
 Random skewers measures the similarity in predicted responses to random
 selection gradients, and Krzanowski's statistic compares the subspaces spanned
-by the first four principal components. Although the locus-implied correlations
-are larger in magnitude, the locus-based `G` produces similar predicted
-selection responses to the polygenic `G` (random skewers correlation
-0.79), indicating that
-the mapped loci capture the primary directions of genetic covariance while
-omitting much of the polygenic variance along minor axes.
+by the first four principal components. The locus-based `G` predicts selection
+responses similar to those of the polygenic `G` (random skewers correlation
+0.87), indicating that
+the mapped loci capture the main directions of genetic covariance, although they
+explain a small part of the genetic variance.
 
 
 ``` r
@@ -180,11 +182,12 @@ ggplot(entries, aes(polygenic, loci)) +
 no_ld <- indri_locus_G(dom$a[loci, , drop = FALSE], dom$d[loci, , drop = FALSE], genotypes = dosage, ld = FALSE)
 round(c(with_ld = sum(diag(locus$G)), without_ld = sum(diag(no_ld$G))), 4)
 #>    with_ld without_ld 
-#>     0.6101     0.5703
+#>     0.5628     0.5383
 ```
 
-Total additive genetic variance summed across the nine traits is 0.6101 when
-linkage disequilibrium among the 11 loci is included, compared with 0.5703
+Total additive genetic variance summed across the nine traits is
+0.563 when linkage disequilibrium among the
+11 loci is included, compared with 0.538
 under linkage equilibrium, reflecting small net positive LD covariances across
 the selected markers.
 

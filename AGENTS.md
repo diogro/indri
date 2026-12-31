@@ -270,8 +270,8 @@ and dominance effects of both: `aa`, `ad`, `da` and `dd`, together (`p_joint`)
 and each given the others.
 
 - **Pass `snp_info` with `chrom`.** Pairs on the same chromosome are then left
-  out. A QTL with dominance makes the SNPs around it look epistatic (up to 87%
-  of `aa` tests at p < 0.05 for flanking markers, 6% with an additive QTL), and
+  out. A QTL with dominance makes the SNPs around it look epistatic (up to 85%
+  of `aa` tests at p < 0.05 for flanking markers, 5% with an additive QTL), and
   a low `r2` does not protect against it. To
   test linked SNPs, put the known QTL (dosage and heterozygote indicator) in
   `X`.

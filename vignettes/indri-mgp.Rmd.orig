@@ -453,7 +453,13 @@ data.frame(dim = 1:6, fraction = round(fit$dims$fraction, 3),
            p_nurse = signif(with_nurse$dims$p_value, 2))
 ```
 
-NURSE_TEXT
+The nurse accounts for 3 to 6% of the variance of these traits, measured in
+adult mice, against 38% for growth in the second week (*Estimating G for many
+traits*). Including it changes little beyond what relatedness already does: the
+first dimension holds 60% of the genetic variance, as with `A + I`, and all six
+dimensions remain significant. Dimensions 1, 2, 3 and 6 keep their directions
+(cosines >= 0.99). Dimensions 4 and 5, which hold similar shares, exchange
+places, so their order should not be interpreted.
 
 ## Summary
 
@@ -467,7 +473,7 @@ NURSE_TEXT
 | significant dimensions | 1 and 3 (paper's test, all mice) | all six (sequential test, within families) |
 | chromosome 6, dimension 1 | limb length, 85% | general size, 83% |
 | other approaches | similar first two dimensions | similar; approach iii least stable |
-| relationship matrix (GLS) | limited effect | limited effect |
+| relationship matrix (GLS) | limited effect | limited effect, also with the nurse |
 
 ## Reference
 

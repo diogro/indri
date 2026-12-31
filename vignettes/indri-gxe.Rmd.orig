@@ -90,8 +90,8 @@ round(cbind(paired = fit_env$corr_between[, 1],
             usual = fit_usual_subsets$corr_between[, 1]), 2)
 ```
 
-For nine traits, the two designs differ by at most 0.05, with the trait-paired
-estimates generally higher where correlations are strongest. Because the
+The trait-paired estimates are higher for all nine traits, by up to 0.23, in the
+direction expected from the simulations. Because the
 downward bias of the standard design increases with trait count in simulations
 (0.77 at 10 traits and 0.67 at 30 traits for a true correlation of 1),
 trait-paired blocking becomes increasingly important for larger trait sets.
