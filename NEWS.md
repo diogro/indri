@@ -1,3 +1,13 @@
+# indri (development version)
+
+* New `indri_epistasis()` (experimental) scans pairs of SNPs for epistasis over
+  many traits. It tests additive by additive, additive by dominance, dominance by
+  additive and dominance by dominance interactions, together and one by one,
+  given the additive and dominance effects of both SNPs. It takes all pairs,
+  chosen SNPs against the genome, or a list of pairs. Scans of more than 200,000
+  pairs are screened with a fast approximate test, and the candidates are fitted
+  exactly.
+
 # indri 1.5.0
 
 * The `"stanimal"` engine now uses `stanimal`'s default prior for its blocks:

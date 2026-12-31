@@ -1,0 +1,315 @@
+---
+title: "Epistasis: interactions between pairs of loci"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Epistasis: interactions between pairs of loci}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r knitr, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE, fig.path = "figures/indri-epistasis-",
+                      fig.width = 7, fig.height = 3.6, dpi = 96)
+options(width = 95)
+```
+
+Two loci interact, or show epistasis, when the effect of a genotype at one locus depends on the genotype at the other.
+In this vignette we scan pairs of markers for interactions that affect nine weekly weight gains in the LG/SM F3 mice, using `indri_epistasis()`.
+We first test the main QTL against the rest of the genome and then test all pairs of markers.
+We then simulate an interaction to show how a true one appears in the results, and simulate the main source of false positives, which is a QTL with dominance between two linked markers.
+The vignette builds on *Genome scans for many traits*, and the results shown here are precomputed.
+
+**Experimental status.** `indri_epistasis()` is new and its arguments may change.
+It does not yet take extra random effects such as litter or nurse, or fits from `fit_G_env()`.
+
+## Setup
+
+```{r setup-data, code = readLines("setup.R")}
+```
+
+```{r fit}
+library(ggplot2)
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
+        progress = FALSE)
+c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
+```
+
+## The model
+
+For each pair of markers we fit the additive effects (`a1`, `a2`) and the dominance effects (`d1`, `d2`) of both, and test the four products of these terms.
+
+| term | interaction |
+|---|---|
+| `aa` | additive by additive |
+| `ad` | additive effect of the first marker by dominance of the second |
+| `da` | dominance of the first marker by additive effect of the second |
+| `dd` | dominance by dominance |
+
+The joint test (`p_joint`) asks whether any of the four interactions affects any of the traits, which gives it 4 degrees of freedom per trait.
+The other four p-values test one interaction given the other three, with one degree of freedom per trait.
+The background is the mixed model of `indri_gwas()`, that is, the genetic covariance `G` among relatives and the residual covariance `E` from `fit_G()`.
+
+The terms are coded so that they are uncorrelated when the two markers are in linkage equilibrium (Álvarez-Castro and Carlborg 2007).
+The additive term is the centred number of alleles, and the dominance term is the heterozygote indicator after removing its regression on the number of alleles.
+Without this coding, an interaction of one type would also appear as another.
+As a consequence, the additive coefficients are average effects of an allele in this sample, and they differ from the `a` of `indri_gwas(dominance = TRUE)`, which is half the difference between homozygotes.
+
+## Known QTL against the genome
+
+Testing a few loci against the genome needs far fewer tests than scanning all pairs.
+We take the strongest marker on each chromosome that passes the Bonferroni threshold of the single-locus scan.
+
+```{r hits}
+single <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
+                     dominance = TRUE)
+best <- tapply(seq_along(single$pvalues), info$chrom, function(i)
+  i[which.min(single$pvalues[i])])
+hits <- info$snp[best[single$pvalues[best] <= 0.05 / ncol(dosage)]]
+hits
+```
+
+```{r known}
+known <- indri_epistasis(Y, dosage, fit = fit, A = A, X = X, snps = hits,
+                         snp_info = info, cores = cores)
+print(known, n = 5)
+```
+
+Because we pass `snp_info`, pairs of markers on the same chromosome are left out, for the reason given in the section on linked markers.
+By default the scan returns the pairs in which any of the five p-values is below 10 divided by the number of pairs, so a scan without any epistasis still returns about ten pairs per test.
+**A returned pair is therefore not a significant pair.**
+
+The smallest joint p-value is `r signif(min(known$pairs$p_joint), 2)`, above the Bonferroni threshold of `r signif(0.05 / known$n_pairs, 2)` for `r format(known$n_pairs, big.mark = ",")` pairs.
+We find no evidence that the `r length(hits)` main QTL interact with other loci.
+
+## All pairs of markers
+
+Epistasis does not require either locus to have an effect of its own, so we also test all pairs on different chromosomes.
+
+```{r all}
+all <- indri_epistasis(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
+                       cores = cores)
+print(all, n = 5)
+```
+
+The genomic inflation factors compare the median test statistic with its expectation without epistasis.
+They are close to 1 for the five tests (`r sprintf("%.2f", min(all$lambda))` to `r sprintf("%.2f", max(all$lambda))`), which indicates that the background model is adequate for most pairs.
+
+### A threshold from simulated traits
+
+The Bonferroni threshold treats the `r format(all$n_pairs, big.mark = ",")` pairs as independent, but neighbouring markers in an F3 are strongly correlated, so it could be too strict.
+We check it with traits simulated under the fitted model, that is, with the estimated `G` and `E` and no epistasis.
+We scan each simulated data set and keep its smallest p-values.
+Permuting the genotypes would not serve here, because it also removes the main effects and the relationship between genotypes and pedigree.
+The approximate screen (`method = "screen"`) makes this affordable, and the p-values it returns are still exact.
+
+```{r simulate}
+R_A <- chol(A)
+simulate_traits <- function() {
+  noise <- function() matrix(rnorm(length(Y)), nrow(Y))
+  y <- t(R_A) %*% noise() %*% chol(fit$G) + noise() %*% chol(fit$E)
+  dimnames(y) <- dimnames(Y)
+  y
+}
+tests <- c("p_joint", "p_aa", "p_ad", "p_da", "p_dd")
+smallest <- function(scan) sapply(scan$pairs[tests], min, na.rm = TRUE)
+```
+
+```{r null, cache = FALSE}
+set.seed(1)
+null <- replicate(500, smallest(
+  indri_epistasis(simulate_traits(), dosage, fit = fit, A = A, X = X,
+                  snp_info = info, method = "screen", cores = cores)))
+threshold <- apply(null, 1, quantile, 0.05)
+genomewide <- data.frame(
+  observed = smallest(all), threshold = threshold,
+  p_genomewide = (rowSums(null <= smallest(all)) + 1) / (ncol(null) + 1))
+signif(genomewide, 2)
+```
+
+`threshold` is the p-value that 5% of the simulated scans reach anywhere in the genome, and `p_genomewide` is the proportion of simulated scans with a p-value as small as the one observed.
+The thresholds lie between 8.7 &times; 10<sup>-7</sup> and 1.5 &times; 10<sup>-6</sup>, close to the Bonferroni threshold of 8.5 &times; 10<sup>-7</sup>, so the correlation between markers makes little difference here.
+
+No test reaches its threshold in the observed traits.
+The strongest `aa` and `dd` signals come closest, with genome-wide p-values of 0.076 and 0.060, but these are the best two of five tests and the correction for having looked at all five would raise them further.
+These data are therefore compatible with the absence of epistasis between unlinked loci.
+They do not exclude interactions that are too small to detect in 1548 mice.
+
+## What an interaction looks like
+
+To see what the scan reports when there is epistasis, we simulate traits with the `G` and `E` of the mice and add one additive by additive interaction.
+It involves the middle markers of chromosomes 2 and 7 and affects the three weight gains from week 4 to week 7, by a quarter of their standard deviation per unit of the product.
+Neither marker has a main effect.
+
+```{r add}
+set.seed(2)
+middle <- function(chrom) {
+  on <- which(info$chrom == chrom)
+  info$snp[on[which.min(abs(info$cM[on] - mean(range(info$cM[on]))))]]
+}
+pair <- c(middle(2), middle(7))
+info[match(pair, info$snp), c("snp", "chrom", "cM")]
+a <- scale(dosage[, pair], scale = FALSE)
+sd_trait <- sqrt(diag(fit$G + fit$E))
+size <- 0.25 * sd_trait * (seq_along(traits) %in% 4:6)
+Y_added <- simulate_traits() + outer(a[, 1] * a[, 2], size)
+round(var(a[, 1] * a[, 2]) * max(size / sd_trait)^2, 3)
+```
+
+The last line gives the variance that the interaction adds to each of the three traits, as a proportion of their variance without it.
+We estimate `G` and `E` from these traits, as one would with real data, and scan all pairs.
+
+```{r scan-added}
+fit_added <- fit_G(Y_added, X = X, A = A, engine = "reml", cores = cores,
+                   seed = 1L, progress = FALSE)
+added <- indri_epistasis(Y_added, dosage, fit = fit_added, A = A, X = X,
+                         snp_info = info, cores = cores)
+print(added, n = 5)
+```
+
+The strongest pair is the one we simulated, with a joint p-value of 7.9 &times; 10<sup>-11</sup>.
+The `aa` test is stronger (1.5 &times; 10<sup>-15</sup>) because it spends 9 degrees of freedom on the interaction that is present, whereas the joint test spends 36 on the four.
+The `ad`, `da` and `dd` tests of this pair show nothing, with p-values above 0.2, so the scan also identifies the type of the interaction.
+
+```{r peak, fig.height = 4}
+chrom <- info$chrom[match(pair, info$snp)]
+grid <- expand.grid(snp1 = info$snp[info$chrom == chrom[1]],
+                    snp2 = info$snp[info$chrom == chrom[2]],
+                    stringsAsFactors = FALSE)
+peak <- indri_epistasis(Y_added, dosage, fit = fit_added, A = A, X = X,
+                        pairs = grid, cores = cores)$pairs
+rank_of <- function(snp) {
+  chrom <- info$chrom[match(snp, info$snp)][1]
+  match(snp, info$snp[info$chrom == chrom])
+}
+at <- data.frame(x = rank_of(pair[1]), y = rank_of(pair[2]))
+ggplot(peak, aes(rank_of(snp1), rank_of(snp2), fill = -log10(p_aa))) +
+  geom_tile() +
+  geom_point(data = at, aes(x, y), inherit.aes = FALSE, shape = 4, size = 3) +
+  scale_fill_gradient(low = "grey95", high = "#8a4b0f") +
+  labs(x = paste("marker along chromosome", chrom[1]),
+       y = paste("marker along chromosome", chrom[2]),
+       fill = expression(-log[10](p[aa]))) +
+  theme_minimal()
+```
+
+The figure shows the `aa` test for all pairs of markers on the two chromosomes, with a cross at the pair we used.
+Linkage spreads the signal over the neighbours of both markers, so a peak marks two regions and not two genes.
+
+The coefficients of each pair are in `effects`, in the units of the traits.
+
+```{r effects}
+effect <- indri_epistasis(Y_added, dosage, fit = fit_added, A = A, X = X,
+                          pairs = t(pair))$effects[1, , ]
+round(cbind(added = size, effect[, c("a1", "a2", "aa", "ad", "da", "dd")]), 3)
+```
+
+The `aa` coefficients of the three affected traits are 0.32, 0.31 and 0.18 grams, against simulated values of 0.28, 0.24 and 0.22, and those of the other traits are near zero.
+Estimates of the strongest pairs of a scan tend to be too large, because pairs are chosen for their estimates.
+
+```{r means}
+trait <- "growth56"
+r <- lm.fit(X, Y_added)$residuals[, trait]
+cells <- aggregate(list(mean = r), list(g1 = dosage[, pair[1]], g2 = dosage[, pair[2]]), mean)
+cells$se <- aggregate(r, list(dosage[, pair[1]], dosage[, pair[2]]),
+                      function(v) sd(v) / sqrt(length(v)))$x
+ggplot(cells, aes(g1, mean, colour = factor(g2))) +
+  geom_line() +
+  geom_pointrange(aes(ymin = mean - se, ymax = mean + se), size = 0.3) +
+  scale_x_continuous(breaks = 0:2) +
+  scale_colour_manual(values = c("grey70", "#c98a4b", "#5c3006")) +
+  labs(x = paste("alleles at", pair[1]), colour = paste("alleles at", pair[2]),
+       y = paste(trait, "(grams, after fixed effects)")) +
+  theme_minimal()
+```
+
+The points are the means of the nine two-locus genotypes, with one standard error on each side.
+Without epistasis the three lines would be parallel.
+Here the effect of an allele at `r pair[1]` changes sign with the genotype at `r pair[2]`, which is why neither marker needs a detectable effect of its own.
+
+## Linked markers
+
+A single QTL can make the markers around it look epistatic, without interacting with anything.
+We simulate this with a QTL in the middle of chromosome 1, which we remove from the markers that we scan.
+In half of the simulated data sets the QTL is additive, and in the other half its heterozygote differs from the mean of the homozygotes and the homozygotes are equal.
+We test all pairs of the other markers of the chromosome twice, first as they are and then with the QTL among the fixed effects (`X`).
+
+```{r linked-scan}
+set.seed(3)
+qtl <- match(middle(1), info$snp)
+rest <- setdiff(which(info$chrom == 1), qtl)
+linked <- t(combn(info$snp[rest], 2))
+genotype <- cbind(additive = dosage[, qtl] - 1, dominant = dosage[, qtl] == 1)
+X_qtl <- cbind(X, qtl_a = genotype[, 1], qtl_d = genotype[, 2])
+one <- function(type) {
+  y <- simulate_traits() +
+    outer(genotype[, type], 0.3 * sd_trait * sample(c(-1, 1), ncol(Y), TRUE))
+  fit <- fit_G(y, X = X, A = A, cores = cores, progress = FALSE)
+  sapply(list(ignored = X, `in X` = X_qtl), function(X) {
+    found <- indri_epistasis(y, dosage, fit = fit, A = A, X = X, pairs = linked,
+                             cores = cores)$pairs
+    order <- match(paste(linked[, 1], linked[, 2]), paste(found$snp1, found$snp2))
+    found$p_aa[order] < 0.05
+  })
+}
+false_rate <- do.call(rbind, lapply(colnames(genotype), function(type) {
+  hits <- replicate(100, one(type))                # pair x model x data set
+  rate <- apply(hits, 1:2, mean)
+  data.frame(snp1 = linked[, 1], snp2 = linked[, 2],
+             qtl = paste(type, "QTL"), model = rep(colnames(rate), each = nrow(rate)),
+             rate = c(rate))
+}))
+aggregate(rate ~ model + qtl, false_rate, function(r)
+  c(mean = mean(r), highest = max(r)))
+```
+
+```{r linked-plot, fig.height = 5.6}
+cM <- function(snp) info$cM[match(snp, info$snp)]
+false_rate$panel <- paste0(false_rate$qtl, ", ", false_rate$model)
+ggplot(false_rate, aes(cM(snp1), cM(snp2), colour = rate)) +
+  geom_point(size = 1.8) +
+  geom_vline(xintercept = info$cM[qtl], linetype = "dashed", colour = "grey50") +
+  geom_hline(yintercept = info$cM[qtl], linetype = "dashed", colour = "grey50") +
+  facet_wrap(~ panel) +
+  scale_colour_gradient(low = "grey88", high = "#8a4b0f", limits = c(0, 1)) +
+  labs(x = "first marker (cM)", y = "second marker (cM)",
+       colour = "false positive rate\nof aa at p < 0.05") +
+  coord_equal() + theme_minimal()
+```
+
+Each point is a pair of markers, the dashed lines mark the QTL, and the colour is the proportion of 100 simulated data sets in which the `aa` test had p < 0.05.
+Dark grey points are pairs of markers too similar to be tested.
+
+The false signal comes from the dominance of the QTL.
+With an additive QTL, 5% of the tests have p < 0.05, as expected.
+With a dominant QTL the average is 15%, and it reaches 87% for the markers on its two sides.
+The dominance terms of the two markers do not capture the heterozygotes at the QTL completely, and the product of their additive terms picks up part of the remainder.
+With the QTL in `X` the rate returns to 6%.
+
+We simulated an intercross, where linkage is the same in the two directions of the cross.
+In outbred populations an additive QTL in linkage disequilibrium with both markers can also produce apparent epistasis (Wood et al. 2014).
+
+The correlation between the two markers does not separate the safe pairs from the others.
+In other simulations with these genotypes, false signals remained between markers of the same chromosome with a squared correlation below 0.01 (`DEVELOPMENT.md`).
+
+This leads to three recommendations.
+
+- Pass `snp_info`, so that pairs on the same chromosome are left out. In an outbred population, where linkage disequilibrium is short, a finite `min_distance` may be enough.
+- To test linked markers, put the known QTL of the chromosome in `X`, both its number of alleles and its heterozygote indicator.
+- Keep `dominance = TRUE`, because without the dominance effects of the markers this false signal is much stronger.
+
+## Larger scans
+
+With more than 200,000 pairs, `indri_epistasis()` first screens all pairs with an approximate test and then fits the candidates exactly.
+With 2000 individuals and 100 traits, the screen took about 70 seconds per million pairs on one core, against about 35 minutes for the exact tests.
+Threads (`cores`) shorten both.
+
+When alleles are rare, many two-locus genotypes have few or no individuals and cannot support a test.
+An interaction is tested only if each cell of its genotype table has at least `min_count` individuals (5 by default), and `n_terms` gives the number of interactions tested for each pair.
+In this F3 almost all pairs on different chromosomes support the four, but with rare alleles most pairs are tested for `aa` only.
+
+## References
+
+Álvarez-Castro, J. M. and Carlborg, Ö. (2007). A unified model for functional and statistical epistasis and its application in quantitative trait loci analysis. *Genetics* 176, 1151-1167. <https://doi.org/10.1534/genetics.106.067348>
+
+Wood, A. R. et al. (2014). Another explanation for apparent epistasis. *Nature* 514, E3-E5. <https://doi.org/10.1038/nature13691>

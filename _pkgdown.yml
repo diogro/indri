@@ -43,6 +43,7 @@ reference:
   - indri_gwas
   - indri_gwas_haplotypes
   - indri_gwas_local
+  - indri_epistasis
   - summary.indri_gwas_local
   - plot.indri_gwas_local
   - indri_gemma
@@ -84,6 +85,7 @@ articles:
   contents:
   - indri-gwas
   - indri-gxe
+  - indri-epistasis
 - title: Genotype-phenotype maps
   navbar: Genotype-phenotype maps
   contents:

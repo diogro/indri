@@ -200,6 +200,14 @@ be tested in seconds.
   matrices within and between environments, which removes background inflation.
   Because `fit_G_env()` currently underestimates cross-environment genetic
   correlations, the resulting interaction tests are conservative.
+- **Epistasis (experimental).** `indri_epistasis()` tests the interactions
+  between pairs of SNPs given the additive and dominance effects of both: all
+  four together (`p_joint`) and additive by additive, additive by dominance,
+  dominance by additive and dominance by dominance on their own. It scans all
+  pairs, chosen SNPs against the genome (`snps`), or a list (`pairs`), and
+  returns the pairs below a p-value threshold. Pass `snp_info` so that pairs on
+  the same chromosome are left out: a QTL with dominance between two
+  markers makes them look epistatic.
 - **Permutations.** Setting `n_permutations` repeats the scan with genotypes
   permuted across individuals, returning `pvalues_empirical` and the
   permutation-based false discovery rate estimate `qvalues_empirical`. When
@@ -289,7 +297,7 @@ permutation testing, and summary plots.
 
 ## Vignettes
 
-Five precomputed vignettes analyse the LG/SM F3 dataset (`lgsm_f3`). Four use
+Six precomputed vignettes analyse the LG/SM F3 dataset (`lgsm_f3`). Five use
 the nine weekly weight gains and one uses the organ weights; the rendered
 articles are hosted at <https://diogro.github.io/indri/>:
 
@@ -304,6 +312,9 @@ articles are hosted at <https://diogro.github.io/indri/>:
 - [**Genotype-by-environment scans**](https://diogro.github.io/indri/articles/indri-gxe.html):
   genetic covariance within and between the sexes, and interaction scans
   with two backgrounds.
+- [**Epistasis**](https://diogro.github.io/indri/articles/indri-epistasis.html):
+  interactions between pairs of loci, a genome-wide threshold from simulated
+  traits, and false signals between linked markers.
 - [**Multivariate genotype-phenotype mapping**](https://diogro.github.io/indri/articles/indri-mgp.html):
   `indri_mgp()` applied to organ and body weights, reproducing the analyses of
   Mitteroecker, Cheverud and Pavlicev (2016).

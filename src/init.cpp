@@ -12,6 +12,7 @@ static const R_CallMethodDef calls[] = {
   {"indri_random_null", (DL_FUNC) &indri_random_null, 8},
   {"indri_random_background", (DL_FUNC) &indri_random_background, 8},
   {"indri_random_scan", (DL_FUNC) &indri_random_scan, 4},
+  {"indri_pairs_screen", (DL_FUNC) &indri_pairs_screen, 17},
   {"indri_local_test", (DL_FUNC) &indri_local_test, 6},
   {"indri_mgp_values", (DL_FUNC) &indri_mgp_values, 3},
   {NULL, NULL, 0}
