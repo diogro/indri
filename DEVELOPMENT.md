@@ -1410,8 +1410,7 @@ abbreviations of the map are shared by two chromosomes.
    prior problem. Check longer chains on those blocks, and whether the litter
    variance the stanimal engine cannot model makes them hard to identify.
 8. **Extra random effects are partial.** `fit_G(random = )` needs the reml,
-   sommer or asreml engine, and scans with `random` do not take `dominance`, `gxe`,
-   permutations, `fdr` or a `fit_G_env()` fit.
+   sommer or asreml engine: the stanimal and wombat engines do not take them.
 9. **A factor (horseshoe) prior for stanimal blocks** changes what G is
    estimated; not exposed.
 

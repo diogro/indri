@@ -424,6 +424,37 @@ alone removes all variance shared among sibs as though traits were completely
 heritable, whereas `A + delta I` reflects the phenotypic covariance among
 relatives.
 
+### The nurse
+
+Many of these mice were raised by a female other than their mother, and mice
+that share a nurse resemble each other for reasons other than their genes. The
+method has no random effects, but `A` can be any covariance among the mice. We
+estimate how much of the variance is genetic, due to the nurse, and residual
+with `fit_G()`, average these shares over the six traits, and use the resulting
+covariance:
+
+```{r nurse}
+nurse <- as.character(d$NURSE)
+parts <- fit_G(Y, X = X, A = A, random = list(nurse = nurse), cores = cores,
+               seed = 1, progress = FALSE)
+variances <- cbind(genetic = diag(parts$G), nurse = diag(parts$random$nurse),
+                   residual = diag(parts$E))
+shares <- variances / rowSums(variances)
+round(rbind(shares, mean = colMeans(shares)), 2)
+w <- colMeans(shares)
+V <- w[["genetic"]] * A + w[["nurse"]] * outer(nurse, nurse, "==") +
+  w[["residual"]] * diag(nrow(A))
+with_nurse <- indri_mgp(Y, dosage, X = X, A = V, dominance = TRUE,
+                        scale = TRUE, n_components = 80,
+                        n_permutations = 9999, seed = 1, cores = cores)
+data.frame(dim = 1:6, fraction = round(fit$dims$fraction, 3),
+           fraction_nurse = round(with_nurse$dims$fraction, 3),
+           cosine_b = round(abs(colSums(with_nurse$b * fit$b)), 2),
+           p_nurse = signif(with_nurse$dims$p_value, 2))
+```
+
+NURSE_TEXT
+
 ## Summary
 
 | | paper (F2 and F3, 11 traits) | here (F3, 6 traits) |

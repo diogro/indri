@@ -17,7 +17,8 @@ genetic covariance matrices they imply (Melo, Marroig and Wolf 2019), allowing
 comparison between mapped-locus covariance and the total polygenic `G`. This
 vignette applies the function to the loci identified in *Genome scans for many
 traits* and compares the resulting matrix with the polygenic `G` from
-*Estimating G for many traits*. The results shown here are precomputed.
+*Estimating G for many traits*, both estimated with the nurse as a random
+effect. The results shown here are precomputed.
 
 ## The idea
 
@@ -36,10 +37,10 @@ the sum to obtain the total implied `G` and `D`.
 ```{r inputs}
 fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
   fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-        progress = FALSE)
+        progress = FALSE, random = list(nurse = nurse))
 dom <- if (file.exists("cache/scan_dominance.rds")) readRDS("cache/scan_dominance.rds") else
   indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-             dominance = TRUE)
+             random = list(nurse = nurse), dominance = TRUE)
 ```
 
 ## Choosing the loci
@@ -125,8 +126,9 @@ no_ld <- indri_locus_G(dom$a[loci, , drop = FALSE], dom$d[loci, , drop = FALSE],
 round(c(with_ld = sum(diag(locus$G)), without_ld = sum(diag(no_ld$G))), 4)
 ```
 
-Total additive genetic variance summed across the nine traits is 0.6101 when
-linkage disequilibrium among the 11 loci is included, compared with 0.5703
+Total additive genetic variance summed across the nine traits is
+`r round(sum(diag(locus$G)), 3)` when linkage disequilibrium among the
+`r length(loci)` loci is included, compared with `r round(sum(diag(no_ld$G)), 3)`
 under linkage equilibrium, reflecting small net positive LD covariances across
 the selected markers.
 

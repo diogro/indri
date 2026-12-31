@@ -29,9 +29,9 @@ It does not take fits from `fit_G_env()` yet.
 
 ```{r fit}
 library(ggplot2)
-nurse <- as.character(d$NURSE)
-fit <- fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-             progress = FALSE, random = list(nurse = nurse))
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
+        progress = FALSE, random = list(nurse = nurse))
 c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
 ```
 
@@ -92,7 +92,8 @@ We take the strongest marker on each chromosome that passes the Bonferroni thres
 
 ```{r hits}
 single <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-                     random = list(nurse = nurse), cores = cores)
+                     random = list(nurse = nurse), dominance = TRUE,
+                     cores = cores)
 best <- tapply(seq_along(single$pvalues), info$chrom, function(i)
   i[which.min(single$pvalues[i])])
 hits <- info$snp[best[single$pvalues[best] <= 0.05 / ncol(dosage)]]

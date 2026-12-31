@@ -247,9 +247,9 @@ litters coinciding with full-sib families:
 
 Omitting litter left the test calibrated but inflated `G` roughly threefold;
 fixed dummies absorbed family means, inflated test statistics, and reduced
-power. `random` requires the `reml`, `sommer`, or `asreml` engine in `fit_G()`
-and cannot currently be combined with `dominance`, `gxe`, permutations, `fdr`,
-or a `fit_G_env()` object in `indri_gwas()`.
+power. `random` requires the `reml`, `sommer`, or `asreml` engine in `fit_G()`.
+In `indri_gwas()` it combines with `dominance`, `gxe`, permutations and `fdr`, and
+with a `fit_G_env(random = )` fit.
 
 ### Genotype by environment
 

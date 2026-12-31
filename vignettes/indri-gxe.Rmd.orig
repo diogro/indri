@@ -35,7 +35,7 @@ background without G×E.
 ```{r fit}
 fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
   fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-        progress = FALSE)
+        progress = FALSE, random = list(nurse = nurse))
 table(d$SEX)
 table(tapply(d$SEX, d$FAMILY, function(s) length(unique(s))))
 ```
@@ -52,12 +52,13 @@ genetic covariances both within and between sexes. Because sex differences in
 means are absorbed into the state-specific intercepts, the sex column is
 dropped from `X`. No individual is observed in both sexes, a missing-data
 pattern not yet supported by the default `"reml"` engine, so `fit_G_env()` uses
-`sommer`:
+`sommer`. The nurse enters as in `fit_G()`, with a covariance over the same
+eighteen states, because a female's litter includes both sexes:
 
 ```{r fit-env}
 X_env <- X[, colnames(X) != "SEXM"]
 fit_env <- fit_G_env(Y, env = d$SEX, X = X_env, A = A, cores = cores,
-                     seed = 1L, progress = FALSE)
+                     random = list(nurse = nurse), seed = 1L, progress = FALSE)
 fit_env
 ```
 
@@ -84,7 +85,7 @@ on the mouse growth data yields:
 ```{r subsets-compare}
 fit_usual_subsets <- fit_G_env(Y, env = d$SEX, X = X_env, A = A,
                                min_cooccurrence = 1L, cores = cores,
-                               seed = 1L, progress = FALSE)
+                               random = list(nurse = nurse), seed = 1L, progress = FALSE)
 round(cbind(paired = fit_env$corr_between[, 1],
             usual = fit_usual_subsets$corr_between[, 1]), 2)
 ```
@@ -126,7 +127,8 @@ Scans using the true covariance matrix were calibrated in both scenarios.
 
 ## Two scans
 
-The code below compares the standard background (`G` and `E` from `fit_G()`)
+The code below compares the standard background (`G`, the nurse covariance and
+`E` from `fit_G()`)
 with the environment-specific background from `fit_G_env()`, setting
 `gxe = "SEXM"` so each marker's dosage interacts with the male indicator. Note
 that if `dominance = TRUE` is also requested, dominance enters these scans as a
@@ -134,10 +136,11 @@ main effect only.
 
 ```{r scans}
 usual <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-                    gxe = "SEXM")
+                    random = list(nurse = nurse), gxe = "SEXM", cores = cores)
 time_env <- system.time(
   by_sex <- indri_gwas(Y, dosage, fit = fit_env, A = A, X = X,
-                       snp_info = info, gxe = "SEXM"))
+                       snp_info = info, random = list(nurse = nurse),
+                       gxe = "SEXM", cores = cores))
 lambda <- function(p, df) qchisq(median(p, na.rm = TRUE), df, lower.tail = FALSE) /
   qchisq(0.5, df, lower.tail = FALSE)
 data.frame(background = c("usual", "environment-specific"),
@@ -169,7 +172,7 @@ background and `r round(lambda(by_sex$pvalues_gxe, ncol(Y)), 2)` with the
 environment-specific background), with the environment-specific model removing
 part of the inflation as observed in simulations. Residual inflation may
 reflect polygenic genotype-by-sex interaction distributed across linked loci
-or unmodelled terms such as sex-specific litter effects. Neither scan produces
+or unmodelled terms such as sex-specific maternal effects. Neither scan produces
 any Bonferroni-significant markers
 (`r gxe_hits[["usual"]]` and `r gxe_hits[["environment_specific"]]`), so these
 data provide no strong evidence for single loci with sex-specific effects.
@@ -202,6 +205,6 @@ ggplot(effects, aes(week, effect, colour = sex)) +
 Because the environment-specific covariance does not factor as a single
 Kronecker product, the scan cannot reuse the single eigendecomposition of the
 standard model. Instead, it computes a generalised eigendecomposition once per
-connected group of relatives. This remains fast for family-structured designs
+connected group of mice that are related or share a nurse. This remains fast for family-structured designs
 such as the LG/SM cross (taking seconds here), but becomes substantially more
 expensive for a dense genomic relationship matrix.

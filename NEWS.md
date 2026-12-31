@@ -1,3 +1,11 @@
+# indri (development version)
+
+* `random` in `indri_gwas()` now works with `dominance`, `gxe`, permutations and
+  `fdr`, and with a background from `fit_G_env()`, which takes `random` too.
+* The vignettes include the nurse of each mouse as a random effect. In the LG/SM
+  cross, where many pups were cross-fostered, leaving it out overestimated the
+  heritability of all nine weight gains.
+
 # indri 1.6.0
 
 * New `indri_epistasis()` (experimental) scans pairs of SNPs for epistasis over

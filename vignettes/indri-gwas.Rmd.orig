@@ -14,8 +14,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE, fig.path =
 
 This vignette scans the genome of the LG/SM F3 mice for loci affecting nine
 weekly weight gains using joint multi-trait tests, single-trait tests, and
-dominance models. It reuses the `G` and `E` matrices estimated in *Estimating G
-for many traits*, and the results shown here are precomputed.
+dominance models. It reuses the covariance matrices estimated in *Estimating G
+for many traits*, including that of the nurse, and the results shown here are precomputed.
 
 ## Setup
 
@@ -25,7 +25,7 @@ for many traits*, and the results shown here are precomputed.
 ```{r fit}
 fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
   fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-        progress = FALSE)
+        progress = FALSE, random = list(nurse = nurse))
 c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
 ```
 
@@ -36,17 +36,19 @@ places the 353 markers on the genetic map in centimorgans (cM).
 ## The multi-trait scan
 
 Each marker is tested jointly against all nine traits in a linear mixed model
-whose covariance matrix combines `G`, `E`, and the relationship matrix `A`:
+whose covariance matrix combines `G` with the relationship matrix `A`, the
+nurse covariance with the nurse of each mouse, and `E`. The levels of the nurse
+are passed in `random`, and its covariance comes from `fit`:
 
 ```{r multi}
-multi <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info)
+multi <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
+                    random = list(nurse = nurse), cores = cores)
 multi
 summary(multi, n = 8)
 ```
 
-`delta` is the variance ratio between `E` and `G` re-estimated under the null
-model. Its value of `r round(multi$delta, 3)` indicates that the `G` and `E`
-estimated by `fit_G()` match the covariance structure of the scanned data. The
+`delta` multiplies `E` and is re-estimated under the null model. Its value of
+`r round(multi$delta, 3)` indicates that the covariances estimated by `fit_G()` match the covariance structure of the scanned data. The
 genomic inflation factor `lambda_gc`, which compares the median test statistic
 with its null expectation, is `r round(summary(multi)$lambda_gc, 2)`. In an F3
 intercross between lines divergently selected for body size, high inflation is
@@ -67,8 +69,9 @@ regions rather than isolated SNPs.
 ## Trait by trait
 
 ```{r single}
-single <- indri_gwas(Y, dosage, A = A, X = X, snp_info = info,
-                     mode = "single_trait", adjust = "effective")
+single <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
+                     random = list(nurse = nurse), mode = "single_trait",
+                     adjust = "effective", cores = cores)
 single$n_tests
 plot(single, threshold = threshold)
 ```
@@ -103,7 +106,7 @@ permutation-based estimate of the false discovery rate:
 
 ```{r permutations}
 perm <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-                   n_permutations = 999L, fdr = 0.05, seed = 1L, cores = cores)
+                   random = list(nurse = nurse), n_permutations = 999L, fdr = 0.05, seed = 1L, cores = cores)
 perm$fdr_threshold
 sum(perm$qvalues_empirical <= 0.05)
 ```
@@ -122,7 +125,8 @@ genome:
 
 ```{r dominance}
 dom <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-                  dominance = TRUE)
+                  random = list(nurse = nurse), dominance = TRUE,
+                  cores = cores)
 c(estimable = sum(dom$dominance_estimable),
   dominance_hits = sum(dom$pvalues_dominance <= threshold, na.rm = TRUE))
 plot(dom, which = "dominance", threshold = threshold)
