@@ -1,4 +1,4 @@
-# indri (development version)
+# indri 1.7.0
 
 * `random` in `indri_gwas()` now works with `dominance`, `gxe`, permutations and
   `fdr`, and with a background from `fit_G_env()`, which takes `random` too.

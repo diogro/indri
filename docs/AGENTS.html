@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -309,7 +309,7 @@
 <td>1.19</td>
 <td>0.083</td>
 <td>0.14</td>
-</tr></tbody></table><p>Omitting litter left the test calibrated but inflated <code>G</code> roughly threefold; fixed dummies absorbed family means, inflated test statistics, and reduced power. <code>random</code> requires the <code>reml</code>, <code>sommer</code>, or <code>asreml</code> engine in <code><a href="reference/fit_G.html">fit_G()</a></code> and cannot currently be combined with <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code>, or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> object in <code><a href="reference/indri_gwas.html">indri_gwas()</a></code>.</p>
+</tr></tbody></table><p>Omitting litter left the test calibrated but inflated <code>G</code> roughly threefold; fixed dummies absorbed family means, inflated test statistics, and reduced power. <code>random</code> requires the <code>reml</code>, <code>sommer</code>, or <code>asreml</code> engine in <code><a href="reference/fit_G.html">fit_G()</a></code>. In <code><a href="reference/indri_gwas.html">indri_gwas()</a></code> it combines with <code>dominance</code>, <code>gxe</code>, permutations and <code>fdr</code>, and with a <code>fit_G_env(random = )</code> fit.</p>
 </div>
 <div class="section level3">
 <h3 id="genotype-by-environment">Genotype by environment<a class="anchor" aria-label="anchor" href="#genotype-by-environment"></a></h3>
@@ -319,7 +319,7 @@
 <h3 id="epistasis">Epistasis<a class="anchor" aria-label="anchor" href="#epistasis"></a></h3>
 <p><code><a href="reference/indri_epistasis.html">indri_epistasis()</a></code> tests four interactions per pair of SNPs, given the additive and dominance effects of both: <code>aa</code>, <code>ad</code>, <code>da</code> and <code>dd</code>, together (<code>p_joint</code>) and each given the others.</p>
 <ul><li>
-<strong>Pass <code>snp_info</code> with <code>chrom</code>.</strong> Pairs on the same chromosome are then left out. A QTL with dominance makes the SNPs around it look epistatic (up to 87% of <code>aa</code> tests at p &lt; 0.05 for flanking markers, 6% with an additive QTL), and a low <code>r2</code> does not protect against it. To test linked SNPs, put the known QTL (dosage and heterozygote indicator) in <code>X</code>.</li>
+<strong>Pass <code>snp_info</code> with <code>chrom</code>.</strong> Pairs on the same chromosome are then left out. A QTL with dominance makes the SNPs around it look epistatic (up to 85% of <code>aa</code> tests at p &lt; 0.05 for flanking markers, 5% with an additive QTL), and a low <code>r2</code> does not protect against it. To test linked SNPs, put the known QTL (dosage and heterozygote indicator) in <code>X</code>.</li>
 <li>
 <strong>Keep <code>dominance = TRUE</code>.</strong> Without it, the false signal around a dominant QTL is much stronger.</li>
 <li>

@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -596,6 +596,58 @@ observation of a limited effect. Whitening by <code>A</code> alone
 removes all variance shared among sibs as though traits were completely
 heritable, whereas <code>A + delta I</code> reflects the phenotypic
 covariance among relatives.</p>
+<div class="section level3">
+<h3 id="the-nurse">The nurse<a class="anchor" aria-label="anchor" href="#the-nurse"></a>
+</h3>
+<p>Many of these mice were raised by a female other than their mother,
+and mice that share a nurse resemble each other for reasons other than
+their genes. The method has no random effects, but <code>A</code> can be
+any covariance among the mice. We estimate how much of the variance is
+genetic, due to the nurse, and residual with <code><a href="../reference/fit_G.html">fit_G()</a></code>,
+average these shares over the six traits, and use the resulting
+covariance:</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">nurse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">NURSE</span><span class="op">)</span></span>
+<span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, cores <span class="op">=</span> <span class="va">cores</span>,</span>
+<span>               seed <span class="op">=</span> <span class="fl">1</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">variances</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>genetic <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">parts</span><span class="op">$</span><span class="va">G</span><span class="op">)</span>, nurse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">parts</span><span class="op">$</span><span class="va">random</span><span class="op">$</span><span class="va">nurse</span><span class="op">)</span>,</span>
+<span>                   residual <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">parts</span><span class="op">$</span><span class="va">E</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">shares</span> <span class="op">&lt;-</span> <span class="va">variances</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">variances</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="va">shares</span>, mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">shares</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt;        genetic nurse residual</span></span>
+<span><span class="co">#&gt; FATPAD    0.48  0.03     0.49</span></span>
+<span><span class="co">#&gt; HEART     0.23  0.06     0.71</span></span>
+<span><span class="co">#&gt; KIDNEY    0.48  0.05     0.47</span></span>
+<span><span class="co">#&gt; SPLEEN    0.22  0.03     0.74</span></span>
+<span><span class="co">#&gt; LIVER     0.41  0.06     0.53</span></span>
+<span><span class="co">#&gt; WEEK10    0.78  0.03     0.19</span></span>
+<span><span class="co">#&gt; mean      0.44  0.04     0.52</span></span>
+<span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">shares</span><span class="op">)</span></span>
+<span><span class="va">V</span> <span class="op">&lt;-</span> <span class="va">w</span><span class="op">[[</span><span class="st">"genetic"</span><span class="op">]</span><span class="op">]</span> <span class="op">*</span> <span class="va">A</span> <span class="op">+</span> <span class="va">w</span><span class="op">[[</span><span class="st">"nurse"</span><span class="op">]</span><span class="op">]</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="va">nurse</span>, <span class="va">nurse</span>, <span class="st">"=="</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="va">w</span><span class="op">[[</span><span class="st">"residual"</span><span class="op">]</span><span class="op">]</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">with_nurse</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_mgp.html">indri_mgp</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">V</span>, dominance <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                        scale <span class="op">=</span> <span class="cn">TRUE</span>, n_components <span class="op">=</span> <span class="fl">80</span>,</span>
+<span>                        n_permutations <span class="op">=</span> <span class="fl">9999</span>, seed <span class="op">=</span> <span class="fl">1</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>dim <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">6</span>, fraction <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">dims</span><span class="op">$</span><span class="va">fraction</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>           fraction_nurse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">with_nurse</span><span class="op">$</span><span class="va">dims</span><span class="op">$</span><span class="va">fraction</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>           cosine_b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">with_nurse</span><span class="op">$</span><span class="va">b</span> <span class="op">*</span> <span class="va">fit</span><span class="op">$</span><span class="va">b</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>           p_nurse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">signif</a></span><span class="op">(</span><span class="va">with_nurse</span><span class="op">$</span><span class="va">dims</span><span class="op">$</span><span class="va">p_value</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      dim fraction fraction_nurse cosine_b p_nurse</span></span>
+<span><span class="co">#&gt; dim1   1    0.671          0.602     1.00  0.0001</span></span>
+<span><span class="co">#&gt; dim2   2    0.126          0.163     0.99  0.0001</span></span>
+<span><span class="co">#&gt; dim3   3    0.084          0.099     0.99  0.0001</span></span>
+<span><span class="co">#&gt; dim4   4    0.051          0.059     0.04  0.0001</span></span>
+<span><span class="co">#&gt; dim5   5    0.043          0.052     0.04  0.0001</span></span>
+<span><span class="co">#&gt; dim6   6    0.025          0.025     0.99  0.0048</span></span></code></pre></div>
+<p>The nurse accounts for 3 to 6% of the variance of these traits,
+measured in adult mice, against 38% for growth in the second week
+(<em>Estimating G for many traits</em>). Including it changes little
+beyond what relatedness already does: the first dimension holds 60% of
+the genetic variance, as with <code>A + I</code>, and all six dimensions
+remain significant. Dimensions 1, 2, 3 and 6 keep their directions
+(cosines &gt;= 0.99). Dimensions 4 and 5, which hold similar shares,
+exchange places, so their order should not be interpreted.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="summary">Summary<a class="anchor" aria-label="anchor" href="#summary"></a>
@@ -656,7 +708,7 @@ covariance among relatives.</p>
 <tr class="odd">
 <td>relationship matrix (GLS)</td>
 <td>limited effect</td>
-<td>limited effect</td>
+<td>limited effect, also with the nurse</td>
 </tr>
 </tbody>
 </table>

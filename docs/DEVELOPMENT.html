@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -1788,7 +1788,7 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <li><p><strong>Shrinkage intensity.</strong> The Ledoit-Wolf intensity from the REML draws overshrinks a strong <code>G</code>; a cross-validated or bootstrap intensity, or stanimal’s posterior draws, may do better. Bending (Hayes and Hill 1981; Meyer and Kirkpatrick 2010) remains the quantitative-genetics framing.</p></li>
 <li><p><strong><code><a href="reference/fit_G_env.html">fit_G_env()</a></code> is still conservative.</strong> Trait-paired subsets removed most of the bias in the cross-environment correlations; what remains is a boundary loss within the blocks (about 0.85 of the truth) and, at 30 traits, estimation noise in a 60-state <code>G</code>. The other options considered for polygenic GxE in a scan were a G x E random effect (an extra kernel per environment term, which needs a second variance component) and a genomic-control-style correction of the interaction test by its own lambda.</p></li>
 <li><p><strong>stanimal blocks that do not mix on the LG/SM growth data.</strong> In the G vignette, six of 33 four-trait blocks (1548 mice, nine gains) have split-Rhat 1.06-1.15 at LKJ 1, and six still do at LKJ 2 and 4: not a prior problem. Check longer chains on those blocks, and whether the litter variance the stanimal engine cannot model makes them hard to identify.</p></li>
-<li><p><strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the reml, sommer or asreml engine, and scans with <code>random</code> do not take <code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code> or a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fit.</p></li>
+<li><p><strong>Extra random effects are partial.</strong> <code>fit_G(random = )</code> needs the reml, sommer or asreml engine: the stanimal and wombat engines do not take them.</p></li>
 <li><p><strong>A factor (horseshoe) prior for stanimal blocks</strong> changes what G is estimated; not exposed.</p></li>
 <li><p><strong>Window scans (<code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code>) are experimental.</strong> Still to do: agreement with the <code>cldla</code> pipeline on shared data and the same IBD matrices (single trait, <code>"refit"</code>); calibration and power with many founders or an outbred population, at realistic marker density, and with <code><a href="reference/fit_G.html">fit_G()</a></code>’s <code>G</code>; a window covariance free of <code>G</code>’s shape; permutation or simulation thresholds (the mixture null is conservative); <code>"refit"</code> with random terms; a null for peak calling under LOCO, where a polygenic background alone gives family-wise peaks (above); ARG-based window relationships (local genealogies); the cost of rotating each window’s loadings from phased haplotypes (<code>O(N^2 r)</code>; founder windows rotate a chromosome once) at large N.</p></li>
 </ol></div>

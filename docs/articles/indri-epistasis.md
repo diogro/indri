@@ -23,7 +23,8 @@ yet.
 ``` r
 
 # The data every vignette uses: the nine weekly weight gains of the LG/SM F3
-# mice, with the fixed effects of the original analyses.
+# mice, with the fixed effects of the original analyses and the female that
+# nursed each mouse.
 library(indri)
 traits <- lgsm_traits$growth
 d <- lgsm_f3[lgsm_f3$ID %in% rownames(lgsm_genotypes$A), ]
@@ -32,6 +33,7 @@ Y <- as.matrix(d[traits])
 rownames(Y) <- d$ID
 X <- stats::model.matrix(~ SEX + factor(COHORT) + LSB + LSW, d)
 rownames(X) <- d$ID
+nurse <- as.character(d$NURSE)
 A <- lgsm_A[rownames(Y), rownames(Y)]
 dosage <- lgsm_genotypes$A[rownames(Y), ] + 1
 info <- transform(lgsm_markers, pos = cM)
@@ -42,9 +44,9 @@ dir.create("cache", showWarnings = FALSE)
 ``` r
 
 library(ggplot2)
-nurse <- as.character(d$NURSE)
-fit <- fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-             progress = FALSE, random = list(nurse = nurse))
+fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
+  fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
+        progress = FALSE, random = list(nurse = nurse))
 c(mice = nrow(Y), traits = ncol(Y), markers = ncol(dosage))
 #>    mice  traits markers 
 #>    1548       9     353
@@ -142,13 +144,14 @@ passes the Bonferroni threshold of the single-locus scan.
 ``` r
 
 single <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-                     random = list(nurse = nurse), cores = cores)
+                     random = list(nurse = nurse), dominance = TRUE,
+                     cores = cores)
 best <- tapply(seq_along(single$pvalues), info$chrom, function(i)
   i[which.min(single$pvalues[i])])
 hits <- info$snp[best[single$pvalues[best] <= 0.05 / ncol(dosage)]]
 hits
-#>  [1] "rs4137502"  "rs13476846" "rs13477831" "rs6377710"  "rs3722157"  "rs3683030"  "rs6410533" 
-#>  [8] "rs13480678" "rs13481093" "rs3679276"  "rs3663148"  "rs6194744"
+#>  [1] "rs3688042"   "mCV23002990" "rs13477831"  "rs6377710"   "rs3722157"   "rs3683030"  
+#>  [7] "rs6410533"   "rs13480678"  "rs3661657"   "rs3679276"   "rs6352085"
 ```
 
 ``` r
@@ -158,19 +161,25 @@ known <- indri_epistasis(Y, dosage, fit = fit, A = A, X = X, snps = hits,
                          cores = cores)
 print(known, n = 5)
 #> indri scan for epistasis: multi-trait (exact) 
-#>   3,930 pairs tested, 9 traits, 1548 individuals
+#>   3,601 pairs tested, 9 traits, 1548 individuals
 #>   extra random effects: nurse 
 #>   left out: pairs on the same chromosome 
-#>   genomic inflation: joint 1.035, aa 1.036, ad 1.026, da 1.016, dd 1.009 
-#>   45 with a p-value <= 0.00254; Bonferroni for one test: 1.27e-05
+#>   genomic inflation: joint 1.024, aa 1.037, ad 1.036, da 1.004, dd 1.003 
+#>   50 with a p-value <= 0.00278; Bonferroni for one test: 1.39e-05
 #> 
-#>        snp1      snp2       r2 min_cell n_terms  p_joint     p_aa     p_ad    p_da    p_dd
-#>   rs3663148 rs6263380 0.000212       78       4 0.000120 0.001035 4.13e-01 0.03271 0.00957
-#>   rs3663148 rs3682382 0.001329       74       4 0.000221 0.004499 4.96e-01 0.01335 0.01024
-#>  rs13480678 rs3661631 0.001678       72       4 0.000290 0.041673 8.29e-01 0.00352 0.00177
-#>   rs6194744 rs6207869 0.001436       91       4 0.000480 0.000518 4.05e-01 0.10636 0.02812
-#>  rs13476846 rs3724116 0.002528       87       4 0.000889 0.030893 6.79e-05 0.54029 0.53234
-#>   ... 40 more
+#>        snp1           snp2       r2 min_cell n_terms  p_joint     p_aa     p_ad     p_da
+#>   rs6352085      rs6263380 8.22e-05       79       4 0.000261 0.000416 0.407233 0.028068
+#>  rs13480678      rs3661631 1.68e-03       72       4 0.000290 0.041673 0.829166 0.003520
+#>   rs6352085 CEL-6_10519419 8.18e-03       73       4 0.000862 0.273317 0.000175 0.019249
+#>   rs6410533     rs13478051 8.42e-05       85       4 0.001063 0.004686 0.098929 0.236609
+#>   rs3722157     rs13477178 7.72e-05       81       4 0.001085 0.017152 0.233396 0.000117
+#>     p_dd
+#>  0.05806
+#>  0.00177
+#>  0.67872
+#>  0.04134
+#>  0.95068
+#>   ... 45 more
 ```
 
 Because we pass `snp_info`, pairs of markers on the same chromosome are
@@ -180,8 +189,8 @@ below 10 divided by the number of pairs, so a scan without any epistasis
 still returns about ten pairs per test. **A returned pair is therefore
 not a significant pair.**
 
-The smallest joint p-value is 1.2 × 10⁻⁴, above the Bonferroni threshold
-of 1.3 × 10⁻⁵ for 3,930 pairs. We find no evidence that the 12 main QTL
+The smallest joint p-value is 2.6 × 10⁻⁴, above the Bonferroni threshold
+of 1.4 × 10⁻⁵ for 3,601 pairs. We find no evidence that the 11 main QTL
 interact with other loci.
 
 ## All pairs of markers
@@ -259,17 +268,17 @@ genomewide <- data.frame(
   p_genomewide = (rowSums(null <= smallest(all)) + 1) / (ncol(null) + 1))
 signif(genomewide, 2)
 #>         observed threshold p_genomewide
-#> p_joint  1.1e-05   1.1e-06        0.410
-#> p_aa     3.0e-06   1.5e-06        0.098
-#> p_ad     9.5e-06   1.1e-06        0.330
-#> p_da     8.9e-07   8.7e-07        0.054
-#> p_dd     6.0e-06   1.3e-06        0.240
+#> p_joint  1.1e-05   9.3e-07        0.410
+#> p_aa     3.0e-06   1.3e-06        0.120
+#> p_ad     9.5e-06   1.0e-06        0.320
+#> p_da     8.9e-07   8.8e-07        0.054
+#> p_dd     6.0e-06   1.2e-06        0.290
 ```
 
 `threshold` is the p-value that 5% of the simulated scans reach anywhere
 in the genome, and `p_genomewide` is the proportion of simulated scans
 with a p-value as small as the one observed. The thresholds lie between
-8.7 × 10⁻⁷ and 1.5 × 10⁻⁶, close to the Bonferroni threshold of 8.5 ×
+8.8 × 10⁻⁷ and 1.3 × 10⁻⁶, close to the Bonferroni threshold of 8.5 ×
 10⁻⁷, so the correlation between markers makes little difference here.
 
 No test reaches its threshold in the observed traits. The strongest `da`
@@ -325,21 +334,21 @@ print(added, n = 5)
 #>   58,720 pairs tested, 9 traits, 1548 individuals
 #>   extra random effects: nurse 
 #>   left out: pairs on the same chromosome 
-#>   genomic inflation: joint 1.041, aa 1.042, ad 1.011, da 1.008, dd 1.023 
-#>   158 with a p-value <= 0.00017; Bonferroni for one test: 8.51e-07
+#>   genomic inflation: joint 1.032, aa 1.030, ad 1.003, da 1.008, dd 1.022 
+#>   150 with a p-value <= 0.00017; Bonferroni for one test: 8.51e-07
 #> 
 #>         snp1       snp2       r2 min_cell n_terms  p_joint     p_aa  p_ad   p_da  p_dd
-#>    rs3713848 rs13479385 1.04e-05       75       4 6.44e-09 2.97e-12 0.470 0.0288 0.790
-#>    rs6314788 rs13479385 3.82e-05       71       4 1.75e-08 2.59e-12 0.553 0.0569 0.861
-#>    rs6252400 rs13479385 4.16e-06       70       4 2.84e-08 2.03e-12 0.591 0.0525 0.936
-#>    rs6406705 rs13479385 2.07e-04       69       4 6.05e-08 2.12e-12 0.681 0.0622 0.967
-#>  mCV23002990 rs13479385 2.46e-05       72       4 8.26e-08 8.82e-12 0.650 0.0556 0.917
-#>   ... 153 more
+#>    rs3713848 rs13479385 1.04e-05       75       4 7.08e-08 6.74e-11 0.573 0.0239 0.764
+#>    rs6314788 rs13479385 3.82e-05       71       4 8.50e-08 1.80e-11 0.522 0.0701 0.892
+#>    rs6252400 rs13479385 4.16e-06       70       4 1.72e-07 1.99e-11 0.593 0.0669 0.938
+#>  mCV23002990 rs13479385 2.46e-05       72       4 3.83e-07 5.82e-11 0.659 0.0626 0.937
+#>    rs6406705 rs13479385 2.07e-04       69       4 4.35e-07 2.57e-11 0.640 0.0969 0.965
+#>   ... 145 more
 ```
 
 The strongest pairs all lie in the two simulated regions, and the pair
-that we simulated comes second, with a joint p-value of 1.8 × 10⁻⁸. Its
-`aa` test is stronger (2.6 × 10⁻¹²) because it spends 9 degrees of
+that we simulated comes second, with a joint p-value of 8.5 × 10⁻⁸. Its
+`aa` test is stronger (1.8 × 10⁻¹¹) because it spends 9 degrees of
 freedom on the interaction that is present, whereas the joint test
 spends 36 on the four. The `ad`, `da` and `dd` tests of this pair have
 p-values above 0.05, so the scan also identifies the type of the
@@ -388,19 +397,19 @@ effect <- indri_epistasis(Y_added, dosage, fit = fit_added, A = A, X = X,
                           random = list(nurse = nurse))$effects[1, , ]
 round(cbind(added = size, effect[, c("a1", "a2", "aa", "ad", "da", "dd")]), 3)
 #>           added     a1     a2     aa     ad     da     dd
-#> growth12  0.000 -0.006  0.018  0.005 -0.020  0.076  0.006
-#> growth23  0.000 -0.067 -0.041 -0.067 -0.037 -0.045  0.034
-#> growth34  0.000 -0.098 -0.023  0.015 -0.098 -0.097  0.116
-#> growth45  0.280  0.036  0.069  0.319  0.121  0.109 -0.070
-#> growth56  0.244 -0.025  0.045  0.248  0.048  0.101  0.082
-#> growth67  0.221  0.004 -0.005  0.180  0.073 -0.103  0.027
-#> growth78  0.000 -0.056  0.001  0.032  0.027  0.051 -0.015
-#> growth89  0.000  0.016  0.022  0.011  0.036  0.042 -0.071
-#> growth910 0.000 -0.006  0.013  0.049  0.099  0.017  0.058
+#> growth12  0.000 -0.010  0.014  0.004 -0.019  0.072  0.013
+#> growth23  0.000 -0.069 -0.044 -0.068 -0.036 -0.047  0.037
+#> growth34  0.000 -0.100 -0.030  0.019 -0.092 -0.098  0.111
+#> growth45  0.280  0.039  0.068  0.326  0.125  0.107 -0.072
+#> growth56  0.244 -0.024  0.047  0.229  0.025  0.105  0.093
+#> growth67  0.221  0.015  0.009  0.166  0.042 -0.096  0.024
+#> growth78  0.000 -0.046  0.011  0.042  0.025  0.053 -0.028
+#> growth89  0.000  0.000 -0.002  0.011  0.057  0.034 -0.045
+#> growth910 0.000  0.005  0.025  0.061  0.097  0.015  0.040
 ```
 
-The `aa` coefficients of the three affected traits are 0.32, 0.25 and
-0.18 grams, against simulated values of 0.28, 0.24 and 0.22, and those
+The `aa` coefficients of the three affected traits are 0.33, 0.23 and
+0.17 grams, against simulated values of 0.28, 0.24 and 0.22, and those
 of the other traits are at most 0.07 grams from zero. Estimates of the
 strongest pairs of a scan tend to be too large, because pairs are chosen
 for their estimates.
@@ -472,10 +481,10 @@ false_rate <- do.call(rbind, lapply(colnames(genotype), function(type) {
 aggregate(rate ~ model + qtl, false_rate, function(r)
   c(mean = mean(r), highest = max(r)))
 #>     model          qtl  rate.mean rate.highest
-#> 1 ignored additive QTL 0.05845794   0.15000000
-#> 2    in X additive QTL 0.05642523   0.14000000
-#> 3 ignored dominant QTL 0.15240654   0.87000000
-#> 4    in X dominant QTL 0.05567757   0.14000000
+#> 1 ignored additive QTL 0.05362150   0.16000000
+#> 2    in X additive QTL 0.05175234   0.15000000
+#> 3 ignored dominant QTL 0.14813084   0.85000000
+#> 4    in X dominant QTL 0.05184579   0.14000000
 ```
 
 ``` r
@@ -503,12 +512,11 @@ test had p \< 0.05. Dark grey points are pairs of markers too similar to
 be tested.
 
 The false signal comes from the dominance of the QTL. With an additive
-QTL, 6% of the tests have p \< 0.05, close to the expected 5%. With a
-dominant QTL the average is 15%, and it reaches 87% for the markers on
-its two sides. The dominance terms of the two markers do not capture the
-heterozygotes at the QTL completely, and the product of their additive
-terms picks up part of the remainder. With the QTL in `X` the rate
-returns to 6%.
+QTL, 5% of the tests have p \< 0.05, as expected. With a dominant QTL
+the average is 15%, and it reaches 85% for the markers on its two sides.
+The dominance terms of the two markers do not capture the heterozygotes
+at the QTL completely, and the product of their additive terms picks up
+part of the remainder. With the QTL in `X` the rate returns to 5%.
 
 We simulated an intercross, where linkage is the same in the two
 directions of the cross. In outbred populations an additive QTL in

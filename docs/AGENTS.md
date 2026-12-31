@@ -267,12 +267,10 @@ Omitting litter left the test calibrated but inflated `G` roughly
 threefold; fixed dummies absorbed family means, inflated test
 statistics, and reduced power. `random` requires the `reml`, `sommer`,
 or `asreml` engine in
-[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) and
-cannot currently be combined with `dominance`, `gxe`, permutations,
-`fdr`, or a
-[`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-object in
-[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md).
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md). In
+[`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
+it combines with `dominance`, `gxe`, permutations and `fdr`, and with a
+`fit_G_env(random = )` fit.
 
 ### Genotype by environment
 
@@ -299,8 +297,8 @@ dominance effects of both: `aa`, `ad`, `da` and `dd`, together
 
 - **Pass `snp_info` with `chrom`.** Pairs on the same chromosome are
   then left out. A QTL with dominance makes the SNPs around it look
-  epistatic (up to 87% of `aa` tests at p \< 0.05 for flanking markers,
-  6% with an additive QTL), and a low `r2` does not protect against it.
+  epistatic (up to 85% of `aa` tests at p \< 0.05 for flanking markers,
+  5% with an additive QTL), and a low `r2` does not protect against it.
   To test linked SNPs, put the known QTL (dosage and heterozygote
   indicator) in `X`.
 - **Keep `dominance = TRUE`.** Without it, the false signal around a

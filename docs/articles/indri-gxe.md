@@ -23,7 +23,8 @@ slightly reduced power under a null background without G×E.
 ``` r
 
 # The data every vignette uses: the nine weekly weight gains of the LG/SM F3
-# mice, with the fixed effects of the original analyses.
+# mice, with the fixed effects of the original analyses and the female that
+# nursed each mouse.
 library(indri)
 traits <- lgsm_traits$growth
 d <- lgsm_f3[lgsm_f3$ID %in% rownames(lgsm_genotypes$A), ]
@@ -32,6 +33,7 @@ Y <- as.matrix(d[traits])
 rownames(Y) <- d$ID
 X <- stats::model.matrix(~ SEX + factor(COHORT) + LSB + LSW, d)
 rownames(X) <- d$ID
+nurse <- as.character(d$NURSE)
 A <- lgsm_A[rownames(Y), rownames(Y)]
 dosage <- lgsm_genotypes$A[rownames(Y), ] + 1
 info <- transform(lgsm_markers, pos = cM)
@@ -43,7 +45,7 @@ dir.create("cache", showWarnings = FALSE)
 
 fit <- if (file.exists("cache/fit_reml.rds")) readRDS("cache/fit_reml.rds") else
   fit_G(Y, X = X, A = A, engine = "reml", cores = cores, seed = 1L,
-        progress = FALSE)
+        progress = FALSE, random = list(nurse = nurse))
 table(d$SEX)
 #> 
 #>   F   M 
@@ -70,26 +72,29 @@ intercepts, the sex column is dropped from `X`. No individual is
 observed in both sexes, a missing-data pattern not yet supported by the
 default `"reml"` engine, so
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-uses `sommer`:
+uses `sommer`. The nurse enters as in
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md), with a
+covariance over the same eighteen states, because a female’s litter
+includes both sexes:
 
 ``` r
 
 X_env <- X[, colnames(X) != "SEXM"]
 fit_env <- fit_G_env(Y, env = d$SEX, X = X_env, A = A, cores = cores,
-                     seed = 1L, progress = FALSE)
+                     random = list(nurse = nurse), seed = 1L, progress = FALSE)
 fit_env
 #> indri environment-specific G (experimental): 9 traits in 2 environments ( F, M )
 #> genetic correlation of each trait between environments:
 #>             F-M
-#> growth12  0.951
-#> growth23  0.973
-#> growth34  0.522
-#> growth45  0.905
-#> growth56  0.499
-#> growth67  0.797
-#> growth78  0.371
-#> growth89  0.610
-#> growth910 0.584
+#> growth12  0.812
+#> growth23  0.967
+#> growth34  0.625
+#> growth45  0.924
+#> growth56  0.583
+#> growth67  0.870
+#> growth78  0.411
+#> growth89  0.544
+#> growth910 0.782
 ```
 
 Like [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md),
@@ -123,32 +128,32 @@ Comparing both designs on the mouse growth data yields:
 
 fit_usual_subsets <- fit_G_env(Y, env = d$SEX, X = X_env, A = A,
                                min_cooccurrence = 1L, cores = cores,
-                               seed = 1L, progress = FALSE)
+                               random = list(nurse = nurse), seed = 1L, progress = FALSE)
 round(cbind(paired = fit_env$corr_between[, 1],
             usual = fit_usual_subsets$corr_between[, 1]), 2)
 #>           paired usual
-#> growth12    0.95  0.92
-#> growth23    0.97  0.95
-#> growth34    0.52  0.52
-#> growth45    0.90  0.92
-#> growth56    0.50  0.50
-#> growth67    0.80  0.79
-#> growth78    0.37  0.35
-#> growth89    0.61  0.56
-#> growth910   0.58  0.57
+#> growth12    0.81  0.58
+#> growth23    0.97  0.91
+#> growth34    0.63  0.61
+#> growth45    0.92  0.91
+#> growth56    0.58  0.57
+#> growth67    0.87  0.78
+#> growth78    0.41  0.33
+#> growth89    0.54  0.40
+#> growth910   0.78  0.61
 ```
 
-For nine traits, the two designs differ by at most 0.05, with the
-trait-paired estimates generally higher where correlations are
-strongest. Because the downward bias of the standard design increases
-with trait count in simulations (0.77 at 10 traits and 0.67 at 30 traits
-for a true correlation of 1), trait-paired blocking becomes increasingly
-important for larger trait sets.
+The trait-paired estimates are higher for all nine traits, by up to
+0.23, in the direction expected from the simulations. Because the
+downward bias of the standard design increases with trait count in
+simulations (0.77 at 10 traits and 0.67 at 30 traits for a true
+correlation of 1), trait-paired blocking becomes increasingly important
+for larger trait sets.
 
 `corr_between` reports each trait’s genetic correlation between the
 sexes. A value of 1 indicates identical genetic effects in males and
 females, whereas values below 1 indicate genotype-by-sex interaction in
-the polygenic background. Estimates here range from 0.37 to 0.97.
+the polygenic background. Estimates here range from 0.41 to 0.97.
 Accounting for the downward bias of roughly 15% near a true correlation
 of 1, values around 0.85 remain compatible with no interaction, while
 the lowest estimates provide stronger evidence of sex-specific genetic
@@ -158,11 +163,11 @@ architecture.
 
 round(sqrt(diag(fit_env$G)), 2)
 #>  growth12:F  growth23:F  growth34:F  growth45:F  growth56:F  growth67:F 
-#>        0.53        0.86        0.92        0.88        0.53        0.54 
+#>        0.32        0.72        0.80        0.65        0.34        0.44 
 #>  growth78:F  growth89:F growth910:F  growth12:M  growth23:M  growth34:M 
-#>        0.63        0.64        0.56        0.52        0.92        0.95 
+#>        0.46        0.59        0.44        0.39        0.73        0.82 
 #>  growth45:M  growth56:M  growth67:M  growth78:M  growth89:M growth910:M 
-#>        1.14        0.87        0.74        0.61        0.57        0.67
+#>        0.94        0.83        0.63        0.39        0.40        0.55
 ```
 
 ## Why the background matters for an interaction scan
@@ -185,7 +190,8 @@ covariance matrix were calibrated in both scenarios.
 
 ## Two scans
 
-The code below compares the standard background (`G` and `E` from
+The code below compares the standard background (`G`, the nurse
+covariance and `E` from
 [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md)) with the
 environment-specific background from
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md),
@@ -196,10 +202,11 @@ enters these scans as a main effect only.
 ``` r
 
 usual <- indri_gwas(Y, dosage, fit = fit, A = A, X = X, snp_info = info,
-                    gxe = "SEXM")
+                    random = list(nurse = nurse), gxe = "SEXM", cores = cores)
 time_env <- system.time(
   by_sex <- indri_gwas(Y, dosage, fit = fit_env, A = A, X = X,
-                       snp_info = info, gxe = "SEXM"))
+                       snp_info = info, random = list(nurse = nurse),
+                       gxe = "SEXM", cores = cores))
 lambda <- function(p, df) qchisq(median(p, na.rm = TRUE), df, lower.tail = FALSE) /
   qchisq(0.5, df, lower.tail = FALSE)
 data.frame(background = c("usual", "environment-specific"),
@@ -207,10 +214,10 @@ data.frame(background = c("usual", "environment-specific"),
                                         lambda(by_sex$pvalues_gxe, ncol(Y))), 3),
            delta = round(c(usual$delta, by_sex$delta), 2))
 #>             background lambda_interaction delta
-#> 1                usual              1.560  1.00
-#> 2 environment-specific              1.284  1.03
+#> 1                usual              1.468  0.99
+#> 2 environment-specific              1.147  1.01
 time_env[["elapsed"]]
-#> [1] 24.354
+#> [1] 6.945
 ```
 
 `pvalues_gxe` tests the interaction conditional on the marker’s main
@@ -238,11 +245,11 @@ gxe_hits
 ```
 
 The interaction test statistics show inflation under both backgrounds
-(genomic inflation 1.56 with the standard background and 1.28 with the
+(genomic inflation 1.47 with the standard background and 1.15 with the
 environment-specific background), with the environment-specific model
 removing part of the inflation as observed in simulations. Residual
 inflation may reflect polygenic genotype-by-sex interaction distributed
-across linked loci or unmodelled terms such as sex-specific litter
+across linked loci or unmodelled terms such as sex-specific maternal
 effects. Neither scan produces any Bonferroni-significant markers (0 and
 0), so these data provide no strong evidence for single loci with
 sex-specific effects.
@@ -280,7 +287,7 @@ plot of chunk sex-effects
 Because the environment-specific covariance does not factor as a single
 Kronecker product, the scan cannot reuse the single eigendecomposition
 of the standard model. Instead, it computes a generalised
-eigendecomposition once per connected group of relatives. This remains
-fast for family-structured designs such as the LG/SM cross (taking
-seconds here), but becomes substantially more expensive for a dense
-genomic relationship matrix.
+eigendecomposition once per connected group of mice that are related or
+share a nurse. This remains fast for family-structured designs such as
+the LG/SM cross (taking seconds here), but becomes substantially more
+expensive for a dense genomic relationship matrix.

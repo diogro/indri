@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,8 +101,8 @@ Wolf 2019), allowing comparison between mapped-locus covariance and the
 total polygenic <code>G</code>. This vignette applies the function to
 the loci identified in <em>Genome scans for many traits</em> and
 compares the resulting matrix with the polygenic <code>G</code> from
-<em>Estimating G for many traits</em>. The results shown here are
-precomputed.</p>
+<em>Estimating G for many traits</em>, both estimated with the nurse as
+a random effect. The results shown here are precomputed.</p>
 <div class="section level2">
 <h2 id="the-idea">The idea<a class="anchor" aria-label="anchor" href="#the-idea"></a>
 </h2>
@@ -121,7 +121,8 @@ cross terms are added to the sum to obtain the total implied
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># The data every vignette uses: the nine weekly weight gains of the LG/SM F3</span></span>
-<span><span class="co"># mice, with the fixed effects of the original analyses.</span></span>
+<span><span class="co"># mice, with the fixed effects of the original analyses and the female that</span></span>
+<span><span class="co"># nursed each mouse.</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://diogro.github.io/indri/">indri</a></span><span class="op">)</span></span>
 <span><span class="va">traits</span> <span class="op">&lt;-</span> <span class="va">lgsm_traits</span><span class="op">$</span><span class="va">growth</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="va">lgsm_f3</span><span class="op">[</span><span class="va">lgsm_f3</span><span class="op">$</span><span class="va">ID</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">lgsm_genotypes</span><span class="op">$</span><span class="va">A</span><span class="op">)</span>, <span class="op">]</span></span>
@@ -130,6 +131,7 @@ cross terms are added to the sum to obtain the total implied
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">ID</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix</a></span><span class="op">(</span><span class="op">~</span> <span class="va">SEX</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">COHORT</span><span class="op">)</span> <span class="op">+</span> <span class="va">LSB</span> <span class="op">+</span> <span class="va">LSW</span>, <span class="va">d</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">ID</span></span>
+<span><span class="va">nurse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">NURSE</span><span class="op">)</span></span>
 <span><span class="va">A</span> <span class="op">&lt;-</span> <span class="va">lgsm_A</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">dosage</span> <span class="op">&lt;-</span> <span class="va">lgsm_genotypes</span><span class="op">$</span><span class="va">A</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="op">]</span> <span class="op">+</span> <span class="fl">1</span></span>
 <span><span class="va">info</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">lgsm_markers</span>, pos <span class="op">=</span> <span class="va">cM</span><span class="op">)</span></span>
@@ -138,10 +140,10 @@ cross terms are added to the sum to obtain the total implied
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="st">"cache/fit_reml.rds"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"cache/fit_reml.rds"</span><span class="op">)</span> <span class="kw">else</span></span>
 <span>  <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"reml"</span>, cores <span class="op">=</span> <span class="va">cores</span>, seed <span class="op">=</span> <span class="fl">1L</span>,</span>
-<span>        progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>        progress <span class="op">=</span> <span class="cn">FALSE</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">dom</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="st">"cache/scan_dominance.rds"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"cache/scan_dominance.rds"</span><span class="op">)</span> <span class="kw">else</span></span>
 <span>  <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
-<span>             dominance <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span>             random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, dominance <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="choosing-the-loci">Choosing the loci<a class="anchor" aria-label="anchor" href="#choosing-the-loci"></a>
@@ -157,8 +159,8 @@ signal avoids that duplication:</p>
 <span>  <span class="va">i</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.min</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">pvalues</span><span class="op">[</span><span class="va">i</span><span class="op">]</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">loci</span> <span class="op">&lt;-</span> <span class="va">info</span><span class="op">$</span><span class="va">snp</span><span class="op">[</span><span class="va">best</span><span class="op">[</span><span class="va">dom</span><span class="op">$</span><span class="va">pvalues</span><span class="op">[</span><span class="va">best</span><span class="op">]</span> <span class="op">&lt;=</span> <span class="va">threshold</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="va">loci</span></span>
-<span><span class="co">#&gt;  [1] "rs3683945"  "rs8263587"  "rs13477831" "rs6377710"  "rs3722157" </span></span>
-<span><span class="co">#&gt;  [6] "rs3683030"  "rs6410533"  "rs13480678" "rs3661657"  "rs3679276" </span></span>
+<span><span class="co">#&gt;  [1] "rs3688042"   "mCV23002990" "rs13477831"  "rs6377710"   "rs3722157"  </span></span>
+<span><span class="co">#&gt;  [6] "rs3683030"   "rs6410533"   "rs13480678"  "rs3661657"   "rs3679276"  </span></span>
 <span><span class="co">#&gt; [11] "rs6352085"</span></span></code></pre></div>
 </div>
 <div class="section level2">
@@ -168,30 +170,30 @@ signal avoids that duplication:</p>
 <code class="sourceCode R"><span><span class="va">locus</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_locus_G.html">indri_locus_G</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">a</span><span class="op">[</span><span class="va">loci</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>, <span class="va">dom</span><span class="op">$</span><span class="va">d</span><span class="op">[</span><span class="va">loci</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>, genotypes <span class="op">=</span> <span class="va">dosage</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  growth12  growth23  growth34  growth45  growth56  growth67  growth78  growth89 </span></span>
-<span><span class="co">#&gt;     0.140     0.250     0.427     0.380     0.249     0.234     0.147     0.177 </span></span>
+<span><span class="co">#&gt;     0.137     0.241     0.408     0.359     0.251     0.232     0.139     0.168 </span></span>
 <span><span class="co">#&gt; growth910 </span></span>
-<span><span class="co">#&gt;     0.180</span></span>
+<span><span class="co">#&gt;     0.161</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">G</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;           growth12 growth23 growth34 growth45 growth56 growth67 growth78</span></span>
-<span><span class="co">#&gt; growth12      1.00     0.23     0.43     0.03     0.10     0.03     0.01</span></span>
-<span><span class="co">#&gt; growth23      0.23     1.00     0.75     0.11     0.50     0.37     0.27</span></span>
-<span><span class="co">#&gt; growth34      0.43     0.75     1.00     0.51     0.72     0.57     0.47</span></span>
-<span><span class="co">#&gt; growth45      0.03     0.11     0.51     1.00     0.86     0.62     0.53</span></span>
-<span><span class="co">#&gt; growth56      0.10     0.50     0.72     0.86     1.00     0.79     0.70</span></span>
-<span><span class="co">#&gt; growth67      0.03     0.37     0.57     0.62     0.79     1.00     0.96</span></span>
-<span><span class="co">#&gt; growth78      0.01     0.27     0.47     0.53     0.70     0.96     1.00</span></span>
-<span><span class="co">#&gt; growth89      0.20     0.42     0.48     0.33     0.59     0.88     0.84</span></span>
-<span><span class="co">#&gt; growth910    -0.04     0.12     0.04    -0.03     0.27     0.68     0.69</span></span>
+<span><span class="co">#&gt; growth12      1.00     0.31     0.38    -0.06    -0.06    -0.18    -0.07</span></span>
+<span><span class="co">#&gt; growth23      0.31     1.00     0.81     0.12     0.41     0.30     0.36</span></span>
+<span><span class="co">#&gt; growth34      0.38     0.81     1.00     0.49     0.64     0.51     0.52</span></span>
+<span><span class="co">#&gt; growth45     -0.06     0.12     0.49     1.00     0.85     0.62     0.46</span></span>
+<span><span class="co">#&gt; growth56     -0.06     0.41     0.64     0.85     1.00     0.81     0.60</span></span>
+<span><span class="co">#&gt; growth67     -0.18     0.30     0.51     0.62     0.81     1.00     0.89</span></span>
+<span><span class="co">#&gt; growth78     -0.07     0.36     0.52     0.46     0.60     0.89     1.00</span></span>
+<span><span class="co">#&gt; growth89      0.05     0.25     0.39     0.30     0.52     0.85     0.81</span></span>
+<span><span class="co">#&gt; growth910    -0.23    -0.09    -0.12    -0.05     0.22     0.63     0.57</span></span>
 <span><span class="co">#&gt;           growth89 growth910</span></span>
-<span><span class="co">#&gt; growth12      0.20     -0.04</span></span>
-<span><span class="co">#&gt; growth23      0.42      0.12</span></span>
-<span><span class="co">#&gt; growth34      0.48      0.04</span></span>
-<span><span class="co">#&gt; growth45      0.33     -0.03</span></span>
-<span><span class="co">#&gt; growth56      0.59      0.27</span></span>
-<span><span class="co">#&gt; growth67      0.88      0.68</span></span>
-<span><span class="co">#&gt; growth78      0.84      0.69</span></span>
-<span><span class="co">#&gt; growth89      1.00      0.82</span></span>
-<span><span class="co">#&gt; growth910     0.82      1.00</span></span></code></pre></div>
+<span><span class="co">#&gt; growth12      0.05     -0.23</span></span>
+<span><span class="co">#&gt; growth23      0.25     -0.09</span></span>
+<span><span class="co">#&gt; growth34      0.39     -0.12</span></span>
+<span><span class="co">#&gt; growth45      0.30     -0.05</span></span>
+<span><span class="co">#&gt; growth56      0.52      0.22</span></span>
+<span><span class="co">#&gt; growth67      0.85      0.63</span></span>
+<span><span class="co">#&gt; growth78      0.81      0.57</span></span>
+<span><span class="co">#&gt; growth89      1.00      0.80</span></span>
+<span><span class="co">#&gt; growth910     0.80      1.00</span></span></code></pre></div>
 <p>Allele frequencies and pairwise linkage disequilibrium among the
 selected loci are estimated directly from the genotype matrix
 (<code>ld = TRUE</code>, the default), accounting for correlations
@@ -202,15 +204,15 @@ genetic variance explained by these loci:</p>
 <code class="sourceCode R"><span><span class="va">share</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">G</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">G</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">share</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  growth12  growth23  growth34  growth45  growth56  growth67  growth78  growth89 </span></span>
-<span><span class="co">#&gt;      0.07      0.08      0.28      0.14      0.15      0.15      0.08      0.10 </span></span>
+<span><span class="co">#&gt;      0.16      0.12      0.31      0.21      0.22      0.20      0.15      0.16 </span></span>
 <span><span class="co">#&gt; growth910 </span></span>
 <span><span class="co">#&gt;      0.11</span></span></code></pre></div>
-<p>Together, the 11 loci account for 7 to 28% of the genetic variance
+<p>Together, the 11 loci account for 11 to 31% of the genetic variance
 per trait, leaving the remainder to smaller-effect loci below the
-mapping threshold. Their genetic correlations are substantially higher
-than the polygenic estimates, because a small set of pleiotropic
-large-effect loci affecting multiple weekly intervals generates a
-tightly integrated covariance matrix.</p>
+mapping threshold. Their genetic correlations are on average slightly
+higher than the polygenic estimates (mean 0.38 against 0.32). They are
+strongest between adjacent weeks, where the same loci act, and near zero
+or negative between early and late growth.</p>
 </div>
 <div class="section level2">
 <h2 id="comparing-with-the-polygenic-g">Comparing with the polygenic G<a class="anchor" aria-label="anchor" href="#comparing-with-the-polygenic-g"></a>
@@ -225,17 +227,16 @@ tightly integrated covariance matrix.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>`loci G vs polygenic G` <span class="op">=</span> <span class="fu">compare</span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">G</span>, <span class="va">fit</span><span class="op">$</span><span class="va">G</span><span class="op">)</span>,</span>
 <span>            `loci D vs loci G` <span class="op">=</span> <span class="fu">compare</span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">D</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">1e-8</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">D</span><span class="op">)</span><span class="op">)</span>, <span class="va">locus</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                       random_skewers krzanowski correlation_of_entries</span></span>
-<span><span class="co">#&gt; loci G vs polygenic G           0.79       0.75                   0.43</span></span>
-<span><span class="co">#&gt; loci D vs loci G                0.55       0.63                   0.34</span></span></code></pre></div>
+<span><span class="co">#&gt; loci G vs polygenic G           0.87       0.74                   0.61</span></span>
+<span><span class="co">#&gt; loci D vs loci G                0.53       0.56                   0.31</span></span></code></pre></div>
 <p>Random skewers measures the similarity in predicted responses to
 random selection gradients, and Krzanowski’s statistic compares the
-subspaces spanned by the first four principal components. Although the
-locus-implied correlations are larger in magnitude, the locus-based
-<code>G</code> produces similar predicted selection responses to the
-polygenic <code>G</code> (random skewers correlation 0.79), indicating
-that the mapped loci capture the primary directions of genetic
-covariance while omitting much of the polygenic variance along minor
-axes.</p>
+subspaces spanned by the first four principal components. The
+locus-based <code>G</code> predicts selection responses similar to those
+of the polygenic <code>G</code> (random skewers correlation 0.87),
+indicating that the mapped loci capture the main directions of genetic
+covariance, although they explain a small part of the genetic
+variance.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="va">entries</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>polygenic <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/lower.tri.html" class="external-link">upper.tri</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">]</span>,</span>
@@ -257,10 +258,10 @@ axes.</p>
 <code class="sourceCode R"><span><span class="va">no_ld</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_locus_G.html">indri_locus_G</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">a</span><span class="op">[</span><span class="va">loci</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>, <span class="va">dom</span><span class="op">$</span><span class="va">d</span><span class="op">[</span><span class="va">loci</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>, genotypes <span class="op">=</span> <span class="va">dosage</span>, ld <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>with_ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">locus</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">)</span>, without_ld <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">no_ld</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    with_ld without_ld </span></span>
-<span><span class="co">#&gt;     0.6101     0.5703</span></span></code></pre></div>
+<span><span class="co">#&gt;     0.5628     0.5383</span></span></code></pre></div>
 <p>Total additive genetic variance summed across the nine traits is
-0.6101 when linkage disequilibrium among the 11 loci is included,
-compared with 0.5703 under linkage equilibrium, reflecting small net
+0.563 when linkage disequilibrium among the 11 loci is included,
+compared with 0.538 under linkage equilibrium, reflecting small net
 positive LD covariances across the selected markers.</p>
 </div>
 <div class="section level2">

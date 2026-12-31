@@ -25,7 +25,7 @@ residual covariances are fixed to zero by construction."><meta property="og:imag
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -113,7 +113,8 @@ traits to be jointly observed and is therefore rejected.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to <code><a href="fit_G.html">fit_G()</a></code>.</p></dd>
+<dd><p>Additional arguments passed to <code><a href="fit_G.html">fit_G()</a></code>, such as <code>random</code> for
+extra random effects (engines <code>"sommer"</code> and <code>"asreml"</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -122,7 +123,8 @@ traits to be jointly observed and is therefore rejected.</p></dd>
 (character states by character states, in the units of <code>Y</code>),
 <code>corr_between</code> (traits by environment pairs, giving each trait's
 cross-environment genetic correlation), <code>levels</code>, <code>traits</code>, <code>states</code>,
-<code>env</code> (named vector of assignments), and <code>fit</code> (the underlying <code><a href="fit_G.html">fit_G()</a></code>
+<code>env</code> (named vector of assignments), <code>random</code> (with extra random effects,
+the covariance of the character states for each), and <code>fit</code> (the underlying <code><a href="fit_G.html">fit_G()</a></code>
 object). Pass this object to <code><a href="indri_gwas.html">indri_gwas()</a></code> as <code>fit</code> to scan under an
 environment-specific background covariance.</p>
     </div>

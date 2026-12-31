@@ -34,7 +34,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,7 +95,7 @@
 <p>Following LiMMBo (<a href="#reference">reference</a>), it partitions the traits into many small, overlapping subsets, fits a small animal model to each subset, and reassembles the subset estimates into a single positive semi-definite matrix. Subset models are fitted with indri’s built-in REML engine by default, with alternatives for sommer, ASReml-R, WOMBAT, or a Bayesian sampler; all engines return per-entry uncertainty intervals.</p>
 <p>Once estimated, <code>G</code> and the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after removing fixed effects <code>X</code>, minus <code>G</code>) can be passed to <code><a href="reference/indri_gwas.html">indri_gwas()</a></code> for <strong>genome-wide association scans</strong> (<a href="#association-scans">below</a>). Scans fit a linear mixed model to run either a single multi-trait test per SNP or trait-by-trait tests, with optional dominance effects and genotype-by-environment interactions.</p>
 <blockquote>
-<p><strong>Status (1.6.0):</strong> validated on simulations of up to 35 traits; association scans are calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) are mildly conservative; window variance-component scans (experimental) are slightly conservative. Where the full multivariate model can be fitted, the assembled <code>G</code> matches its accuracy, and nominal 95% intervals cover the true correlations roughly 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for full benchmark results.</p>
+<p><strong>Status (1.7.0):</strong> validated on simulations of up to 35 traits; association scans are calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) are mildly conservative; window variance-component scans (experimental) are slightly conservative. Where the full multivariate model can be fitted, the assembled <code>G</code> matches its accuracy, and nominal 95% intervals cover the true correlations roughly 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for full benchmark results.</p>
 </blockquote>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
@@ -424,7 +424,7 @@
 <p>Six precomputed vignettes analyse the LG/SM F3 dataset (<code>lgsm_f3</code>). Five use the nine weekly weight gains and one uses the organ weights; the rendered articles are hosted at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>:</p>
 <ul>
 <li>
-<a href="https://diogro.github.io/indri/articles/indri-G.html"><strong>Estimating G for many traits: engines and priors</strong></a>: reml, asreml and stanimal on the same data, reading a fit, the prior of the stanimal blocks, and <code>G</code> against <code>P</code>.</li>
+<a href="https://diogro.github.io/indri/articles/indri-G.html"><strong>Estimating G for many traits: engines and priors</strong></a>: reml, asreml and stanimal on the same data, the nurse as a random effect, reading a fit, the prior of the stanimal blocks, and <code>G</code> against <code>P</code>.</li>
 <li>
 <a href="https://diogro.github.io/indri/articles/indri-gwas.html"><strong>Genome scans for many traits</strong></a>: multi- and single-trait scans, thresholds and permutations, dominance, effects across the growth curve.</li>
 <li>

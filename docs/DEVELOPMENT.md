@@ -1540,10 +1540,8 @@ of the map are shared by two chromosomes.
     to identify.
 
 8.  **Extra random effects are partial.** `fit_G(random = )` needs the
-    reml, sommer or asreml engine, and scans with `random` do not take
-    `dominance`, `gxe`, permutations, `fdr` or a
-    [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
-    fit.
+    reml, sommer or asreml engine: the stanimal and wombat engines do
+    not take them.
 
 9.  **A factor (horseshoe) prior for stanimal blocks** changes what G is
     estimated; not exposed.

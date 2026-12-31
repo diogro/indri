@@ -268,9 +268,10 @@ supplied directly), and the overall scale is profiled. In
 `mode = "single_trait"`, each trait uses its diagonal entries from `G`,
 `E`, and `C_r`, with `delta` still scaling `E` (so `delta = 1` preserves
 the fitted ratios under `single_trait_variance = "fit"`, differing from
-the no-random case where `delta = E / G`). Extra random effects cannot
-currently be combined with `dominance`, `gxe`, permutations, `fdr`, or
-an environment-specific `fit`.
+the no-random case where `delta = E / G`). With an environment-specific
+`fit`, the covariances are those of the character states (from
+`fit_G_env(random = )`), and individuals that share a level join the
+same component, which makes the eigendecompositions larger.
 
 Variance components are held fixed at their null-model values across
 SNPs (as in EMMAX and GEMMA's approximate tests), so estimating them

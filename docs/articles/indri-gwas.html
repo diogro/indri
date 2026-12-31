@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,15 +97,16 @@
     
 <p>This vignette scans the genome of the LG/SM F3 mice for loci
 affecting nine weekly weight gains using joint multi-trait tests,
-single-trait tests, and dominance models. It reuses the <code>G</code>
-and <code>E</code> matrices estimated in <em>Estimating G for many
-traits</em>, and the results shown here are precomputed.</p>
+single-trait tests, and dominance models. It reuses the covariance
+matrices estimated in <em>Estimating G for many traits</em>, including
+that of the nurse, and the results shown here are precomputed.</p>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># The data every vignette uses: the nine weekly weight gains of the LG/SM F3</span></span>
-<span><span class="co"># mice, with the fixed effects of the original analyses.</span></span>
+<span><span class="co"># mice, with the fixed effects of the original analyses and the female that</span></span>
+<span><span class="co"># nursed each mouse.</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://diogro.github.io/indri/">indri</a></span><span class="op">)</span></span>
 <span><span class="va">traits</span> <span class="op">&lt;-</span> <span class="va">lgsm_traits</span><span class="op">$</span><span class="va">growth</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="va">lgsm_f3</span><span class="op">[</span><span class="va">lgsm_f3</span><span class="op">$</span><span class="va">ID</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">lgsm_genotypes</span><span class="op">$</span><span class="va">A</span><span class="op">)</span>, <span class="op">]</span></span>
@@ -114,6 +115,7 @@ traits</em>, and the results shown here are precomputed.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">ID</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix</a></span><span class="op">(</span><span class="op">~</span> <span class="va">SEX</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">COHORT</span><span class="op">)</span> <span class="op">+</span> <span class="va">LSB</span> <span class="op">+</span> <span class="va">LSW</span>, <span class="va">d</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">ID</span></span>
+<span><span class="va">nurse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">NURSE</span><span class="op">)</span></span>
 <span><span class="va">A</span> <span class="op">&lt;-</span> <span class="va">lgsm_A</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">dosage</span> <span class="op">&lt;-</span> <span class="va">lgsm_genotypes</span><span class="op">$</span><span class="va">A</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="op">]</span> <span class="op">+</span> <span class="fl">1</span></span>
 <span><span class="va">info</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">lgsm_markers</span>, pos <span class="op">=</span> <span class="va">cM</span><span class="op">)</span></span>
@@ -122,7 +124,7 @@ traits</em>, and the results shown here are precomputed.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="st">"cache/fit_reml.rds"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"cache/fit_reml.rds"</span><span class="op">)</span> <span class="kw">else</span></span>
 <span>  <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"reml"</span>, cores <span class="op">=</span> <span class="va">cores</span>, seed <span class="op">=</span> <span class="fl">1L</span>,</span>
-<span>        progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>        progress <span class="op">=</span> <span class="cn">FALSE</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mice <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, traits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, markers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">dosage</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    mice  traits markers </span></span>
 <span><span class="co">#&gt;    1548       9     353</span></span></code></pre></div>
@@ -135,38 +137,40 @@ markers on the genetic map in centimorgans (cM).</p>
 <h2 id="the-multi-trait-scan">The multi-trait scan<a class="anchor" aria-label="anchor" href="#the-multi-trait-scan"></a>
 </h2>
 <p>Each marker is tested jointly against all nine traits in a linear
-mixed model whose covariance matrix combines <code>G</code>,
-<code>E</code>, and the relationship matrix <code>A</code>:</p>
+mixed model whose covariance matrix combines <code>G</code> with the
+relationship matrix <code>A</code>, the nurse covariance with the nurse
+of each mouse, and <code>E</code>. The levels of the nurse are passed in
+<code>random</code>, and its covariance comes from <code>fit</code>:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
+<span>                    random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
 <span><span class="va">multi</span></span>
 <span><span class="co">#&gt; indri association scan: multi-trait LMM </span></span>
 <span><span class="co">#&gt;   353 SNPs, 9 traits, 1548 individuals</span></span>
-<span><span class="co">#&gt;   null variance ratio delta: 0.998</span></span>
-<span><span class="co">#&gt;   smallest p-value: 5.09e-20</span></span>
+<span><span class="co">#&gt;   null variance ratio delta: 0.993</span></span>
+<span><span class="co">#&gt;   smallest p-value: 5.31e-19</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">multi</span>, n <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="co">#&gt; indri association scan: multi-trait LMM </span></span>
 <span><span class="co">#&gt;   353 SNPs tested</span></span>
-<span><span class="co">#&gt;   genomic inflation (lambda_gc): 2.319</span></span>
+<span><span class="co">#&gt;   genomic inflation (lambda_gc): 2.366</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; smallest p-values:</span></span>
 <span><span class="co">#&gt;            snp chrom    cM        bp   pos    pvalue</span></span>
-<span><span class="co">#&gt;      rs3683030     7 39.86  92968513 39.86 5.089e-20</span></span>
-<span><span class="co">#&gt;     rs13479385     7 38.13  87009942 38.13 6.173e-19</span></span>
-<span><span class="co">#&gt;      rs3722157     6 58.30 122444202 58.30 1.936e-18</span></span>
-<span><span class="co">#&gt;      rs6199136     6 70.18 140483280 70.18 8.704e-18</span></span>
-<span><span class="co">#&gt;     rs13479024     6 62.19 127614936 62.19 3.492e-17</span></span>
-<span><span class="co">#&gt;      rs6339546     6 64.45 133981207 64.45 1.633e-16</span></span>
-<span><span class="co">#&gt;  gnf07.056.997     7 27.70  56324216 27.70 5.486e-16</span></span>
-<span><span class="co">#&gt;    mCV23042866     6 54.62 117194262 54.62 5.815e-16</span></span></code></pre></div>
-<p><code>delta</code> is the variance ratio between <code>E</code> and
-<code>G</code> re-estimated under the null model. Its value of 0.998
-indicates that the <code>G</code> and <code>E</code> estimated by
-<code><a href="../reference/fit_G.html">fit_G()</a></code> match the covariance structure of the scanned data.
-The genomic inflation factor <code>lambda_gc</code>, which compares the
-median test statistic with its null expectation, is 2.32. In an F3
-intercross between lines divergently selected for body size, high
-inflation is expected because polygenic differences span every
+<span><span class="co">#&gt;      rs3683030     7 39.86  92968513 39.86 5.307e-19</span></span>
+<span><span class="co">#&gt;      rs3722157     6 58.30 122444202 58.30 5.794e-19</span></span>
+<span><span class="co">#&gt;     rs13479385     7 38.13  87009942 38.13 1.035e-18</span></span>
+<span><span class="co">#&gt;      rs6199136     6 70.18 140483280 70.18 1.026e-17</span></span>
+<span><span class="co">#&gt;     rs13479024     6 62.19 127614936 62.19 1.422e-17</span></span>
+<span><span class="co">#&gt;  gnf07.056.997     7 27.70  56324216 27.70 2.866e-17</span></span>
+<span><span class="co">#&gt;      rs6339546     6 64.45 133981207 64.45 1.053e-16</span></span>
+<span><span class="co">#&gt;    mCV23042866     6 54.62 117194262 54.62 1.281e-16</span></span></code></pre></div>
+<p><code>delta</code> multiplies <code>E</code> and is re-estimated
+under the null model. Its value of 0.993 indicates that the covariances
+estimated by <code><a href="../reference/fit_G.html">fit_G()</a></code> match the covariance structure of the
+scanned data. The genomic inflation factor <code>lambda_gc</code>, which
+compares the median test statistic with its null expectation, is 2.37.
+In an F3 intercross between lines divergently selected for body size,
+high inflation is expected because polygenic differences span every
 chromosome and long-range linkage disequilibrium links most markers to
 causal regions. Calibration of these tests on simulated null markers is
 documented in <code>DEVELOPMENT.md</code>.</p>
@@ -186,8 +190,9 @@ SNPs.</p>
 <h2 id="trait-by-trait">Trait by trait<a class="anchor" aria-label="anchor" href="#trait-by-trait"></a>
 </h2>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">single</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
-<span>                     mode <span class="op">=</span> <span class="st">"single_trait"</span>, adjust <span class="op">=</span> <span class="st">"effective"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">single</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
+<span>                     random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, mode <span class="op">=</span> <span class="st">"single_trait"</span>,</span>
+<span>                     adjust <span class="op">=</span> <span class="st">"effective"</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
 <span><span class="va">single</span><span class="op">$</span><span class="va">n_tests</span></span>
 <span><span class="co">#&gt; [1] 8.741756</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">single</span>, threshold <span class="op">=</span> <span class="va">threshold</span><span class="op">)</span></span></code></pre></div>
@@ -207,9 +212,9 @@ traits.</p>
 <span>               <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">single</span><span class="op">$</span><span class="va">pvalues_adjust</span>, <span class="fl">1</span>, <span class="va">min</span><span class="op">)</span> <span class="op">&lt;=</span> <span class="va">threshold</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">hits</span></span>
 <span><span class="co">#&gt;   multi_trait single_trait both</span></span>
-<span><span class="co">#&gt; 1          78           49   44</span></span></code></pre></div>
-<p>At the Bonferroni threshold, the joint test identifies 78 markers and
-the adjusted single-trait tests identify 49, with 44 shared between
+<span><span class="co">#&gt; 1          76           49   40</span></span></code></pre></div>
+<p>At the Bonferroni threshold, the joint test identifies 76 markers and
+the adjusted single-trait tests identify 49, with 40 shared between
 them. The joint test has higher power when a locus exerts modest effects
 across multiple traits, whereas single-trait tests are favoured when an
 effect is restricted to a single trait. In simulations reported in
@@ -224,12 +229,12 @@ oppose the residual or genetic correlations among traits.</p>
 permutation-based estimate of the false discovery rate:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">perm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
-<span>                   n_permutations <span class="op">=</span> <span class="fl">999L</span>, fdr <span class="op">=</span> <span class="fl">0.05</span>, seed <span class="op">=</span> <span class="fl">1L</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
+<span>                   random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, n_permutations <span class="op">=</span> <span class="fl">999L</span>, fdr <span class="op">=</span> <span class="fl">0.05</span>, seed <span class="op">=</span> <span class="fl">1L</span>, cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
 <span><span class="va">perm</span><span class="op">$</span><span class="va">fdr_threshold</span></span>
-<span><span class="co">#&gt; [1] 0.02617614</span></span>
+<span><span class="co">#&gt; [1] 0.02513999</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">perm</span><span class="op">$</span><span class="va">qvalues_empirical</span> <span class="op">&lt;=</span> <span class="fl">0.05</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 182</span></span></code></pre></div>
-<p>At a 5% false discovery rate, 182 of the 353 markers exceed the
+<span><span class="co">#&gt; [1] 186</span></span></code></pre></div>
+<p>At a 5% false discovery rate, 186 of the 353 markers exceed the
 threshold, again reflecting extensive linkage around QTLs in the F3
 cross. Because permuting genotypes across individuals disrupts pedigree
 relationships, empirical p-values should be treated as a diagnostic
@@ -243,16 +248,17 @@ frequencies of 1/4, 1/2, and 1/4 at every marker, making dominance
 estimable across the genome:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dom</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/indri_gwas.html">indri_gwas</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">dosage</span>, fit <span class="op">=</span> <span class="va">fit</span>, A <span class="op">=</span> <span class="va">A</span>, X <span class="op">=</span> <span class="va">X</span>, snp_info <span class="op">=</span> <span class="va">info</span>,</span>
-<span>                  dominance <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>                  random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, dominance <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                  cores <span class="op">=</span> <span class="va">cores</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>estimable <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">dominance_estimable</span><span class="op">)</span>,</span>
 <span>  dominance_hits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">dom</span><span class="op">$</span><span class="va">pvalues_dominance</span> <span class="op">&lt;=</span> <span class="va">threshold</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      estimable dominance_hits </span></span>
-<span><span class="co">#&gt;            353              1</span></span>
+<span><span class="co">#&gt;            353              2</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dom</span>, which <span class="op">=</span> <span class="st">"dominance"</span>, threshold <span class="op">=</span> <span class="va">threshold</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="figures/indri-gwas-dominance-1.png" alt="plot of chunk dominance"><div class="figcaption">plot of chunk dominance</div>
 </div>
-<p>Only 1 marker passes the Bonferroni threshold for dominance
+<p>Only 2 markers pass the Bonferroni threshold for dominance
 conditional on the additive effect. When <code>dominance = TRUE</code>,
 <code>pvalues</code> stores the joint additive-plus-dominance test and
 <code>pvalues_dominance</code> tests the dominance deviation given the

@@ -21,7 +21,7 @@ fit_G(), making joint scans feasible for high-dimensional trait sets."><meta pro
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -336,8 +336,10 @@ directly), and the overall scale is profiled. In <code>mode = "single_trait"</co
 each trait uses its diagonal entries from <code>G</code>, <code>E</code>, and <code>C_r</code>, with <code>delta</code>
 still scaling <code>E</code> (so <code>delta = 1</code> preserves the fitted ratios under
 <code>single_trait_variance = "fit"</code>, differing from the no-random case where
-<code>delta = E / G</code>). Extra random effects cannot currently be combined with
-<code>dominance</code>, <code>gxe</code>, permutations, <code>fdr</code>, or an environment-specific <code>fit</code>.</p>
+<code>delta = E / G</code>). With an environment-specific <code>fit</code>, the covariances are
+those of the character states (from <code>fit_G_env(random = )</code>), and individuals
+that share a level join the same component, which makes the
+eigendecompositions larger.</p>
 <p>Variance components are held fixed at their null-model values across SNPs
 (as in EMMAX and GEMMA's approximate tests), so estimating them under the
 same random-effect specification keeps <code>delta</code> near 1.</p>

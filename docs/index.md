@@ -20,7 +20,7 @@ Scans fit a linear mixed model to run either a single multi-trait test
 per SNP or trait-by-trait tests, with optional dominance effects and
 genotype-by-environment interactions.
 
-> **Status (1.6.0):** validated on simulations of up to 35 traits;
+> **Status (1.7.0):** validated on simulations of up to 35 traits;
 > association scans are calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) are mildly conservative;
 > window variance-component scans (experimental) are slightly
@@ -324,8 +324,8 @@ rendered articles are hosted at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and
   priors**](https://diogro.github.io/indri/articles/indri-G.html): reml,
-  asreml and stanimal on the same data, reading a fit, the prior of the
-  stanimal blocks, and `G` against `P`.
+  asreml and stanimal on the same data, the nurse as a random effect,
+  reading a fit, the prior of the stanimal blocks, and `G` against `P`.
 - [**Genome scans for many
   traits**](https://diogro.github.io/indri/articles/indri-gwas.html):
   multi- and single-trait scans, thresholds and permutations, dominance,

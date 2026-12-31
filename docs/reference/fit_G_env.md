@@ -44,7 +44,9 @@ fit_G_env(Y, env, X = NULL, A, engine = "sommer", ...)
 - ...:
 
   Additional arguments passed to
-  [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md).
+  [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md), such
+  as `random` for extra random effects (engines `"sommer"` and
+  `"asreml"`).
 
 ## Value
 
@@ -52,7 +54,8 @@ An object of class `indri_fit_env` containing `G` and `E` (character
 states by character states, in the units of `Y`), `corr_between` (traits
 by environment pairs, giving each trait's cross-environment genetic
 correlation), `levels`, `traits`, `states`, `env` (named vector of
-assignments), and `fit` (the underlying
+assignments), `random` (with extra random effects, the covariance of the
+character states for each), and `fit` (the underlying
 [`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md) object).
 Pass this object to
 [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)

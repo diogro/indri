@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -135,7 +135,8 @@ original analyses, the fixed effects are sex, rearing cohort, and litter
 size at birth and at weaning.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># The data every vignette uses: the nine weekly weight gains of the LG/SM F3</span></span>
-<span><span class="co"># mice, with the fixed effects of the original analyses.</span></span>
+<span><span class="co"># mice, with the fixed effects of the original analyses and the female that</span></span>
+<span><span class="co"># nursed each mouse.</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://diogro.github.io/indri/">indri</a></span><span class="op">)</span></span>
 <span><span class="va">traits</span> <span class="op">&lt;-</span> <span class="va">lgsm_traits</span><span class="op">$</span><span class="va">growth</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="va">lgsm_f3</span><span class="op">[</span><span class="va">lgsm_f3</span><span class="op">$</span><span class="va">ID</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">lgsm_genotypes</span><span class="op">$</span><span class="va">A</span><span class="op">)</span>, <span class="op">]</span></span>
@@ -144,6 +145,7 @@ size at birth and at weaning.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">ID</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix</a></span><span class="op">(</span><span class="op">~</span> <span class="va">SEX</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">COHORT</span><span class="op">)</span> <span class="op">+</span> <span class="va">LSB</span> <span class="op">+</span> <span class="va">LSW</span>, <span class="va">d</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">ID</span></span>
+<span><span class="va">nurse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">NURSE</span><span class="op">)</span></span>
 <span><span class="va">A</span> <span class="op">&lt;-</span> <span class="va">lgsm_A</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">dosage</span> <span class="op">&lt;-</span> <span class="va">lgsm_genotypes</span><span class="op">$</span><span class="va">A</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="op">]</span> <span class="op">+</span> <span class="fl">1</span></span>
 <span><span class="va">info</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">lgsm_markers</span>, pos <span class="op">=</span> <span class="va">cM</span><span class="op">)</span></span>
@@ -157,25 +159,33 @@ size at birth and at weaning.</p>
 <span><span class="co">#&gt;      3.06      3.83      6.14      4.45      1.81      1.41      1.34      1.19 </span></span>
 <span><span class="co">#&gt; growth910 </span></span>
 <span><span class="co">#&gt;      1.02</span></span></code></pre></div>
-<p>Because full sibs also share a mother and a litter, and the model
-fitted here includes only the additive random effect
-(<code>random</code> can accommodate additional terms such as nurse or
-litter), variance shared among littermates from maternal or common-nest
-effects is absorbed partly into <code>G</code>. Although some pups were
-cross-fostered, the design below does not model fostering separately.
-The estimated <code>G</code> should therefore be interpreted as an
-additive-plus-litter covariance; the original analyses included a
-separate dam effect.</p>
+<p>Full sibs share a mother and a nest as well as genes, and a model
+with only the additive effect would attribute all of their resemblance
+to <code>G</code>. Cross-fostering helps to separate these sources,
+because many pups were raised by a female other than their mother:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">split</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">nurse</span>, <span class="va">d</span><span class="op">$</span><span class="va">FAMILY</span>, <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>nurses <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">nurse</span><span class="op">)</span><span class="op">)</span>, families <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">split</span><span class="op">)</span>,</span>
+<span>  `families with two or more nurses` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">split</span><span class="op">)</span>,</span>
+<span>  `fostered pups (%)` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">nurse</span> <span class="op">!=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">Dam</span><span class="op">)</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                           nurses                         families </span></span>
+<span><span class="co">#&gt;                            198.0                            195.0 </span></span>
+<span><span class="co">#&gt; families with two or more nurses                fostered pups (%) </span></span>
+<span><span class="co">#&gt;                            166.0                             39.5</span></span></code></pre></div>
+<p>We therefore fit the nurse as a second random effect, with its own
+covariance among the traits (<code>random = list(nurse = nurse)</code>).
+Resemblance caused by the mother before birth, or by dominance, is not
+modelled and can still contribute to <code>G</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="three-engines-on-the-same-data">Three engines on the same data<a class="anchor" aria-label="anchor" href="#three-engines-on-the-same-data"></a>
 </h2>
-<p>The three engines share the same interface, differing only in the
+<p>The engines share the same interface, differing only in the
 <code>engine</code> argument. The REML engines finish in seconds:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">time_reml</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit_reml</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"reml"</span>, cores <span class="op">=</span> <span class="va">cores</span>,</span>
-<span>                    seed <span class="op">=</span> <span class="fl">1L</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span>                    random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1L</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">fit_reml</span></span>
 <span><span class="co">#&gt; &lt;indri fit&gt;</span></span>
 <span><span class="co">#&gt;   traits:            9</span></span>
@@ -184,31 +194,36 @@ separate dam effect.</p>
 <span><span class="co">#&gt;   subsets:           16 of up to 4 traits</span></span>
 <span><span class="co">#&gt;   assembly:          ls (none weights)</span></span>
 <span><span class="co">#&gt;   pair coverage:     1 to 4</span></span>
-<span><span class="co">#&gt;   min eigenvalue:    0.1431</span></span>
+<span><span class="co">#&gt;   min eigenvalue:    1.078e-07</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; G (first entries):</span></span>
 <span><span class="co">#&gt;          growth12 growth23 growth34 growth45</span></span>
-<span><span class="co">#&gt; growth12    0.272    0.027    0.002    0.086</span></span>
-<span><span class="co">#&gt; growth23    0.027    0.804    0.234   -0.334</span></span>
-<span><span class="co">#&gt; growth34    0.002    0.234    0.648    0.109</span></span>
-<span><span class="co">#&gt; growth45    0.086   -0.334    0.109    0.997</span></span></code></pre></div>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt; growth12    0.117    0.030    0.045    0.067</span></span>
+<span><span class="co">#&gt; growth23    0.030    0.496    0.256   -0.124</span></span>
+<span><span class="co">#&gt; growth34    0.045    0.256    0.542    0.157</span></span>
+<span><span class="co">#&gt; growth45    0.067   -0.124    0.157    0.603</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">has_asreml</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span>package <span class="op">=</span> <span class="st">"asreml"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="va">has_asreml</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">time_asreml</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time</a></span><span class="op">(</span></span>
 <span>    <span class="va">fit_asreml</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"asreml"</span>, cores <span class="op">=</span> <span class="fl">2L</span>,</span>
-<span>                        seed <span class="op">=</span> <span class="fl">1L</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span>                        random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>nurse <span class="op">=</span> <span class="va">nurse</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>                        progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
 <p><code>asreml</code> requires one licence seat per worker process. A
 standard licence permits two concurrent processes on one machine, so
 <code>cores = 2L</code> is used here.</p>
 <p>The <code>stanimal</code> engine samples each subset’s posterior via
 CmdStan. It runs substantially more slowly than REML and returns
-posterior draws rather than a normal approximation. With four chains per
-block, a budget of <code>cores</code> processes runs
-<code>cores / 4</code> blocks concurrently:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">stan_args</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>chains <span class="op">=</span> <span class="fl">4L</span>, iter <span class="op">=</span> <span class="fl">2000L</span>, refresh <span class="op">=</span> <span class="fl">0</span>,</span>
+posterior draws rather than a normal approximation. It does not take
+extra random effects, so we fit it without the nurse and compare it with
+a REML fit of that same model. With four chains per block, a budget of
+<code>cores</code> processes runs <code>cores / 4</code> blocks
+concurrently:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_no_nurse</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"reml"</span>, cores <span class="op">=</span> <span class="va">cores</span>,</span>
+<span>                      seed <span class="op">=</span> <span class="fl">1L</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">stan_args</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>chains <span class="op">=</span> <span class="fl">4L</span>, iter <span class="op">=</span> <span class="fl">2000L</span>, refresh <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>                  show_messages <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">time_stanimal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit_stanimal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"stanimal"</span>,</span>
@@ -220,48 +235,82 @@ block, a budget of <code>cores</code> processes runs
 <span><span class="co">#&gt; parameter, e.g. `engine_args = list(lkj_prior = 3)` (this fit used 2), which</span></span>
 <span><span class="co">#&gt; regularises the block correlations; longer chains do not help when block</span></span>
 <span><span class="co">#&gt; posteriors are poorly identified. See `fit$diagnostics$unconverged`.</span></span></code></pre></div>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reml <span class="op">=</span> <span class="va">fit_reml</span>, stanimal <span class="op">=</span> <span class="va">fit_stanimal</span><span class="op">)</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_asreml</span><span class="op">)</span> <span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">fits</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>asreml <span class="op">=</span> <span class="va">fit_asreml</span><span class="op">)</span>, <span class="va">fits</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="va">times</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>reml <span class="op">=</span> <span class="va">time_reml</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>,</span>
-<span>           asreml <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">has_asreml</span><span class="op">)</span> <span class="va">time_asreml</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>,</span>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>asreml <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">has_asreml</span><span class="op">)</span> <span class="va">fit_asreml</span>, stanimal <span class="op">=</span> <span class="va">fit_stanimal</span><span class="op">)</span></span>
+<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Filter</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Negate</a></span><span class="op">(</span><span class="va">is.null</span><span class="op">)</span>, <span class="va">fits</span><span class="op">)</span></span>
+<span><span class="va">reference</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>asreml <span class="op">=</span> <span class="va">fit_reml</span>, stanimal <span class="op">=</span> <span class="va">fit_no_nurse</span><span class="op">)</span></span>
+<span><span class="va">times</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>asreml <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">has_asreml</span><span class="op">)</span> <span class="va">time_asreml</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>,</span>
 <span>           stanimal <span class="op">=</span> <span class="va">time_stanimal</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">upper</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="va">m</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/lower.tri.html" class="external-link">upper.tri</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="va">agree</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>, <span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>                <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">agree</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">fits</span><span class="op">[[</span><span class="va">e</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>, <span class="fu">upper</span><span class="op">(</span><span class="va">reference</span><span class="op">[[</span><span class="va">e</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span>,</span>
-<span>  seconds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">times</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
-<span>  blocks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">subsets</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  mean_abs_corrG <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  corr_with_reml <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>, <span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reml"</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  seconds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">time_reml</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>, <span class="va">times</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span><span class="op">]</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  blocks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">subsets</span><span class="op">)</span>,</span>
+<span>             <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">subsets</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  nurse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span> <span class="op">!=</span> <span class="st">"stanimal"</span><span class="op">)</span>,</span>
+<span>  corr_with_reml <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">agree</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  row.names <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="co">#&gt;     engine seconds blocks mean_abs_corrG corr_with_reml</span></span>
-<span><span class="co">#&gt; 1     reml       4     16      0.1844460      1.0000000</span></span>
-<span><span class="co">#&gt; 2   asreml      25     16      0.1828312      0.9994079</span></span>
-<span><span class="co">#&gt; 3 stanimal     276     33      0.1599069      0.9964311</span></span></code></pre></div>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt;     engine seconds blocks nurse corr_with_reml</span></span>
+<span><span class="co">#&gt; 1     reml       6     16  TRUE             NA</span></span>
+<span><span class="co">#&gt; 2   asreml      13     16  TRUE         1.0000</span></span>
+<span><span class="co">#&gt; 3 stanimal     344     33 FALSE         0.9963</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
-<span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>engine <span class="op">=</span> <span class="va">e</span>, reml <span class="op">=</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>,</span>
+<span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">e</span>, <span class="kw">if</span> <span class="op">(</span><span class="va">e</span> <span class="op">==</span> <span class="st">"stanimal"</span><span class="op">)</span> <span class="st">" (without nurse)"</span><span class="op">)</span>,</span>
+<span>             reml <span class="op">=</span> <span class="fu">upper</span><span class="op">(</span><span class="va">reference</span><span class="op">[[</span><span class="va">e</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>,</span>
 <span>             other <span class="op">=</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fits</span><span class="op">[[</span><span class="va">e</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">pairs</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">reml</span>, <span class="va">other</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_abline</a></span><span class="op">(</span>linetype <span class="op">=</span> <span class="st">"dashed"</span>, colour <span class="op">=</span> <span class="st">"grey50"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="op">~</span> <span class="va">engine</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"genetic correlation, reml"</span>, y <span class="op">=</span> <span class="st">"genetic correlation, other engine"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"genetic correlation, reml (same model)"</span>,</span>
+<span>       y <span class="op">=</span> <span class="st">"genetic correlation, other engine"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="figures/indri-G-engine-figure-1.png" alt="plot of chunk engine-figure"><div class="figcaption">plot of chunk engine-figure</div>
 </div>
 <p>The two REML engines optimise the same likelihood criterion and agree
-closely (correlation 0.999 between their estimated genetic
-correlations). Estimates from <code>stanimal</code> also agree closely
-(0.996), requiring 5 minutes compared with seconds for REML because each
-trait pair is fitted in three distinct blocks (33 blocks in total,
-versus 16 for REML) using four chains per block. The
+closely (correlation 1 between their estimated genetic correlations).
+Estimates from <code>stanimal</code> also agree closely with REML on the
+same model (0.996), requiring 6 minutes compared with seconds for REML
+because each trait pair is fitted in three distinct blocks (33 blocks in
+total, versus 16 for REML) using four chains per block. The
 <code>stanimal</code> correlations are slightly closer to zero due to
-prior shrinkage, which is examined in the next section.</p>
+prior shrinkage, which is examined below.</p>
+<div class="section level3">
+<h3 id="what-the-nurse-changes">What the nurse changes<a class="anchor" aria-label="anchor" href="#what-the-nurse-changes"></a>
+</h3>
+<p><code>fit$random$nurse</code> holds the covariance among mice raised
+by the same female. Dividing its diagonal by the total variance gives
+the share of each trait’s variance due to the nurse, which we compare
+with the heritability estimated with and without it:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">nurse_G</span> <span class="op">&lt;-</span> <span class="va">fit_reml</span><span class="op">$</span><span class="va">random</span><span class="op">$</span><span class="va">nurse</span></span>
+<span><span class="va">total</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">G</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">nurse_G</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">E</span><span class="op">)</span></span>
+<span><span class="va">h2_without</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_no_nurse</span><span class="op">$</span><span class="va">G</span><span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_no_nurse</span><span class="op">$</span><span class="va">G</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_no_nurse</span><span class="op">$</span><span class="va">E</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">shares</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>`heritability, without nurse` <span class="op">=</span> <span class="va">h2_without</span>,</span>
+<span>                `heritability, with nurse` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">G</span><span class="op">)</span> <span class="op">/</span> <span class="va">total</span>,</span>
+<span>                `nurse share` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">nurse_G</span><span class="op">)</span> <span class="op">/</span> <span class="va">total</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">shares</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                             growth12 growth23 growth34 growth45 growth56</span></span>
+<span><span class="co">#&gt; heritability, without nurse     0.57     0.97     0.48     0.79     0.43</span></span>
+<span><span class="co">#&gt; heritability, with nurse        0.24     0.63     0.40     0.48     0.30</span></span>
+<span><span class="co">#&gt; nurse share                     0.38     0.27     0.08     0.21     0.10</span></span>
+<span><span class="co">#&gt;                             growth67 growth78 growth89 growth910</span></span>
+<span><span class="co">#&gt; heritability, without nurse     0.48     0.36     0.36      0.31</span></span>
+<span><span class="co">#&gt; heritability, with nurse        0.34     0.17     0.21      0.24</span></span>
+<span><span class="co">#&gt; nurse share                     0.10     0.13     0.10      0.05</span></span>
+<span><span class="va">change</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span> <span class="op">-</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fit_no_nurse</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean_change_corrG <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">change</span><span class="op">)</span>, largest <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">change</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt; mean_change_corrG           largest </span></span>
+<span><span class="co">#&gt;              0.19              0.65</span></span></code></pre></div>
+<p>The nurse accounts for 5 to 38% of the variance, and leaving it out
+raises the estimated heritability of every trait, by up to 0.35. The
+genetic correlations also change. A litter, nurse or cage that groups
+relatives should therefore be in the model whenever it is recorded.</p>
+</div>
 <div class="section level3">
 <h3 id="comparing-reml-and-stanimal">Comparing REML and stanimal<a class="anchor" aria-label="anchor" href="#comparing-reml-and-stanimal"></a>
 </h3>
@@ -289,43 +338,44 @@ flag subsets whose posteriors are poorly identified, as illustrated
 below.</li>
 </ol>
 <p>At larger sample sizes such as this dataset, the REML engines run
-quickly and closely match <code>stanimal</code>. <code>stanimal</code>
-is most advantageous for smaller samples or when full posterior
-characterisation of individual entries in <code>G</code> is needed.</p>
+quickly and closely match <code>stanimal</code>, and they can include
+the nurse. <code>stanimal</code> is most advantageous for smaller
+samples or when full posterior characterisation of individual entries in
+<code>G</code> is needed.</p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="reading-a-fit">Reading a fit<a class="anchor" aria-label="anchor" href="#reading-a-fit"></a>
 </h2>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;           growth12 growth23 growth34 growth45 growth56 growth67 growth78</span></span>
-<span><span class="co">#&gt; growth12      1.00     0.06     0.01     0.16     0.38     0.07     0.12</span></span>
-<span><span class="co">#&gt; growth23      0.06     1.00     0.32    -0.37     0.07    -0.09     0.05</span></span>
-<span><span class="co">#&gt; growth34      0.01     0.32     1.00     0.14     0.18     0.05     0.09</span></span>
-<span><span class="co">#&gt; growth45      0.16    -0.37     0.14     1.00     0.45     0.42     0.20</span></span>
-<span><span class="co">#&gt; growth56      0.38     0.07     0.18     0.45     1.00     0.34     0.15</span></span>
-<span><span class="co">#&gt; growth67      0.07    -0.09     0.05     0.42     0.34     1.00     0.30</span></span>
-<span><span class="co">#&gt; growth78      0.12     0.05     0.09     0.20     0.15     0.30     1.00</span></span>
-<span><span class="co">#&gt; growth89      0.25     0.12     0.10     0.10     0.36     0.31     0.07</span></span>
-<span><span class="co">#&gt; growth910     0.06     0.12     0.22     0.02     0.30     0.19     0.23</span></span>
+<span><span class="co">#&gt; growth12      1.00     0.12     0.18     0.25     0.27     0.17     0.09</span></span>
+<span><span class="co">#&gt; growth23      0.12     1.00     0.49    -0.23     0.10     0.04    -0.15</span></span>
+<span><span class="co">#&gt; growth34      0.18     0.49     1.00     0.27     0.46     0.06     0.42</span></span>
+<span><span class="co">#&gt; growth45      0.25    -0.23     0.27     1.00     0.68     0.59     0.56</span></span>
+<span><span class="co">#&gt; growth56      0.27     0.10     0.46     0.68     1.00     0.65     0.54</span></span>
+<span><span class="co">#&gt; growth67      0.17     0.04     0.06     0.59     0.65     1.00     0.67</span></span>
+<span><span class="co">#&gt; growth78      0.09    -0.15     0.42     0.56     0.54     0.67     1.00</span></span>
+<span><span class="co">#&gt; growth89      0.32     0.03     0.10     0.27     0.60     0.84     0.72</span></span>
+<span><span class="co">#&gt; growth910     0.29     0.29     0.23     0.07     0.59     0.29     0.23</span></span>
 <span><span class="co">#&gt;           growth89 growth910</span></span>
-<span><span class="co">#&gt; growth12      0.25      0.06</span></span>
-<span><span class="co">#&gt; growth23      0.12      0.12</span></span>
-<span><span class="co">#&gt; growth34      0.10      0.22</span></span>
-<span><span class="co">#&gt; growth45      0.10      0.02</span></span>
-<span><span class="co">#&gt; growth56      0.36      0.30</span></span>
-<span><span class="co">#&gt; growth67      0.31      0.19</span></span>
-<span><span class="co">#&gt; growth78      0.07      0.23</span></span>
-<span><span class="co">#&gt; growth89      1.00      0.18</span></span>
-<span><span class="co">#&gt; growth910     0.18      1.00</span></span>
+<span><span class="co">#&gt; growth12      0.32      0.29</span></span>
+<span><span class="co">#&gt; growth23      0.03      0.29</span></span>
+<span><span class="co">#&gt; growth34      0.10      0.23</span></span>
+<span><span class="co">#&gt; growth45      0.27      0.07</span></span>
+<span><span class="co">#&gt; growth56      0.60      0.59</span></span>
+<span><span class="co">#&gt; growth67      0.84      0.29</span></span>
+<span><span class="co">#&gt; growth78      0.72      0.23</span></span>
+<span><span class="co">#&gt; growth89      1.00      0.50</span></span>
+<span><span class="co">#&gt; growth910     0.50      1.00</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">G</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>     <span class="co"># genetic standard deviations, in grams</span></span>
 <span><span class="co">#&gt;  growth12  growth23  growth34  growth45  growth56  growth67  growth78  growth89 </span></span>
-<span><span class="co">#&gt;      0.52      0.90      0.81      1.00      0.64      0.61      0.53      0.55 </span></span>
+<span><span class="co">#&gt;      0.34      0.70      0.74      0.78      0.53      0.52      0.37      0.42 </span></span>
 <span><span class="co">#&gt; growth910 </span></span>
-<span><span class="co">#&gt;      0.55</span></span>
+<span><span class="co">#&gt;      0.48</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">)</span><span class="op">$</span><span class="va">min_eigenvalue</span></span>
-<span><span class="co">#&gt; [1] 0.143074</span></span>
+<span><span class="co">#&gt; [1] 1.07834e-07</span></span>
 <span><span class="va">fit_reml</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">n_unconverged</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <p><code>G</code> and <code>sigma_G</code> are returned in the original
@@ -337,15 +387,15 @@ average across subsets, and <code>G</code> is its projection onto the
 cone of positive semi-definite matrices. The maximum absolute difference
 between them indicates how large an adjustment the projection
 required:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">G</span> <span class="op">-</span> <span class="va">fit_reml</span><span class="op">$</span><span class="va">G_bar</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.011</span></span></code></pre></div>
 <p>Uncertainty intervals are computed from <code>corrG_draws</code>,
 which pools draws across the overlapping blocks (posterior draws for
 <code>stanimal</code>, normal draws for the REML engines). Because
 blocks share both traits and data, these provide marginal intervals for
 individual entries rather than joint draws of the full matrix:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG_draws</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, <span class="va">quantile</span>, <span class="fl">0.025</span><span class="op">)</span></span>
 <span><span class="va">hi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG_draws</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, <span class="va">quantile</span>, <span class="fl">0.975</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>pair <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"growth12-growth23"</span>, <span class="st">"growth34-growth45"</span>, <span class="st">"growth12-growth910"</span><span class="op">)</span>,</span>
@@ -354,9 +404,9 @@ individual entries rather than joint draws of the full matrix:</p>
 <span>           lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">lo</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">]</span>, <span class="va">lo</span><span class="op">[</span><span class="fl">3</span>, <span class="fl">4</span><span class="op">]</span>, <span class="va">lo</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">9</span><span class="op">]</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>           upper <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">hi</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">]</span>, <span class="va">hi</span><span class="op">[</span><span class="fl">3</span>, <span class="fl">4</span><span class="op">]</span>, <span class="va">hi</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">9</span><span class="op">]</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                 pair estimate lower upper</span></span>
-<span><span class="co">#&gt; 1  growth12-growth23     0.06 -0.13  0.26</span></span>
-<span><span class="co">#&gt; 2  growth34-growth45     0.14 -0.06  0.33</span></span>
-<span><span class="co">#&gt; 3 growth12-growth910     0.06 -0.15  0.29</span></span></code></pre></div>
+<span><span class="co">#&gt; 1  growth12-growth23     0.12 -0.17  0.41</span></span>
+<span><span class="co">#&gt; 2  growth34-growth45     0.27  0.01  0.55</span></span>
+<span><span class="co">#&gt; 3 growth12-growth910     0.29 -0.07  0.66</span></span></code></pre></div>
 <p>The <code>diagnostics</code> component lists any subsets that did not
 converge. For the REML engines, these represent optima that could not be
 certified numerically (in simulations they showed accuracy comparable to
@@ -364,8 +414,8 @@ certified blocks). For <code>stanimal</code>, they represent blocks with
 rank-normalised <code>split-Rhat</code> at or above 1.05 or divergent
 transitions, which should be inspected. Finally, <code>E</code> is the
 residual covariance (residual covariance of <code>Y</code> after
-<code>X</code>, minus <code>G</code>) used by the association scans in
-the subsequent vignettes.</p>
+<code>X</code>, minus <code>G</code> and the nurse covariance) used by
+the association scans in the subsequent vignettes.</p>
 </div>
 <div class="section level2">
 <h2 id="the-prior-of-the-stanimal-blocks">The prior of the stanimal blocks<a class="anchor" aria-label="anchor" href="#the-prior-of-the-stanimal-blocks"></a>
@@ -396,9 +446,9 @@ but not in <code>G</code>: it then took part of the residual correlation
 for a genetic one, and coverage fell to 90%. Traits that share an
 environmental or technical factor may be in this situation.</p>
 <p>The growth traits show how much the choice matters on real data. The
-same model is fitted with the default prior, with a stronger one, and
-with LKJ(1) on the traits:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+same model, without the nurse, is fitted with the default prior, with a
+stronger one, and with LKJ(1) on the traits:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  `phenotypic, LKJ 4` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>prior_basis <span class="op">=</span> <span class="st">"phenotypic"</span>, lkj_prior <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>,</span>
 <span>  `traits, LKJ 1` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>prior_basis <span class="op">=</span> <span class="st">"traits"</span>, lkj_prior <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
@@ -407,10 +457,10 @@ with LKJ(1) on the traits:</p>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">settings</span>, <span class="kw">function</span><span class="op">(</span><span class="va">prior</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/fit_G.html">fit_G</a></span><span class="op">(</span></span>
 <span>    <span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, A <span class="op">=</span> <span class="va">A</span>, engine <span class="op">=</span> <span class="st">"stanimal"</span>, engine_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">stan_args</span>, <span class="va">prior</span><span class="op">)</span>,</span>
 <span>    cores <span class="op">=</span> <span class="va">cores</span>, seed <span class="op">=</span> <span class="fl">1L</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">width</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG_draws</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, <span class="va">quantile</span>, <span class="fl">0.975</span><span class="op">)</span> <span class="op">-</span></span>
 <span>                                  <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG_draws</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, <span class="va">quantile</span>, <span class="fl">0.025</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">slope</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span> <span class="op">~</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="va">slope</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="fu">upper</span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span> <span class="op">~</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fit_no_nurse</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  prior <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">prior_fits</span><span class="op">)</span>,</span>
 <span>  blocks_not_mixing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">prior_fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="va">f</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">n_unconverged</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -420,22 +470,22 @@ with LKJ(1) on the traits:</p>
 <span>  interval_width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">prior_fits</span>, <span class="va">width</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  row.names <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="co">#&gt;               prior blocks_not_mixing max_rhat mean_abs_corrG slope_on_reml</span></span>
-<span><span class="co">#&gt; 1 phenotypic, LKJ 2                 4    1.143          0.160          0.88</span></span>
-<span><span class="co">#&gt; 2 phenotypic, LKJ 4                 4    1.139          0.156          0.87</span></span>
-<span><span class="co">#&gt; 3     traits, LKJ 1                 5    1.157          0.176          0.93</span></span>
+<span><span class="co">#&gt; 1 phenotypic, LKJ 2                 4    1.144          0.160          0.88</span></span>
+<span><span class="co">#&gt; 2 phenotypic, LKJ 4                 4    1.135          0.156          0.87</span></span>
+<span><span class="co">#&gt; 3     traits, LKJ 1                 5    1.158          0.176          0.93</span></span>
 <span><span class="co">#&gt;   interval_width</span></span>
 <span><span class="co">#&gt; 1           0.39</span></span>
 <span><span class="co">#&gt; 2           0.38</span></span>
 <span><span class="co">#&gt; 3           0.39</span></span></code></pre></div>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prior_pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">prior_fits</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>prior <span class="op">=</span> <span class="va">p</span>, reml <span class="op">=</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>prior <span class="op">=</span> <span class="va">p</span>, reml <span class="op">=</span> <span class="fu">upper</span><span class="op">(</span><span class="va">fit_no_nurse</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span>,</span>
 <span>             stanimal <span class="op">=</span> <span class="fu">upper</span><span class="op">(</span><span class="va">prior_fits</span><span class="op">[[</span><span class="va">p</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">corrG</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">prior_pairs</span><span class="op">$</span><span class="va">prior</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">prior_pairs</span><span class="op">$</span><span class="va">prior</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">prior_fits</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">prior_pairs</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">reml</span>, <span class="va">stanimal</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_abline</a></span><span class="op">(</span>linetype <span class="op">=</span> <span class="st">"dashed"</span>, colour <span class="op">=</span> <span class="st">"grey50"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="op">~</span> <span class="va">prior</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"genetic correlation, reml"</span>,</span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"genetic correlation, reml (without nurse)"</span>,</span>
 <span>       y <span class="op">=</span> <span class="st">"genetic correlation, stanimal"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
@@ -447,13 +497,13 @@ slope is 0.88 under the default prior, 0.87 with the stronger one and
 0.93 with LKJ(1) on the traits, and the mean interval widths are nearly
 the same. Some blocks fail to mix under every prior; under the default
 they are:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_stanimal</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">unconverged</span></span>
 <span><span class="co">#&gt;   block                                  traits     rhat divergences</span></span>
-<span><span class="co">#&gt; 1    11  growth12, growth34, growth45, growth56 1.076227           0</span></span>
-<span><span class="co">#&gt; 2    16  growth23, growth45, growth56, growth89 1.143198           0</span></span>
-<span><span class="co">#&gt; 3    30  growth45, growth67, growth78, growth89 1.097465           0</span></span>
-<span><span class="co">#&gt; 4    33 growth23, growth45, growth67, growth910 1.123180           0</span></span></code></pre></div>
+<span><span class="co">#&gt; 1    11  growth12, growth34, growth45, growth56 1.076042           0</span></span>
+<span><span class="co">#&gt; 2    16  growth23, growth45, growth56, growth89 1.144400           0</span></span>
+<span><span class="co">#&gt; 3    30  growth45, growth67, growth78, growth89 1.097136           0</span></span>
+<span><span class="co">#&gt; 4    33 growth23, growth45, growth67, growth910 1.124113           0</span></span></code></pre></div>
 <p>A stronger prior does not reduce their number here, so those blocks
 require longer chains, or the REML estimates can be used for those
 pairs.</p>
@@ -475,7 +525,7 @@ the prior and the data do not settle whether it has the shape of
 <div class="section level2">
 <h2 id="g-against-the-phenotypic-covariance">G against the phenotypic covariance<a class="anchor" aria-label="anchor" href="#g-against-the-phenotypic-covariance"></a>
 </h2>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>rgl.useNULL <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">suppressPackageStartupMessages</a></span><span class="op">(</span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/diogro/evolqg" class="external-link">evolqg</a></span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">resid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/lmfit.html" class="external-link">lm.fit</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">Y</span><span class="op">)</span><span class="op">$</span><span class="va">residuals</span></span>
@@ -487,18 +537,18 @@ the prior and the data do not settle whether it has the shape of
 <span>                       <span class="fu"><a href="https://rdrr.io/pkg/evolqg/man/KrzCor.html" class="external-link">KrzCor</a></span><span class="op">(</span><span class="va">G</span>, <span class="va">P</span>, ret.dim <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>,</span>
 <span>                       <span class="fu"><a href="https://rdrr.io/pkg/evolqg/man/MantelCor.html" class="external-link">MantelCor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">G</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">P</span><span class="op">)</span>, permutations <span class="op">=</span> <span class="fl">999</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                 comparison similarity</span></span>
-<span><span class="co">#&gt; 1           random skewers       0.91</span></span>
-<span><span class="co">#&gt; 2 Krzanowski (first 4 PCs)       0.74</span></span>
-<span><span class="co">#&gt; 3    Mantel (correlations)       0.73</span></span>
+<span><span class="co">#&gt; 1           random skewers       0.80</span></span>
+<span><span class="co">#&gt; 2 Krzanowski (first 4 PCs)       0.64</span></span>
+<span><span class="co">#&gt; 3    Mantel (correlations)       0.48</span></span>
 <span><span class="va">integration</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>G <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html" class="external-link">CalcEigenVar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">G</span><span class="op">)</span><span class="op">)</span>, P <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/evolqg/man/CalcEigenVar.html" class="external-link">CalcEigenVar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">P</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">integration</span></span>
 <span><span class="co">#&gt;          G          P </span></span>
-<span><span class="co">#&gt; 0.04903731 0.01478441</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.16752011 0.01478441</span></span></code></pre></div>
 <p><code>G</code> and the phenotypic covariance <code>P</code> show high
 similarity in predicted selection response (random skewers correlation
-0.91). However, <code>G</code> is more strongly integrated, with its
+0.8). However, <code>G</code> is more strongly integrated, with its
 variance concentrated into fewer directions (relative eigenvalue
-variance 0.049 versus 0.015 for <code>P</code>), because residual
+variance 0.168 versus 0.015 for <code>P</code>), because residual
 variation adds variance across more dimensions than the genetic
 component alone.</p>
 </div>

@@ -26,7 +26,7 @@ Scans fit a linear mixed model to run either a single multi-trait test per SNP
 or trait-by-trait tests, with optional dominance effects and
 genotype-by-environment interactions.
 
-> **Status (1.6.0):** validated on simulations of up to 35 traits;
+> **Status (1.7.0):** validated on simulations of up to 35 traits;
 > association scans are calibrated at 10 and 30 traits; genotype-by-environment
 > scans (experimental) are mildly conservative; window variance-component scans
 > (experimental) are slightly conservative. Where the full multivariate model

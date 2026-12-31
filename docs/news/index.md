@@ -1,5 +1,18 @@
 # Changelog
 
+## indri 1.7.0
+
+- `random` in
+  [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md)
+  now works with `dominance`, `gxe`, permutations and `fdr`, and with a
+  background from
+  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md),
+  which takes `random` too.
+- The vignettes include the nurse of each mouse as a random effect. In
+  the LG/SM cross, where many pups were cross-fostered, leaving it out
+  raised the estimated heritability of all nine weight gains, by up to
+  0.35.
+
 ## indri 1.6.0
 
 - New
