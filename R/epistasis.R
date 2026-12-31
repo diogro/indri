@@ -16,6 +16,11 @@
 # The exact fit of a pair needs its products rotated by the eigenvectors of A,
 # N^2 operations each. SNP 1 is absorbed into the fixed effects once for all its
 # partners. With many pairs, src/scan_pairs.cpp chooses the ones to fit.
+#
+# With extra random effects (`random`) the whitened traits are no longer
+# independent. The exact fits then go through src/scan_random.cpp with all eight
+# terms, and the screen gets residuals transformed so that the average
+# denominator of a product is the identity over traits.
 
 .indri_epi_terms <- c("aa", "ad", "da", "dd")
 
@@ -59,6 +64,9 @@
 #'   with an approximate test and fits those exactly; it is available for all
 #'   pairs of SNPs. `"auto"` screens when there are more than 200,000 pairs.
 #' @param chunk_size Number of partner SNPs handled at a time.
+#' @param random,random_cov Extra random effects, such as litter or nurse, as in
+#'   [indri_gwas()]: a named list of factors, and the trait covariance of each,
+#'   by default those of `fit` (from `fit_G(random = )`).
 #'
 #' @details
 #' **Tests.** The joint p-value tests all interactions of the pair (`4 P`
@@ -140,7 +148,8 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
                             delta = NULL, p_threshold = NULL, min_count = 5,
                             snp_info = NULL, min_distance = NULL,
                             method = c("auto", "exact", "screen"),
-                            cores = 1L, chunk_size = 1000L) {
+                            cores = 1L, chunk_size = 1000L,
+                            random = NULL, random_cov = NULL) {
   call <- match.call()
   mode <- match.arg(mode)
   method <- match.arg(method)
@@ -173,9 +182,11 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
   if (inherits(fit, "indri_fit_env"))
     stop("indri_epistasis() does not take an environment-specific fit ",
          "(fit_G_env()) yet.", call. = FALSE)
-  if (length(fit$random))
-    warning("`fit` has extra random effects, which indri_epistasis() does not ",
-            "take yet: the scan leaves them out.", call. = FALSE)
+  if (length(fit$random) && is.null(random))
+    warning("`fit` has extra random effects (",
+            paste(names(fit$random), collapse = ", "), ") that the scan leaves ",
+            "out: pass their levels in `random`.", call. = FALSE)
+  if (is.null(random_cov)) random_cov <- fit$random
   Y <- .indri_gwas_matrix(Y, "Y")
   if (anyNA(Y))
     stop("`Y` has missing values; indri_epistasis() needs complete phenotypes.",
@@ -210,9 +221,10 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
       stop("Pass either `fit` or `G` and `E`, not both.", call. = FALSE)
     G <- fit$G; E <- fit$E
   }
-  if (mode == "multi_trait") {
+  if (mode == "multi_trait" || !is.null(random)) {
     if (is.null(G) || is.null(E))
-      stop("The multi-trait test needs `G` and `E` (or an indri `fit`).",
+      stop(if (is.null(random)) "The multi-trait test" else
+             "A scan with extra random effects", " needs `G` and `E` (or an indri `fit`).",
            call. = FALSE)
     G <- .indri_gwas_trait_matrix(G, traits, "G")
     E <- .indri_gwas_trait_matrix(E, traits, "E")
@@ -249,7 +261,11 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
     p_threshold <- if (is.null(pairs)) min(1, 10 / n_all) else 1
 
   coded <- .indri_epi_code(genotypes, dominance, hard)
-  back <- .indri_epi_background(Y, X, G, E, A, mode, delta, cores)
+  terms <- if (!is.null(random))
+    .indri_gwas_random_terms(random, random_cov, traits, N)
+  back <- if (is.null(random)) {
+    .indri_epi_background(Y, X, G, E, A, mode, delta, cores)
+  } else .indri_epi_background_random(Y, X, G, E, A, terms, mode, delta, cores)
   rule <- list(wanted = wanted, min_count = min_count, place = place,
                threshold = p_threshold)
 
@@ -282,7 +298,8 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
     delta = back$delta, p_threshold = p_threshold, method = method,
     interactions = names(wanted)[wanted], dominance = dominance, mode = mode,
     min_count = min_count, min_distance = place$min_distance, n_individuals = N, n_snps = M,
-    traits = traits, call = call)), class = "indri_epistasis")
+    random_terms = names(random), traits = traits, call = call)),
+    class = "indri_epistasis")
 }
 
 # ---------------------------------------------------------------------------
@@ -441,6 +458,33 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
        traits = colnames(Y))
 }
 
+# The same with extra random effects: one null model for all traits, or one per
+# trait in single-trait mode, held in C++.
+.indri_epi_background_random <- function(Y, X, G, E, A, terms, mode, delta,
+                                         threads) {
+  P <- ncol(Y)
+  multi <- mode == "multi_trait"
+  rot <- .indri_gwas_rotation(A)
+  Xs <- .indri_gwas_rotate(rot$Q, X)
+  Zt <- lapply(terms, function(tm) .indri_gwas_rotate(rot$Q, tm$Z, threads))
+  problems <- lapply(if (multi) list(seq_len(P)) else seq_len(P), function(k) {
+    if (!multi && G[k, k] <= 0)
+      stop("Extra random effects in a single-trait scan need a positive genetic ",
+           "variance for every trait (`", colnames(Y)[k], "`).", call. = FALSE)
+    .indri_random_problem(Y[, k, drop = FALSE], Xs, G[k, k, drop = FALSE],
+                          E[k, k, drop = FALSE],
+                          lapply(terms, function(tm) list(C = tm$C[k, k, drop = FALSE])),
+                          rot, Zt, threads)
+  })
+  if (is.null(delta))
+    delta <- vapply(problems, .indri_random_delta, 0, threads = threads)
+  list(Q = rot$Q, Xs = Xs, Ti = lapply(problems, `[[`, "Ti"),
+       random = Map(.indri_random_background, problems, delta, threads),
+       delta = if (multi) unname(c(delta)) else
+         stats::setNames(c(delta), colnames(Y)),
+       multi = multi, N = nrow(Y), P = P, traits = colnames(Y))
+}
+
 # Cells of the two-locus table of SNP i and each SNP of `js` (9 x length(js),
 # the genotype of SNP i fastest).
 .indri_epi_cells <- function(coded, i, js) {
@@ -524,7 +568,7 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
   # about a gigabyte.
   chunks <- split(used, ceiling(seq_along(used) / chunk_size))
   keep_null <- length(chunks) > 1L &&
-    8 * N * P * length(chosen$first) < 1e9
+    8 * N * P * length(chosen$first) < 1e9 && is.null(back$random)
   nulls <- if (keep_null) vector("list", length(chosen$first))
   for (chunk in chunks) {
     a2 <- .indri_gwas_rotate(back$Q, coded$a[, chunk, drop = FALSE], threads)
@@ -542,7 +586,12 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
       untested <- untested + sum(!ok)
       if (!any(ok)) next
       one <- if (keep_null) nulls[[s]]
-      if (is.null(one)) {
+      if (!is.null(back$random)) {
+        one <- list(main = list(
+          a1 = .indri_gwas_rotate(back$Q, coded$a[, i, drop = FALSE]),
+          d1 = if (coded$has_d[i])
+            .indri_gwas_rotate(back$Q, coded$d[, i, drop = FALSE])))
+      } else if (is.null(one)) {
         one <- .indri_epi_null(back, coded, i, threads)
         if (keep_null) nulls[[s]] <- one
       }
@@ -558,27 +607,16 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
         products <- .indri_epi_products(coded, i, j, inter)
         terms <- c(main, lapply(products, function(z)
           .indri_gwas_rotate(back$Q, z, threads)))
-        k <- length(main); K <- length(terms)
-        subsets <- list(main = seq_len(k), full = seq_len(K))
-        if (length(inter) > 1L)
-          for (t in seq_along(inter))
-            subsets[[inter[t]]] <- setdiff(seq_len(K), k + t)
-        fits <- .indri_gwas_nested(one$null, one$Xs, unname(terms), subsets,
-                                   threads)
-        q <- function(name) {
-          v <- fits[[name]]$q
-          if (back$multi) matrix(colSums(v), 1L) else v
-        }
-        scale <- if (back$multi) N * P else N
-        full <- q("full")
-        p <- matrix(NA_real_, length(full), 5L, dimnames = list(NULL, tests))
-        p[, "joint"] <- stats::pchisq(scale * log(q("main") / full),
-                                      df * length(inter), lower.tail = FALSE)
+        stat <- if (is.null(back$random))
+          .indri_epi_stats(back, one, terms, inter, threads)
+        else .indri_epi_stats_random(back, one$main, terms, inter, threads)
+        n_traits <- nrow(stat$joint)
+        p <- matrix(NA_real_, length(stat$joint), 5L, dimnames = list(NULL, tests))
+        p[, "joint"] <- stats::pchisq(stat$joint, df * length(inter),
+                                      lower.tail = FALSE)
         for (t in inter)
-          p[, t] <- if (length(inter) == 1L) p[, "joint"] else
-            stats::pchisq(scale * log(q(t) / full), df, lower.tail = FALSE)
+          p[, t] <- stats::pchisq(stat[[t]], df, lower.tail = FALSE)
         good <- !is.na(p[, "joint"])
-        n_traits <- nrow(full)
         done <- sum(good) / n_traits
         tested <- tested + done
         untested <- untested + length(j) - done
@@ -604,6 +642,47 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
   }
   list(found = if (length(found)) do.call(rbind, found), tested = tested,
        untested = untested, lambda = .indri_epi_lambda(counts, df))
+}
+
+# Likelihood-ratio statistics of the interactions, all together (`joint`) and
+# each given the others: matrices with a row for all traits together, or one per
+# trait, and a column per pair. `terms` holds the rotated main effects of SNP 2
+# and then the products `inter`.
+.indri_epi_stats <- function(back, one, terms, inter, threads) {
+  K <- length(terms); k <- K - length(inter)
+  subsets <- list(main = seq_len(k), full = seq_len(K))
+  if (length(inter) > 1L)
+    for (t in seq_along(inter))
+      subsets[[inter[t]]] <- setdiff(seq_len(K), k + t)
+  fits <- .indri_gwas_nested(one$null, one$Xs, unname(terms), subsets, threads)
+  q <- function(name) {
+    v <- fits[[name]]$q
+    if (back$multi) matrix(colSums(v), 1L) else v
+  }
+  scale <- if (back$multi) back$N * back$P else back$N
+  full <- q("full")
+  out <- list(joint = scale * log(q("main") / full))
+  for (t in inter)
+    out[[t]] <- if (length(inter) == 1L) out$joint else scale * log(q(t) / full)
+  out
+}
+
+.indri_epi_stats_random <- function(back, main, terms, inter, threads) {
+  m <- ncol(terms[[1L]])
+  main <- lapply(main[!vapply(main, is.null, NA)], function(x)
+    matrix(x, nrow(x), m))
+  terms <- unname(c(main, terms))
+  K <- length(terms); at <- K - length(inter) + seq_along(inter)
+  without <- c(list(at), if (length(inter) > 1L) as.list(at))
+  fits <- lapply(back$random, function(b)
+    .Call(C_indri_random_scan, b, terms, logical(m), without, threads))
+  # rounding can leave a difference just below zero
+  gain <- function(s) do.call(rbind, lapply(fits, function(f)
+    pmax(f$stat - f$reduced[, s], 0)))
+  out <- list(joint = gain(1L))
+  for (t in seq_along(inter))
+    out[[inter[t]]] <- if (length(inter) == 1L) out$joint else gain(t + 1L)
+  out
 }
 
 .indri_epi_r2 <- function(coded, i, js) {
@@ -636,15 +715,23 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
 .indri_epi_screen <- function(back, coded, rule, threads, margin = 10,
                               n_sample = 300L) {
   df <- if (back$multi) back$P else 1L
-  R <- back$null$W * back$null$r0
-  R <- .indri_gwas_rotate(t(back$Q), R, threads)       # individuals' own order
   gamma <- .indri_epi_gamma(back, coded, rule, n_sample, threads)
+  if (is.null(back$random)) {
+    R <- back$null$W * back$null$r0
+    q0 <- back$null$q0
+  } else {
+    null <- lapply(back$random, function(b) .Call(C_indri_random_residuals, b))
+    R <- do.call(cbind, lapply(null, `[[`, "R")) %*% gamma$turn
+    q0 <- vapply(null, `[[`, 0, "q0")
+    if (back$multi) q0 <- rep(q0 / back$P, back$P)     # only the sum is used
+  }
+  R <- .indri_gwas_rotate(t(back$Q), R, threads)       # individuals' own order
   # SNPs without variation never reach min_count, so they need no flag here
   p <- min(1, margin * rule$threshold)
   limits <- rbind(stats::qchisq(p, df * 1:4, lower.tail = FALSE),
                   stats::qchisq(p, df, lower.tail = FALSE))
   out <- .Call(C_indri_pairs_screen, coded$codes, coded$value, coded$major,
-               coded$has_d, R, back$null$q0, gamma$main, gamma$int,
+               coded$has_d, R, q0, gamma$main, gamma$int,
                unname(rule$wanted), as.double(rule$min_count),
                rule$place$chrom, rule$place$pos,
                rule$place$min_distance, limits,
@@ -655,27 +742,34 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
 
 # gamma_c, the mean of z'V_c^-1 z / z'z over a sample of terms z: the main
 # effects, and the products left after the main effects. The sample is evenly
-# spaced, so a scan gives the same result every time.
+# spaced, so a scan gives the same result every time. With extra random effects
+# the traits are correlated and the mean is a matrix over traits, Gamma = L L':
+# `turn` is L^-T, which makes it the identity for the products.
 .indri_epi_gamma <- function(back, coded, rule, n, threads) {
+  # the mean ratio per trait, or for all pairs of traits with `random`
   ratio <- function(z) {
     z <- z[, colSums(z^2) > 1e-8, drop = FALSE]
-    if (!ncol(z)) return(NULL)
     z <- sweep(z, 2L, sqrt(colSums(z^2)), `/`)
     zr <- .indri_gwas_rotate(back$Q, z, threads)
+    if (!is.null(back$random)) {
+      g <- lapply(back$random, function(b) .Call(C_indri_random_gram, b, zr, threads))
+      return(if (back$multi) g[[1L]] else diag(unlist(g), length(g)))
+    }
     # the part of the fixed effects taken off, in the metric of each trait
     H <- crossprod(back$null$W, zr^2)
     for (c in seq_len(back$P)) {
       XWz <- crossprod(back$Xs * back$null$W[, c], zr)
       H[c, ] <- H[c, ] - colSums(XWz * (back$null$XtWX_inv[[c]] %*% XWz))
     }
-    H
+    rowMeans(H)
   }
   snps <- which(coded$varies)
   M <- length(snps)
-  if (M < 2L) return(list(main = rep(1, back$P), int = rep(1, back$P)))
+  if (M < 2L) return(list(main = rep(1, back$P), int = rep(1, back$P),
+                          turn = diag(back$P)))
   s <- snps[unique(round(seq(1, M, length.out = min(n, M))))]
-  main <- cbind(ratio(coded$a[, s, drop = FALSE]),
-                if (!is.null(coded$d)) ratio(coded$d[, s, drop = FALSE]))
+  main <- ratio(cbind(coded$a[, s, drop = FALSE],
+                      if (!is.null(coded$d)) coded$d[, s, drop = FALSE]))
   # partners half the genome away, so that few sampled pairs are linked
   i <- snps[unique(round(seq(1, M, length.out = min(n, M))))]
   j <- snps[(match(i, snps) - 1L + M %/% 2L) %% M + 1L]
@@ -694,7 +788,9 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
   })
   z <- do.call(cbind, z)
   int <- if (is.null(z)) main else ratio(z)
-  list(main = rowMeans(main), int = rowMeans(int))
+  if (is.null(back$random)) return(list(main = main, int = int))
+  turn <- t(solve(t(chol(int))))
+  list(main = diag(t(turn) %*% main %*% turn), int = rep(1, back$P), turn = turn)
 }
 
 # ---------------------------------------------------------------------------
@@ -739,6 +835,24 @@ indri_epistasis <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A,
                  .indri_gwas_rotate(back$Q, x[, i, drop = FALSE] *
                                       y[, j, drop = FALSE], threads))
         })
+        if (!is.null(back$random)) {
+          K <- length(use)
+          for (b in seq_along(back$random)) {
+            mine <- if (back$multi) seq_along(r) else which(found$trait[r] == b)
+            if (!length(mine)) next
+            fitted <- .Call(C_indri_random_scan, back$random[[b]],
+                            lapply(unname(terms), function(z) z[, mine, drop = FALSE]),
+                            logical(length(mine)), list(), threads)$beta
+            traits <- nrow(fitted) / K
+            for (t in seq_len(K)) {
+              v <- t(fitted[t + K * (seq_len(traits) - 1L), , drop = FALSE]) %*%
+                back$Ti[[b]]
+              if (back$multi) effects[r, , use[t]] <- v
+              else effects[r[mine], use[t]] <- v
+            }
+          }
+          next
+        }
         beta <- .indri_gwas_nested(back$null, back$Xs, unname(terms),
                                    list(full = seq_along(use)), threads)$full$beta
         for (t in seq_along(use)) {
@@ -770,6 +884,8 @@ print.indri_epistasis <- function(x, n = 10L, ...) {
       if (x$method == "screen") "(screened, then exact)" else "(exact)", "\n")
   cat(sprintf("  %s pairs tested, %d traits, %d individuals\n",
               count(x$n_pairs), length(x$traits), x$n_individuals))
+  if (length(x$random_terms))
+    cat("  extra random effects:", paste(x$random_terms, collapse = ", "), "\n")
   if (x$min_distance == 0) {
     cat("  linked SNPs are included: a QTL between them can look epistatic\n")
   } else {

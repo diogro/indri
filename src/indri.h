@@ -26,7 +26,10 @@ SEXP indri_random_null(SEXP Y, SEXP X, SEXP lambda, SEXP d, SEXP Z,
                        SEXP loadings, SEXP delta, SEXP threads);
 SEXP indri_random_background(SEXP Y, SEXP X, SEXP lambda, SEXP d, SEXP Z,
                              SEXP loadings, SEXP delta, SEXP threads);
-SEXP indri_random_scan(SEXP background, SEXP terms, SEXP skip, SEXP threads);
+SEXP indri_random_scan(SEXP background, SEXP terms, SEXP skip, SEXP without,
+                       SEXP threads);
+SEXP indri_random_residuals(SEXP background);
+SEXP indri_random_gram(SEXP background, SEXP terms, SEXP threads);
 // scan_pairs.cpp
 SEXP indri_pairs_screen(SEXP codes, SEXP value, SEXP major, SEXP has_d, SEXP R,
                         SEXP q0, SEXP gamma_main, SEXP gamma_int, SEXP wanted,

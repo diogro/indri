@@ -238,3 +238,57 @@ test_that("linked pairs are left out by position", {
                "No pairs are left")
   expect_error(run(snp_info = info["chrom"], min_distance = 5), "pos")
 })
+
+test_that("extra random effects match dense GLS, and the screen the exact scan", {
+  d <- pair_data(n_fam = 40L, M = 4L, P = 2L, seed = 12)
+  nurse <- paste0("n", (seq_len(d$N) * 7L) %% 25L)
+  C <- matrix(c(0.6, -0.2, -0.2, 0.4), 2L, dimnames = dimnames(d$G))
+  Z <- outer(nurse, unique(nurse), `==`) + 0
+  set.seed(12)
+  d$Y <- d$Y + Z %*% matrix(stats::rnorm(ncol(Z) * 2L), ncol(Z)) %*% chol(C)
+  run <- function(mode, geno = d$geno, ...) indri_epistasis(
+    d$Y, geno, G = d$G, E = d$E, A = d$A, X = d$X, mode = mode, min_count = 1,
+    random = list(nurse = nurse), random_cov = list(nurse = C), ...)
+  scan <- run("multi_trait", p_threshold = 1)
+  expect_output(print(scan), "nurse")
+  y <- c(d$Y)
+  V <- kronecker(d$G, d$A) + kronecker(C, tcrossprod(Z)) +
+    scan$delta * kronecker(d$E, diag(d$N))
+  Vi <- solve(V)
+  for (r in 1:2) {
+    row <- scan$pairs[r, ]
+    full <- cbind(d$X, pair_terms(d$geno[, row$snp1], d$geno[, row$snp2]))
+    fit <- function(drop) dense_gls(y, kronecker(diag(2), full[, !colnames(full) %in% drop]), Vi)
+    p <- function(drop) stats::pchisq(length(y) * log(fit(drop)$q / fit(character())$q),
+                                      2 * length(drop), lower.tail = FALSE)
+    expect_rel_equal(row$p_joint, p(tests), 1e-6)
+    for (t in tests) expect_rel_equal(row[[paste0("p_", t)]], p(t), 1e-6)
+    expect_equal(unname(t(scan$effects[r, , ])),
+                 matrix(fit(character())$beta, ncol(full))[-(1:2), ], tolerance = 1e-6)
+  }
+  one <- run("single_trait", p_threshold = 1)
+  row <- one$pairs[1, ]; k <- match(row$trait, colnames(d$Y))
+  full <- cbind(d$X, pair_terms(d$geno[, row$snp1], d$geno[, row$snp2]))
+  Vi <- solve(d$G[k, k] * d$A + C[k, k] * tcrossprod(Z) +
+                one$delta[[k]] * d$E[k, k] * diag(d$N))
+  a <- dense_gls(d$Y[, k], full, Vi)
+  expect_rel_equal(row$p_joint, stats::pchisq(
+    d$N * log(dense_gls(d$Y[, k], full[, 1:6], Vi)$q / a$q), 4, lower.tail = FALSE), 1e-6)
+  expect_equal(unname(one$effects[1, ]), unname(a$beta[-(1:2)]), tolerance = 1e-6)
+
+  set.seed(13)
+  many <- matrix(stats::rbinom(d$N * 80L, 2L, 0.5), d$N,
+                 dimnames = list(rownames(d$Y), paste0("m", 1:80)))
+  for (mode in c("multi_trait", "single_trait")) {
+    exact <- run(mode, many, p_threshold = 3e-3, method = "exact")
+    screen <- run(mode, many, p_threshold = 3e-3, method = "screen")
+    key <- function(x) do.call(paste, x$pairs[intersect(c("snp1", "snp2", "trait"),
+                                                        names(x$pairs))])
+    expect_gt(nrow(exact$pairs), 10L)
+    expect_gte(mean(key(exact) %in% key(screen)), 0.98)
+    expect_equal(screen$lambda, exact$lambda, tolerance = 0.05)
+  }
+  expect_warning(indri_epistasis(d$Y, d$geno, A = d$A, X = d$X,
+                                 fit = list(G = d$G, E = d$E, random = list(nurse = C))),
+                 "leaves out")
+})

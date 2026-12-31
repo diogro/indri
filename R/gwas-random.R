@@ -123,7 +123,8 @@
   for (idx in .indri_gwas_chunks(M, chunk_size)) {
     Tr <- lapply(terms_of(idx), function(t) .indri_gwas_rotate(rot$Q, t, threads))
     for (i in seq_along(problems)) {
-      fit <- .Call(C_indri_random_scan, backgrounds[[i]], Tr, skip[idx], threads)
+      fit <- .Call(C_indri_random_scan, backgrounds[[i]], Tr, skip[idx], list(),
+                   threads)
       stat[idx, i] <- fit$stat
       # term x whitened trait x marker, back to the traits of Y
       Ti <- problems[[i]]$Ti

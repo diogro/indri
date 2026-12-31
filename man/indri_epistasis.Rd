@@ -24,7 +24,9 @@ indri_epistasis(
   min_distance = NULL,
   method = c("auto", "exact", "screen"),
   cores = 1L,
-  chunk_size = 1000L
+  chunk_size = 1000L,
+  random = NULL,
+  random_cov = NULL
 )
 }
 \arguments{
@@ -73,6 +75,10 @@ with an approximate test and fits those exactly; it is available for all
 pairs of SNPs. \code{"auto"} screens when there are more than 200,000 pairs.}
 
 \item{chunk_size}{Number of partner SNPs handled at a time.}
+
+\item{random, random_cov}{Extra random effects, such as litter or nurse, as in
+\code{\link[=indri_gwas]{indri_gwas()}}: a named list of factors, and the trait covariance of each,
+by default those of \code{fit} (from \code{fit_G(random = )}).}
 }
 \value{
 An object of class \code{indri_epistasis}, a list with

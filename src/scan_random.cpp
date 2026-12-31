@@ -217,9 +217,11 @@ extern "C" SEXP indri_random_background(SEXP Y, SEXP X, SEXP lambda, SEXP d,
 
 // One chunk of markers with K rotated terms each: the likelihood-ratio
 // statistic of the terms in every trait (NA where they are not estimable), and
-// their coefficients, term x trait x marker, on the whitened traits.
+// their coefficients, term x trait x marker, on the whitened traits. `without` is
+// a list of sets of terms: `reduced` has the statistic of the model that lacks
+// each set, so that the difference tests the set given the other terms.
 extern "C" SEXP indri_random_scan(SEXP background, SEXP terms_, SEXP skip_,
-                                  SEXP threads_) {
+                                  SEXP without_, SEXP threads_) {
   return guarded("scan", [&]() -> SEXP {
     const Background* pointer =
         static_cast<const Background*>(R_ExternalPtrAddr(background));
@@ -232,13 +234,28 @@ extern "C" SEXP indri_random_scan(SEXP background, SEXP terms_, SEXP skip_,
     const Index P = V.P(), J = V.J(), l = V.l(), q = P * K;
     const Mat XX_inv_Xt = left_inverse(V.X);
 
-    SEXP out = PROTECT(named_list({"stat", "beta"}));
+    // the rows of S that stay in each reduced model
+    const Index sets = Rf_xlength(without_);
+    std::vector<std::vector<Index>> stay(sets);
+    for (Index s = 0; s < sets; ++s) {
+      SEXP set = VECTOR_ELT(without_, s);
+      std::vector<bool> drop(K, false);
+      for (R_xlen_t k = 0; k < Rf_xlength(set); ++k) drop[INTEGER(set)[k] - 1] = true;
+      for (Index a = 0; a < q; ++a)
+        if (!drop[a % K]) stay[s].push_back(a);
+    }
+
+    SEXP out = PROTECT(named_list({"stat", "beta", "reduced"}));
     SEXP stat_ = Rf_allocVector(REALSXP, M);
     SET_VECTOR_ELT(out, 0, stat_);
     SEXP beta_ = Rf_allocMatrix(REALSXP, static_cast<int>(q), static_cast<int>(M));
     SET_VECTOR_ELT(out, 1, beta_);
+    SEXP reduced_ = Rf_allocMatrix(REALSXP, static_cast<int>(M), static_cast<int>(sets));
+    SET_VECTOR_ELT(out, 2, reduced_);
     double* stat = REAL(stat_);
     double* beta = REAL(beta_);
+    double* reduced = REAL(reduced_);
+    std::fill(reduced, reduced + M * sets, NA_REAL);
     std::fill(stat, stat + M, NA_REAL);
     std::fill(beta, beta + q * M, NA_REAL);
 
@@ -293,9 +310,76 @@ extern "C" SEXP indri_random_scan(SEXP background, SEXP terms_, SEXP skip_,
         stat[at + i] =
             static_cast<double>(V.N() * P) * std::log(V.q0 / (V.q0 - fall));
         std::copy(b.data(), b.data() + q, beta + (at + i) * q);
+        for (Index s = 0; s < sets; ++s) {
+          const Index n = static_cast<Index>(stay[s].size());
+          double less = 0.0;
+          if (n) {
+            Mat Sn(n, n);
+            Vec rn(n), bn(n);
+            for (Index a = 0; a < n; ++a) {
+              rn(a) = rs(stay[s][a]);
+              for (Index e = 0; e < n; ++e) Sn(a, e) = S(stay[s][a], stay[s][e]);
+            }
+            if (!solve_terms(Sn, rn, bn, less)) continue;
+          }
+          reduced[at + i + s * M] =
+              static_cast<double>(V.N() * P) * std::log(V.q0 / (V.q0 - less));
+        }
       }
     });
     UNPROTECT(1);
     return out;
+  });
+}
+
+// For the screen of SNP pairs: `R`, the null residuals times V^-1, one column per
+// whitened trait, and the residual sum of squares `q0`.
+extern "C" SEXP indri_random_residuals(SEXP background) {
+  return guarded("null residuals", [&]() -> SEXP {
+    const Background* V =
+        static_cast<const Background*>(R_ExternalPtrAddr(background));
+    if (!V) throw std::runtime_error("the null model is gone");
+    const Index P = V->P(), J = V->J(), l = V->l();
+    const Vec inner = V->By - V->BX * V->beta;
+    Mat R(V->N(), P);
+    for (Index c = 0; c < P; ++c)
+      R.col(c) = V->Dinv.col(c).cwiseProduct(
+          V->y.col(c) - V->X * V->beta.segment(c * J, J) -
+          V->Z * inner.segment(c * l, l));
+    SEXP out = PROTECT(named_list({"R", "q0"}));
+    SET_VECTOR_ELT(out, 0, wrap(R));
+    SET_VECTOR_ELT(out, 1, Rf_ScalarReal(V->q0));
+    UNPROTECT(1);
+    return out;
+  });
+}
+
+// The mean over the columns z of T of the P x P matrix with entries
+// (e_c (x) z)' P (e_e (x) z), P being V^-1 with X taken off.
+extern "C" SEXP indri_random_gram(SEXP background, SEXP T_, SEXP threads_) {
+  return guarded("null model", [&]() -> SEXP {
+    const Background* V =
+        static_cast<const Background*>(R_ExternalPtrAddr(background));
+    if (!V) throw std::runtime_error("the null model is gone");
+    const MapMat T = matrix(T_);
+    const Index P = V->P(), J = V->J(), l = V->l(), M = T.cols();
+    std::vector<Mat> each(M);
+    parallel_for(M, Rf_asInteger(threads_), [&](Index i) {
+      Mat h = Mat::Zero(P * l, P), Hx(P, P * J);
+      Vec own(P);
+      for (Index c = 0; c < P; ++c) {
+        const Vec zd = V->Dinv.col(c).cwiseProduct(T.col(i));
+        h.col(c).segment(c * l, l).noalias() = V->Z.transpose() * zd;
+        own(c) = zd.dot(T.col(i));
+        Hx.row(c).noalias() = -(h.col(c).segment(c * l, l).transpose() *
+                                V->BX.middleRows(c * l, l));
+        Hx.row(c).segment(c * J, J).noalias() += zd.transpose() * V->X;
+      }
+      each[i] = -(h.transpose() * V->B * h) - Hx * V->XX_inv * Hx.transpose();
+      each[i].diagonal() += own;
+    });
+    Mat mean = Mat::Zero(P, P);
+    for (const Mat& one : each) mean += one / static_cast<double>(M);
+    return wrap(Mat(0.5 * (mean + mean.transpose())));
   });
 }
