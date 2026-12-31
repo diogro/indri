@@ -2,12 +2,13 @@ pandoc: '3.10'
 pkgdown: 2.2.0
 pkgdown_sha: ~
 articles:
+  indri-epistasis: indri-epistasis.html
   indri-G: indri-G.html
   indri-gwas: indri-gwas.html
   indri-gxe: indri-gxe.html
   indri-locus-G: indri-locus-G.html
   indri-mgp: indri-mgp.html
-last_built: 2026-12-30T20:25Z
+last_built: 2026-12-31T14:30Z
 urls:
   reference: https://diogro.github.io/indri/reference
   article: https://diogro.github.io/indri/articles

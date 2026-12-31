@@ -23,6 +23,8 @@ locus-implied covariance.
   : Association scan with founder haplotypes
 - [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md)
   : Window variance-component scan (experimental)
+- [`indri_epistasis()`](https://diogro.github.io/indri/reference/indri_epistasis.md)
+  : Scan pairs of SNPs for epistasis
 - [`summary(`*`<indri_gwas_local>`*`)`](https://diogro.github.io/indri/reference/summary.indri_gwas_local.md)
   : Summarise a window variance-component scan
 - [`plot(`*`<indri_gwas_local>`*`)`](https://diogro.github.io/indri/reference/plot.indri_gwas_local.md)

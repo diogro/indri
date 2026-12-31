@@ -20,7 +20,7 @@ Scans fit a linear mixed model to run either a single multi-trait test
 per SNP or trait-by-trait tests, with optional dominance effects and
 genotype-by-environment interactions.
 
-> **Status (1.5.0):** validated on simulations of up to 35 traits;
+> **Status (1.6.0):** validated on simulations of up to 35 traits;
 > association scans are calibrated at 10 and 30 traits;
 > genotype-by-environment scans (experimental) are mildly conservative;
 > window variance-component scans (experimental) are slightly
@@ -212,6 +212,16 @@ allowing thousands of SNPs to be tested in seconds.
   [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
   currently underestimates cross-environment genetic correlations, the
   resulting interaction tests are conservative.
+- **Epistasis (experimental).**
+  [`indri_epistasis()`](https://diogro.github.io/indri/reference/indri_epistasis.md)
+  tests the interactions between pairs of SNPs given the additive and
+  dominance effects of both: all four together (`p_joint`) and additive
+  by additive, additive by dominance, dominance by additive and
+  dominance by dominance on their own. It scans all pairs, chosen SNPs
+  against the genome (`snps`), or a list (`pairs`), and returns the
+  pairs below a p-value threshold. Pass `snp_info` so that pairs on the
+  same chromosome are left out: a QTL with dominance between two markers
+  makes them look epistatic.
 - **Permutations.** Setting `n_permutations` repeats the scan with
   genotypes permuted across individuals, returning `pvalues_empirical`
   and the permutation-based false discovery rate estimate
@@ -308,9 +318,9 @@ plots.
 
 ## Vignettes
 
-Five precomputed vignettes analyse the LG/SM F3 dataset (`lgsm_f3`).
-Four use the nine weekly weight gains and one uses the organ weights;
-the rendered articles are hosted at <https://diogro.github.io/indri/>:
+Six precomputed vignettes analyse the LG/SM F3 dataset (`lgsm_f3`). Five
+use the nine weekly weight gains and one uses the organ weights; the
+rendered articles are hosted at <https://diogro.github.io/indri/>:
 
 - [**Estimating G for many traits: engines and
   priors**](https://diogro.github.io/indri/articles/indri-G.html): reml,
@@ -328,6 +338,9 @@ the rendered articles are hosted at <https://diogro.github.io/indri/>:
   scans**](https://diogro.github.io/indri/articles/indri-gxe.html):
   genetic covariance within and between the sexes, and interaction scans
   with two backgrounds.
+- [**Epistasis**](https://diogro.github.io/indri/articles/indri-epistasis.html):
+  interactions between pairs of loci, a genome-wide threshold from
+  simulated traits, and false signals between linked markers.
 - [**Multivariate genotype-phenotype
   mapping**](https://diogro.github.io/indri/articles/indri-mgp.html):
   [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
@@ -397,6 +410,8 @@ locus-implied covariance.
   : Association scan with founder haplotypes
 - [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md)
   : Window variance-component scan (experimental)
+- [`indri_epistasis()`](https://diogro.github.io/indri/reference/indri_epistasis.md)
+  : Scan pairs of SNPs for epistasis
 - [`summary(`*`<indri_gwas_local>`*`)`](https://diogro.github.io/indri/reference/summary.indri_gwas_local.md)
   : Summarise a window variance-component scan
 - [`plot(`*`<indri_gwas_local>`*`)`](https://diogro.github.io/indri/reference/plot.indri_gwas_local.md)
@@ -480,6 +495,8 @@ The LG/SM mouse intercross.
   effects](https://diogro.github.io/indri/articles/indri-gwas.md):
 - [Genotype-by-environment scans: loci acting differently in each
   sex](https://diogro.github.io/indri/articles/indri-gxe.md):
+- [Epistasis: interactions between pairs of
+  loci](https://diogro.github.io/indri/articles/indri-epistasis.md):
 
 ### Genotype-phenotype maps
 

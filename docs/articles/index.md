@@ -13,6 +13,8 @@
   effects](https://diogro.github.io/indri/articles/indri-gwas.md):
 - [Genotype-by-environment scans: loci acting differently in each
   sex](https://diogro.github.io/indri/articles/indri-gxe.md):
+- [Epistasis: interactions between pairs of
+  loci](https://diogro.github.io/indri/articles/indri-epistasis.md):
 
 ### Genotype-phenotype maps
 

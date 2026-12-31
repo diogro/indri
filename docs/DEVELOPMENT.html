@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Genome scans</h6></li>
     <li><a class="dropdown-item" href="articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
+    <li><a class="dropdown-item" href="articles/indri-epistasis.html">Epistasis: interactions between pairs of loci</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Genotype-phenotype maps</h6></li>
     <li><a class="dropdown-item" href="articles/indri-mgp.html">Multivariate genotype-phenotype mapping</a></li>
@@ -93,9 +94,9 @@
 </tr><tr><td><code>src/reml.cpp</code></td>
 <td>the fit of a <code>reml</code> block: likelihood, derivatives and optimiser</td>
 </tr><tr><td>
-<code>src/scan.cpp</code>, <code>src/scan_random.cpp</code>, <code>src/scan_local.cpp</code>, <code>src/mgp.cpp</code>
+<code>src/scan.cpp</code>, <code>src/scan_random.cpp</code>, <code>src/scan_local.cpp</code>, <code>src/scan_pairs.cpp</code>, <code>src/mgp.cpp</code>
 </td>
-<td>the scans: rotation, REML <code>delta</code> and nested tests; the same with extra random effects; the window tests; the permutations of <code><a href="reference/indri_mgp.html">indri_mgp()</a></code>
+<td>the scans: rotation, REML <code>delta</code> and nested tests; the same with extra random effects; the window tests; the screen of SNP pairs; the permutations of <code><a href="reference/indri_mgp.html">indri_mgp()</a></code>
 </td>
 </tr><tr><td>
 <code>src/common.h</code>, <code>src/regression.h</code>, <code>src/indri.h</code>, <code>src/init.cpp</code>
@@ -121,6 +122,9 @@
 </tr><tr><td><code>R/gwas-local.R</code></td>
 <td>
 <code><a href="reference/indri_gwas_local.html">indri_gwas_local()</a></code> (experimental): window variance-component scans (cLDLA), window loadings from phased haplotypes, the Woodbury REML per window, the LRT and the score test</td>
+</tr><tr><td><code>R/epistasis.R</code></td>
+<td>
+<code><a href="reference/indri_epistasis.html">indri_epistasis()</a></code> (experimental): interactions between pairs of SNPs, orthogonal coding, exact tests through the nested fits of <code>gwas.R</code>, and the refit of the pairs that the screen keeps</td>
 </tr><tr><td><code>R/gemma.R</code></td>
 <td>
 <code><a href="reference/indri_gemma.html">indri_gemma()</a></code>: GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as <code>indri_gwas</code>; <code><a href="reference/indri_gemma_kinship.html">indri_gemma_kinship()</a></code>
@@ -144,7 +148,7 @@
 </tr><tr><td><code>results/</code></td>
 <td>study outputs; only the summary tables named in <code>.gitignore</code> are tracked</td>
 </tr></tbody></table><ul><li>
-<code>vignettes/</code> holds four worked analyses of the LG/SM growth data and a reproduction of the paper behind <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (<code>indri-mgp</code>). They are <strong>precomputed</strong>: each <code>*.Rmd.orig</code> is the source, and <code>precompute.R</code> knits it into the <code>*.Rmd</code> that ships, with its output and figures (<code>vignettes/figures/</code>) in place, because the fits take up to half an hour. Edit the <code>.Rmd.orig</code>, never the <code>.Rmd</code>, then rerun <code>(cd vignettes &amp;&amp; Rscript precompute.R &lt;name&gt;)</code> with the current package installed and BLAS capped (rule 9), and commit the <code>.Rmd</code> and figures with it. The vignettes reuse earlier ones’ fits through <code>vignettes/cache/</code> (ignored), so run them in order: <code>indri-G</code>, <code>indri-gwas</code>, <code>indri-locus-G</code>, <code>indri-gxe</code>; <code>indri-mgp</code> stands alone (about 10 minutes on 8 cores, most of it the leave-one-out fits).</li>
+<code>vignettes/</code> holds five worked analyses of the LG/SM growth data and a reproduction of the paper behind <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> (<code>indri-mgp</code>). They are <strong>precomputed</strong>: each <code>*.Rmd.orig</code> is the source, and <code>precompute.R</code> knits it into the <code>*.Rmd</code> that ships, with its output and figures (<code>vignettes/figures/</code>) in place, because the fits take up to half an hour. Edit the <code>.Rmd.orig</code>, never the <code>.Rmd</code>, then rerun <code>(cd vignettes &amp;&amp; Rscript precompute.R &lt;name&gt;)</code> with the current package installed and BLAS capped (rule 9), and commit the <code>.Rmd</code> and figures with it. The vignettes reuse earlier ones’ fits through <code>vignettes/cache/</code> (ignored), so run them in order: <code>indri-G</code>, <code>indri-gwas</code>, <code>indri-locus-G</code>, <code>indri-gxe</code>, <code>indri-epistasis</code> (40 minutes on 8 cores, most of it the simulated scans); <code>indri-mgp</code> stands alone (about 10 minutes on 8 cores, most of it the leave-one-out fits).</li>
 <li>
 <code>docs/</code> is the pkgdown site served by GitHub Pages (from <code>main</code>, <code>/docs</code>). It is generated: configure it in <code>_pkgdown.yml</code> and rebuild with <code>Rscript pkgdown/build_site.R</code> (<code>--lazy</code> for changed pages only). The home page is the repository <code>README.md</code>, copied to the generated <code>pkgdown/index.md</code> without its own copy of the logo and with links to repository files pointed at GitHub, so edit the README, not that file. <code>pkgdown/build_site.R</code> and <code>extra.scss</code> are shared with the sibling packages’ sites; keep the copies identical. A new exported function must be added to the reference index in <code>_pkgdown.yml</code>, or the build stops. Rebuild when the README, the vignettes, the Rd files or the NEWS change, and commit the result.</li>
 </ul></div>
@@ -351,6 +355,19 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <strong>Extra random effects:</strong> with a nurse or litter term the null covariance <code>V0 = D + W W'</code> couples the whitened traits, so the window update is applied by a second Woodbury step on <code>V0</code>, through the null fit of <code>src/scan_random.h</code>; <code>M = Lw' V0^-1 Lw</code> (<code>Pr x Pr</code>) is reduced once per window. Fixed background only. Checked against a dense REML with the nurse term in <code>test-gwas-local.R</code>.</li>
 <li>
 <strong>Tests:</strong> a restricted LRT referred to the 50:50 mixture of 0 and chi-square(1), with <code>delta</code> held (<code>"fixed"</code>) or refitted (<code>"refit"</code>, which for one trait is cLDLA’s full refit); and a variance-component score test with Liu, Tang and Zhang’s (2009) moment matching.</li>
+</ul><p><strong>Scans for epistasis</strong> (<code>R/epistasis.R</code>, experimental) test the products of two SNPs’ additive and dominance terms, given the four main effects.</p>
+<ul><li>
+<strong>Orthogonal coding:</strong> within each SNP, <code>d</code> is the heterozygote indicator minus its regression on the dosage, and both terms are centred (Alvarez-Castro and Carlborg 2007). The joint test does not depend on the coding, but the test of one interaction does: with dosages and heterozygote indicators, one type of interaction shows up as another. In linkage equilibrium these terms are uncorrelated.</li>
+<li>
+<strong>Exact tests:</strong> SNP 1 is absorbed into the fixed effects once for all its partners, and the partners go through <code>indri_scan_nested</code>. The products must be rotated, <code>O(N^2)</code> each and four per pair, so this is for thousands to hundreds of thousands of pairs.</li>
+<li>
+<strong>The screen</strong> (<code>src/scan_pairs.cpp</code>): the numerators of a score test need no rotation. With <code>R = Q (W o r0)</code>, <code>(x o y)' R_c = x' diag(R_c) y</code> is an entry of a matrix product. The denominators are taken as <code>gamma_c z'z</code>, with <code>gamma_c</code> averaged over 300 sampled pairs, and every <code>z'z</code> follows from the nine genotype counts. The products are in single precision. Pairs within 10 times the p-value threshold are fitted exactly, so reported p-values are always exact, while <code>lambda</code> comes from the screen.</li>
+<li>
+<strong>Rare cells:</strong> <code>usable()</code> in C++ and <code>.indri_epi_usable()</code> in R hold the same <code>min_count</code> rule. Change both.</li>
+<li>
+<strong>Extra random effects</strong> reuse <code>src/scan_random.cpp</code>. The exact fits hold all eight terms in one system per pair and solve its submatrices for the reduced models. For the screen the whitened traits are correlated, so the mean denominator is a matrix over traits, <code>Gamma = L L'</code>, and the residuals are multiplied by <code>L^-T</code>, which makes it the identity.</li>
+<li>
+<strong>No epistatic kernel:</strong> an unmodelled additive by additive background did not inflate the test (measured below), unlike polygenic GxE.</li>
 </ul><p>The limmbo parity tests pass LIMIX’s fitted <code>delta</code> (<code>log_delta.csv</code>): LIMIX grid-searches it (refined for the multi-trait test, not for the single-trait one), indri fits it by REML. They check the scan, not the optimiser; <code>test-gwas-dense.R</code> checks indri’s <code>delta</code> against dense REML. LIMIX stays out of user documentation.</p>
 </div>
 </div>
@@ -1531,6 +1548,66 @@ stage 2   assemble the blocks into one K x K       -&gt;  G, corrG, draws</code>
 <td>0.78</td>
 </tr></tbody></table><p>The random term is calibrated, has the most power and recovers the genetic correlation. Ignoring the litter keeps the test calibrated here (the litter variance passes into <code>G</code>, whose structure resembles it in families of sibs) but makes <code>G</code> three times too large and its correlation negative. Litter dummies inflate the test (lambda 1.19) and still lose power: the within-family <code>G</code> they leave is poorly estimated (rG 0.14).</p>
 </div>
+<div class="section level3">
+<h3 id="scans-for-epistasis-epistasis_studyr-2026-12-31">Scans for epistasis (<code>epistasis_study.R</code>, 2026-12-31)<a class="anchor" aria-label="anchor" href="#scans-for-epistasis-epistasis_studyr-2026-12-31"></a></h3>
+<p>LG/SM F3 genotypes (1548 mice, 353 markers), 10 simulated traits, <code>G</code> and <code>E</code> by <code><a href="reference/fit_G.html">fit_G()</a></code>, 20 seeds, exact tests (<code>results/epistasis_study.csv</code>). Rates at 0.05 / 0.001:</p>
+<table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>scenario</th>
+<th>pairs</th>
+<th>joint</th>
+<th><code>aa</code></th>
+<th><code>dd</code></th>
+</tr></thead><tbody><tr><td>no epistasis</td>
+<td>unlinked</td>
+<td>0.052 / 0.0010</td>
+<td>0.051 / 0.0010</td>
+<td>0.051 / 0.0010</td>
+</tr><tr><td>polygenic additive by additive background, 20%</td>
+<td>unlinked</td>
+<td>0.051 / 0.0010</td>
+<td>0.052 / 0.0010</td>
+<td>0.050 / 0.0010</td>
+</tr><tr><td>six additive + dominant QTL</td>
+<td>unlinked</td>
+<td>0.057 / 0.0012</td>
+<td>0.054 / 0.0011</td>
+<td>0.053 / 0.0011</td>
+</tr><tr><td>the same</td>
+<td>around a QTL, 10-20 cM apart</td>
+<td>0.180 / 0.033</td>
+<td>0.232 / 0.058</td>
+<td>0.117 / 0.015</td>
+</tr><tr><td>the same</td>
+<td>around a QTL, 20-40 cM apart</td>
+<td><strong>0.449 / 0.125</strong></td>
+<td><strong>0.667 / 0.303</strong></td>
+<td>0.116 / 0.011</td>
+</tr><tr><td>QTL chromosomes, nothing in <code>X</code>
+</td>
+<td>linked</td>
+<td>0.130 / 0.018</td>
+<td>0.173 / 0.043</td>
+<td>0.067 / 0.003</td>
+</tr><tr><td>QTL chromosomes, nearest markers in <code>X</code>
+</td>
+<td>linked</td>
+<td>0.064 / 0.0019</td>
+<td>0.063 / 0.0021</td>
+<td>0.059 / 0.0015</td>
+</tr><tr><td>QTL chromosomes, QTL in <code>X</code>
+</td>
+<td>linked</td>
+<td>0.050 / 0.0007</td>
+<td>0.047 / 0.0007</td>
+<td>0.051 / 0.0005</td>
+</tr></tbody></table><ul><li>
+<strong>Linked pairs are not safe</strong>, so <code>snp_info</code> leaves out pairs on the same chromosome. The cause is the dominance of the QTL: with a purely additive QTL the <code>aa</code> rate at 0.05 is 0.054, with a purely dominant one 0.15 on average and up to 0.87 (100 data sets each, in the <code>indri-epistasis</code> vignette).</li>
+<li>
+<strong><code>r2</code> is not a usable filter.</strong> In a separate run (20 seeds, script not kept), the <code>aa</code> rate at 0.05 on the QTL chromosomes was 0.14 for pairs with <code>r2</code> below 0.01, peaked at 0.28 for <code>r2</code> 0.05-0.1, and was 0.056 above 0.7. An <code>r2</code> argument was tried and removed.</li>
+<li>
+<strong>Each interaction is found as itself.</strong> With one pair at 1% of the variance of every trait, the multi-trait test of the simulated type passed Bonferroni over all pairs in 20 of 20 seeds for each type, and the other three tests never did. Single-trait tests (corrected for the 10 traits) passed in 35-65%. The effects had random signs across correlated traits, which favours the multi-trait test.</li>
+<li>
+<strong>Speed</strong>, N = 2000 and 100 traits: the screen takes 69 s per million pairs on one core and 27 s on six, the exact tests 2087 s on one.</li>
+</ul></div>
 <div class="section level3">
 <h3 id="window-variance-component-scans-local_vc_studyr-2026-12-07">Window variance-component scans (<code>local_vc_study.R</code>, 2026-12-07)<a class="anchor" aria-label="anchor" href="#window-variance-component-scans-local_vc_studyr-2026-12-07"></a></h3>
 <p>16 founder haplotypes on two chromosomes of 400 markers, 10 generations of random mating (300 individuals), then 125 full-sib families of 4 (N = 500); three traits; A the genomic relationship of all markers, the true <code>G</code> and <code>E</code> in the scans; windows of 20 markers moved by 5 (154 windows, against 780 SNPs). The QTL is not a marker: each founder haplotype has its own effect (“multi”) or the founders fall into two classes (“bi”); its share of the first trait’s variance is H. 100 seeds per scenario; power is the share of seeds whose smallest p-value near the QTL passes the genome-wide 5% threshold of the null seeds (<code>results/local_vc_study_H*.csv</code>):</p>

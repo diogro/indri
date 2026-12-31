@@ -1,4 +1,4 @@
-# indri (development version)
+# indri 1.6.0
 
 * New `indri_epistasis()` (experimental) scans pairs of SNPs for epistasis over
   many traits. It tests additive by additive, additive by dominance, dominance by

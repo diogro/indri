@@ -22,7 +22,7 @@ design rationale, empirical benchmarks, and open issues for maintaining
 | `R/engines.R` | registry, `init` checks, normal draws from `vcov` |
 | `R/engine-stanimal.R`, `engine-sommer.R`, `engine-asreml.R`, `engine-wombat.R`, `engine-reml.R` | the engines |
 | `src/reml.cpp` | the fit of a `reml` block: likelihood, derivatives and optimiser |
-| `src/scan.cpp`, `src/scan_random.cpp`, `src/scan_local.cpp`, `src/mgp.cpp` | the scans: rotation, REML `delta` and nested tests; the same with extra random effects; the window tests; the permutations of [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md) |
+| `src/scan.cpp`, `src/scan_random.cpp`, `src/scan_local.cpp`, `src/scan_pairs.cpp`, `src/mgp.cpp` | the scans: rotation, REML `delta` and nested tests; the same with extra random effects; the window tests; the screen of SNP pairs; the permutations of [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md) |
 | `src/common.h`, `src/regression.h`, `src/indri.h`, `src/init.cpp` | shared helpers (conversions, errors, threads, Brent’s minimiser), the small regressions of the scans, declarations and registration. C++ with the Eigen headers of RcppEigen, called through `.Call` |
 | `R/methods.R` | `print`, `summary`, `plot` for fits |
 | `R/gwas.R` | [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md): rotation, REML `delta`, dominance, GxE, permutations and q-values; [`indri_effective_tests()`](https://diogro.github.io/indri/reference/indri_effective_tests.md) |
@@ -30,6 +30,7 @@ design rationale, empirical benchmarks, and open issues for maintaining
 | `R/gwas-haplotypes.R` | [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md): founder dosages tested jointly per position, reusing the scan rotation and nested fits of `gwas.R` |
 | `R/gwas-random.R` | scans with extra random effects (`random =` of [`indri_gwas()`](https://diogro.github.io/indri/reference/indri_gwas.md) and [`indri_gwas_haplotypes()`](https://diogro.github.io/indri/reference/indri_gwas_haplotypes.md)) and [`indri_gls()`](https://diogro.github.io/indri/reference/indri_gls.md): the rotation plus a low-rank (Woodbury) update for `C_r (x) Z_r Z_r'`, REML `delta`, nested GLS tests |
 | `R/gwas-local.R` | [`indri_gwas_local()`](https://diogro.github.io/indri/reference/indri_gwas_local.md) (experimental): window variance-component scans (cLDLA), window loadings from phased haplotypes, the Woodbury REML per window, the LRT and the score test |
+| `R/epistasis.R` | [`indri_epistasis()`](https://diogro.github.io/indri/reference/indri_epistasis.md) (experimental): interactions between pairs of SNPs, orthogonal coding, exact tests through the nested fits of `gwas.R`, and the refit of the pairs that the screen keeps |
 | `R/gemma.R` | [`indri_gemma()`](https://diogro.github.io/indri/reference/indri_gemma.md): GEMMA LMM scans from R (BIMBAM files per run, LOCO), returned as `indri_gwas`; [`indri_gemma_kinship()`](https://diogro.github.io/indri/reference/indri_gemma_kinship.md) |
 | `R/mgp.R` | [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md): multivariate genotype-phenotype mapping (Mitteroecker, Cheverud and Pavlicev 2016), the four SVD approaches with a truncated-PC or ridge inverse, GLS on `A`, permutations per dimension, k-fold and leave-one-out cross-validation |
 | `R/locus_G.R` | [`indri_locus_G()`](https://diogro.github.io/indri/reference/indri_locus_G.md): G and D from per-locus effects, frequencies and LD (Melo, Marroig and Wolf 2019), biallelic or founder haplotypes |
@@ -38,7 +39,7 @@ design rationale, empirical benchmarks, and open issues for maintaining
 | `examples/` | studies and worked examples; see `examples/README.md` |
 | `results/` | study outputs; only the summary tables named in `.gitignore` are tracked |
 
-- `vignettes/` holds four worked analyses of the LG/SM growth data and a
+- `vignettes/` holds five worked analyses of the LG/SM growth data and a
   reproduction of the paper behind
   [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
   (`indri-mgp`). They are **precomputed**: each `*.Rmd.orig` is the
@@ -49,8 +50,10 @@ design rationale, empirical benchmarks, and open issues for maintaining
   current package installed and BLAS capped (rule 9), and commit the
   `.Rmd` and figures with it. The vignettes reuse earlier ones’ fits
   through `vignettes/cache/` (ignored), so run them in order: `indri-G`,
-  `indri-gwas`, `indri-locus-G`, `indri-gxe`; `indri-mgp` stands alone
-  (about 10 minutes on 8 cores, most of it the leave-one-out fits).
+  `indri-gwas`, `indri-locus-G`, `indri-gxe`, `indri-epistasis` (40
+  minutes on 8 cores, most of it the simulated scans); `indri-mgp`
+  stands alone (about 10 minutes on 8 cores, most of it the
+  leave-one-out fits).
 - `docs/` is the pkgdown site served by GitHub Pages (from `main`,
   `/docs`). It is generated: configure it in `_pkgdown.yml` and rebuild
   with `Rscript pkgdown/build_site.R` (`--lazy` for changed pages only).
@@ -523,6 +526,39 @@ asreml, one trait and one full refit per window).
   chi-square(1), with `delta` held (`"fixed"`) or refitted (`"refit"`,
   which for one trait is cLDLA’s full refit); and a variance-component
   score test with Liu, Tang and Zhang’s (2009) moment matching.
+
+**Scans for epistasis** (`R/epistasis.R`, experimental) test the
+products of two SNPs’ additive and dominance terms, given the four main
+effects.
+
+- **Orthogonal coding:** within each SNP, `d` is the heterozygote
+  indicator minus its regression on the dosage, and both terms are
+  centred (Alvarez-Castro and Carlborg 2007). The joint test does not
+  depend on the coding, but the test of one interaction does: with
+  dosages and heterozygote indicators, one type of interaction shows up
+  as another. In linkage equilibrium these terms are uncorrelated.
+- **Exact tests:** SNP 1 is absorbed into the fixed effects once for all
+  its partners, and the partners go through `indri_scan_nested`. The
+  products must be rotated, `O(N^2)` each and four per pair, so this is
+  for thousands to hundreds of thousands of pairs.
+- **The screen** (`src/scan_pairs.cpp`): the numerators of a score test
+  need no rotation. With `R = Q (W o r0)`,
+  `(x o y)' R_c = x' diag(R_c) y` is an entry of a matrix product. The
+  denominators are taken as `gamma_c z'z`, with `gamma_c` averaged over
+  300 sampled pairs, and every `z'z` follows from the nine genotype
+  counts. The products are in single precision. Pairs within 10 times
+  the p-value threshold are fitted exactly, so reported p-values are
+  always exact, while `lambda` comes from the screen.
+- **Rare cells:** `usable()` in C++ and `.indri_epi_usable()` in R hold
+  the same `min_count` rule. Change both.
+- **Extra random effects** reuse `src/scan_random.cpp`. The exact fits
+  hold all eight terms in one system per pair and solve its submatrices
+  for the reduced models. For the screen the whitened traits are
+  correlated, so the mean denominator is a matrix over traits,
+  `Gamma = L L'`, and the residuals are multiplied by `L^-T`, which
+  makes it the identity.
+- **No epistatic kernel:** an unmodelled additive by additive background
+  did not inflate the test (measured below), unlike polygenic GxE.
 
 The limmbo parity tests pass LIMIX’s fitted `delta` (`log_delta.csv`):
 LIMIX grid-searches it (refined for the multi-trait test, not for the
@@ -1246,6 +1282,43 @@ families of sibs) but makes `G` three times too large and its
 correlation negative. Litter dummies inflate the test (lambda 1.19) and
 still lose power: the within-family `G` they leave is poorly estimated
 (rG 0.14).
+
+### Scans for epistasis (`epistasis_study.R`, 2026-12-31)
+
+LG/SM F3 genotypes (1548 mice, 353 markers), 10 simulated traits, `G`
+and `E` by
+[`fit_G()`](https://diogro.github.io/indri/reference/fit_G.md), 20
+seeds, exact tests (`results/epistasis_study.csv`). Rates at 0.05 /
+0.001:
+
+| scenario | pairs | joint | `aa` | `dd` |
+|----|----|----|----|----|
+| no epistasis | unlinked | 0.052 / 0.0010 | 0.051 / 0.0010 | 0.051 / 0.0010 |
+| polygenic additive by additive background, 20% | unlinked | 0.051 / 0.0010 | 0.052 / 0.0010 | 0.050 / 0.0010 |
+| six additive + dominant QTL | unlinked | 0.057 / 0.0012 | 0.054 / 0.0011 | 0.053 / 0.0011 |
+| the same | around a QTL, 10-20 cM apart | 0.180 / 0.033 | 0.232 / 0.058 | 0.117 / 0.015 |
+| the same | around a QTL, 20-40 cM apart | **0.449 / 0.125** | **0.667 / 0.303** | 0.116 / 0.011 |
+| QTL chromosomes, nothing in `X` | linked | 0.130 / 0.018 | 0.173 / 0.043 | 0.067 / 0.003 |
+| QTL chromosomes, nearest markers in `X` | linked | 0.064 / 0.0019 | 0.063 / 0.0021 | 0.059 / 0.0015 |
+| QTL chromosomes, QTL in `X` | linked | 0.050 / 0.0007 | 0.047 / 0.0007 | 0.051 / 0.0005 |
+
+- **Linked pairs are not safe**, so `snp_info` leaves out pairs on the
+  same chromosome. The cause is the dominance of the QTL: with a purely
+  additive QTL the `aa` rate at 0.05 is 0.054, with a purely dominant
+  one 0.15 on average and up to 0.87 (100 data sets each, in the
+  `indri-epistasis` vignette).
+- **`r2` is not a usable filter.** In a separate run (20 seeds, script
+  not kept), the `aa` rate at 0.05 on the QTL chromosomes was 0.14 for
+  pairs with `r2` below 0.01, peaked at 0.28 for `r2` 0.05-0.1, and was
+  0.056 above 0.7. An `r2` argument was tried and removed.
+- **Each interaction is found as itself.** With one pair at 1% of the
+  variance of every trait, the multi-trait test of the simulated type
+  passed Bonferroni over all pairs in 20 of 20 seeds for each type, and
+  the other three tests never did. Single-trait tests (corrected for the
+  10 traits) passed in 35-65%. The effects had random signs across
+  correlated traits, which favours the multi-trait test.
+- **Speed**, N = 2000 and 100 traits: the screen takes 69 s per million
+  pairs on one core and 27 s on six, the exact tests 2087 s on one.
 
 ### Window variance-component scans (`local_vc_study.R`, 2026-12-07)
 

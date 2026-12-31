@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Genome scans</h6></li>
     <li><a class="dropdown-item" href="articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
+    <li><a class="dropdown-item" href="articles/indri-epistasis.html">Epistasis: interactions between pairs of loci</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Genotype-phenotype maps</h6></li>
     <li><a class="dropdown-item" href="articles/indri-mgp.html">Multivariate genotype-phenotype mapping</a></li>
@@ -97,6 +98,10 @@
 <td><code>indri_gwas_haplotypes(Y, haplotypes, fit = fit, A = A)</code></td>
 </tr><tr><td>Variance from local haplotype sharing, window by window (cLDLA; experimental)</td>
 <td><code>indri_gwas_local(Y, haplotypes, fit = fit, A = A, snp_info = info)</code></td>
+</tr><tr><td>Epistasis: chosen SNPs against the genome (experimental)</td>
+<td><code>indri_epistasis(Y, genotypes, fit = fit, A = A, X = X, snps = hits, snp_info = info)</code></td>
+</tr><tr><td>Epistasis: all pairs of SNPs (experimental)</td>
+<td><code>indri_epistasis(Y, genotypes, fit = fit, A = A, X = X, snp_info = info, cores = 8)</code></td>
 </tr><tr><td>Many marker terms estimated jointly</td>
 <td><code>indri_gls(Y, X, fit = fit, A = A)</code></td>
 </tr><tr><td>GEMMA’s tests, with LOCO</td>
@@ -311,6 +316,22 @@
 <p>Setting <code>gxe = "sex"</code> (or any column names of <code>X</code>) adds SNP-by-environment interaction terms, with <code>pvalues</code> testing main plus interaction effects and <code>pvalues_gxe</code> testing interactions conditional on the main effect. Unmodelled polygenic G×E inflates the interaction test (<code>lambda</code> ~1.15). Passing a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> object as <code>fit</code> removes this inflation but leaves the test conservative (<code>lambda</code> 0.91-0.99), because <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> currently underestimates cross-environment genetic correlations (approximately 0.85 when the truth is 1). <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> should be labelled experimental when reporting results.</p>
 </div>
 <div class="section level3">
+<h3 id="epistasis">Epistasis<a class="anchor" aria-label="anchor" href="#epistasis"></a></h3>
+<p><code><a href="reference/indri_epistasis.html">indri_epistasis()</a></code> tests four interactions per pair of SNPs, given the additive and dominance effects of both: <code>aa</code>, <code>ad</code>, <code>da</code> and <code>dd</code>, together (<code>p_joint</code>) and each given the others.</p>
+<ul><li>
+<strong>Pass <code>snp_info</code> with <code>chrom</code>.</strong> Pairs on the same chromosome are then left out. A QTL with dominance makes the SNPs around it look epistatic (up to 87% of <code>aa</code> tests at p &lt; 0.05 for flanking markers, 6% with an additive QTL), and a low <code>r2</code> does not protect against it. To test linked SNPs, put the known QTL (dosage and heterozygote indicator) in <code>X</code>.</li>
+<li>
+<strong>Keep <code>dominance = TRUE</code>.</strong> Without it, the false signal around a dominant QTL is much stronger.</li>
+<li>
+<strong>Prefer <code>snps = hits</code> to all pairs</strong> when there are known QTL: far fewer tests, all exact.</li>
+<li>
+<strong>Correct for all pairs tested</strong> (<code>scan$n_pairs</code>), not for the pairs returned, and for the five tests per pair if you read all of them. In single-trait mode, also for the number of traits.</li>
+<li>Rare genotypes: an interaction needs <code>min_count</code> individuals in each cell of its table, so with rare alleles most pairs are tested for <code>aa</code> only.</li>
+<li>
+<strong>Pass <code>random</code></strong> (litter, nurse) when the fit has it: <code>fit$random</code> gives the covariances, and the scan warns if the levels are missing.</li>
+<li>Not available: <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> fits, permutations.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="dominance-haplotypes-and-gemma">Dominance, haplotypes, and GEMMA<a class="anchor" aria-label="anchor" href="#dominance-haplotypes-and-gemma"></a></h3>
 <ul><li>
 <code>dominance = TRUE</code> requires 0/1/2 genotypes with all three classes present; SNPs with two classes retain the additive test and receive <code>NA</code> for dominance outputs.</li>
@@ -360,7 +381,7 @@
 <ul><li>
 <code>README.md</code>: overview and runnable examples.</li>
 <li>
-<code>vignettes/</code>: four LG/SM growth-trait analyses (<code>lgsm_f3</code>, <code>lgsm_genotypes</code>, <code>lgsm_A</code>) covering <code>G</code> estimation, genome scans, locus-implied <code>G</code>, and genotype-by-sex scans, plus the <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> vignette on organ and body weights.</li>
+<code>vignettes/</code>: five LG/SM growth-trait analyses (<code>lgsm_f3</code>, <code>lgsm_genotypes</code>, <code>lgsm_A</code>) covering <code>G</code> estimation, genome scans, locus-implied <code>G</code>, genotype-by-sex scans, and epistasis, plus the <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> vignette on organ and body weights.</li>
 <li>
 <code>examples/</code>: calibration and power scripts (indexed in <code>examples/README.md</code>).</li>
 <li>

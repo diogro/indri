@@ -31,6 +31,8 @@ live in `DEVELOPMENT.md`.
 | A scan with a litter or nurse effect | `indri_gwas(..., fit = fitr, random = list(litter = litter))` |
 | Founder haplotypes of a multi-parent cross | `indri_gwas_haplotypes(Y, haplotypes, fit = fit, A = A)` |
 | Variance from local haplotype sharing, window by window (cLDLA; experimental) | `indri_gwas_local(Y, haplotypes, fit = fit, A = A, snp_info = info)` |
+| Epistasis: chosen SNPs against the genome (experimental) | `indri_epistasis(Y, genotypes, fit = fit, A = A, X = X, snps = hits, snp_info = info)` |
+| Epistasis: all pairs of SNPs (experimental) | `indri_epistasis(Y, genotypes, fit = fit, A = A, X = X, snp_info = info, cores = 8)` |
 | Many marker terms estimated jointly | `indri_gls(Y, X, fit = fit, A = A)` |
 | GEMMA’s tests, with LOCO | `indri_gemma(Y, genotypes, loco = TRUE)` |
 | `G` implied by mapped loci | `indri_locus_G(scan, genotypes = genotypes)` |
@@ -288,6 +290,35 @@ currently underestimates cross-environment genetic correlations
 [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
 should be labelled experimental when reporting results.
 
+### Epistasis
+
+[`indri_epistasis()`](https://diogro.github.io/indri/reference/indri_epistasis.md)
+tests four interactions per pair of SNPs, given the additive and
+dominance effects of both: `aa`, `ad`, `da` and `dd`, together
+(`p_joint`) and each given the others.
+
+- **Pass `snp_info` with `chrom`.** Pairs on the same chromosome are
+  then left out. A QTL with dominance makes the SNPs around it look
+  epistatic (up to 87% of `aa` tests at p \< 0.05 for flanking markers,
+  6% with an additive QTL), and a low `r2` does not protect against it.
+  To test linked SNPs, put the known QTL (dosage and heterozygote
+  indicator) in `X`.
+- **Keep `dominance = TRUE`.** Without it, the false signal around a
+  dominant QTL is much stronger.
+- **Prefer `snps = hits` to all pairs** when there are known QTL: far
+  fewer tests, all exact.
+- **Correct for all pairs tested** (`scan$n_pairs`), not for the pairs
+  returned, and for the five tests per pair if you read all of them. In
+  single-trait mode, also for the number of traits.
+- Rare genotypes: an interaction needs `min_count` individuals in each
+  cell of its table, so with rare alleles most pairs are tested for `aa`
+  only.
+- **Pass `random`** (litter, nurse) when the fit has it: `fit$random`
+  gives the covariances, and the scan warns if the levels are missing.
+- Not available:
+  [`fit_G_env()`](https://diogro.github.io/indri/reference/fit_G_env.md)
+  fits, permutations.
+
 ### Dominance, haplotypes, and GEMMA
 
 - `dominance = TRUE` requires 0/1/2 genotypes with all three classes
@@ -374,9 +405,9 @@ per-SNP tests.
 ## Where to look next
 
 - `README.md`: overview and runnable examples.
-- `vignettes/`: four LG/SM growth-trait analyses (`lgsm_f3`,
+- `vignettes/`: five LG/SM growth-trait analyses (`lgsm_f3`,
   `lgsm_genotypes`, `lgsm_A`) covering `G` estimation, genome scans,
-  locus-implied `G`, and genotype-by-sex scans, plus the
+  locus-implied `G`, genotype-by-sex scans, and epistasis, plus the
   [`indri_mgp()`](https://diogro.github.io/indri/reference/indri_mgp.md)
   vignette on organ and body weights.
 - `examples/`: calibration and power scripts (indexed in

@@ -34,7 +34,7 @@
 
     <a class="navbar-brand me-2" href="index.html">indri</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,6 +56,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Genome scans</h6></li>
     <li><a class="dropdown-item" href="articles/indri-gwas.html">Genome scans for many traits: additive and dominance effects</a></li>
     <li><a class="dropdown-item" href="articles/indri-gxe.html">Genotype-by-environment scans: loci acting differently in each sex</a></li>
+    <li><a class="dropdown-item" href="articles/indri-epistasis.html">Epistasis: interactions between pairs of loci</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Genotype-phenotype maps</h6></li>
     <li><a class="dropdown-item" href="articles/indri-mgp.html">Multivariate genotype-phenotype mapping</a></li>
@@ -94,7 +95,7 @@
 <p>Following LiMMBo (<a href="#reference">reference</a>), it partitions the traits into many small, overlapping subsets, fits a small animal model to each subset, and reassembles the subset estimates into a single positive semi-definite matrix. Subset models are fitted with indri’s built-in REML engine by default, with alternatives for sommer, ASReml-R, WOMBAT, or a Bayesian sampler; all engines return per-entry uncertainty intervals.</p>
 <p>Once estimated, <code>G</code> and the residual covariance <code>E</code> (the residual covariance of <code>Y</code> after removing fixed effects <code>X</code>, minus <code>G</code>) can be passed to <code><a href="reference/indri_gwas.html">indri_gwas()</a></code> for <strong>genome-wide association scans</strong> (<a href="#association-scans">below</a>). Scans fit a linear mixed model to run either a single multi-trait test per SNP or trait-by-trait tests, with optional dominance effects and genotype-by-environment interactions.</p>
 <blockquote>
-<p><strong>Status (1.5.0):</strong> validated on simulations of up to 35 traits; association scans are calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) are mildly conservative; window variance-component scans (experimental) are slightly conservative. Where the full multivariate model can be fitted, the assembled <code>G</code> matches its accuracy, and nominal 95% intervals cover the true correlations roughly 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for full benchmark results.</p>
+<p><strong>Status (1.6.0):</strong> validated on simulations of up to 35 traits; association scans are calibrated at 10 and 30 traits; genotype-by-environment scans (experimental) are mildly conservative; window variance-component scans (experimental) are slightly conservative. Where the full multivariate model can be fitted, the assembled <code>G</code> matches its accuracy, and nominal 95% intervals cover the true correlations roughly 95-97% of the time. See <a href="DEVELOPMENT.html">DEVELOPMENT.md</a> for full benchmark results.</p>
 </blockquote>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
@@ -333,6 +334,8 @@
 <li>
 <strong>Genotype by environment.</strong> Setting <code>gxe = "sex"</code> (or any column names in <code>X</code>) adds SNP-by-environment interaction terms. <code>pvalues</code> then reports the joint test of main and interaction effects, <code>pvalues_gxe</code> tests the interactions conditional on the main effect, and <code>gxe</code> stores the interaction effects. Background G×E (such as polygenic G×E or heteroscedastic residuals across environments) is not included in the default covariance. Passing a <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> object (experimental) as <code>fit</code> incorporates separate <code>G</code> matrices within and between environments, which removes background inflation. Because <code><a href="reference/fit_G_env.html">fit_G_env()</a></code> currently underestimates cross-environment genetic correlations, the resulting interaction tests are conservative.</li>
 <li>
+<strong>Epistasis (experimental).</strong> <code><a href="reference/indri_epistasis.html">indri_epistasis()</a></code> tests the interactions between pairs of SNPs given the additive and dominance effects of both: all four together (<code>p_joint</code>) and additive by additive, additive by dominance, dominance by additive and dominance by dominance on their own. It scans all pairs, chosen SNPs against the genome (<code>snps</code>), or a list (<code>pairs</code>), and returns the pairs below a p-value threshold. Pass <code>snp_info</code> so that pairs on the same chromosome are left out: a QTL with dominance between two markers makes them look epistatic.</li>
+<li>
 <strong>Permutations.</strong> Setting <code>n_permutations</code> repeats the scan with genotypes permuted across individuals, returning <code>pvalues_empirical</code> and the permutation-based false discovery rate estimate <code>qvalues_empirical</code>. When <code>fdr = 0.05</code>, <code>fdr_threshold</code> gives the corresponding p-value cutoff. Because permuting across relatives disrupts pedigree structure, empirical p-values should be used as a diagnostic reference alongside the analytic mixed-model p-values.</li>
 <li>
 <strong>Adjusting single-trait p-values.</strong> Multiple-trait adjustment supports <code>adjust = "bonferroni"</code> (multiplying by the number of traits) and <code>adjust = "effective"</code>, which multiplies by the effective number of independent traits (Galwey 2009, <code><a href="reference/indri_effective_tests.html">indri_effective_tests()</a></code>) computed from the residuals after removing <code>X</code>.</li>
@@ -418,7 +421,7 @@
 <div class="section level2">
 <h2 id="vignettes">Vignettes<a class="anchor" aria-label="anchor" href="#vignettes"></a>
 </h2>
-<p>Five precomputed vignettes analyse the LG/SM F3 dataset (<code>lgsm_f3</code>). Four use the nine weekly weight gains and one uses the organ weights; the rendered articles are hosted at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>:</p>
+<p>Six precomputed vignettes analyse the LG/SM F3 dataset (<code>lgsm_f3</code>). Five use the nine weekly weight gains and one uses the organ weights; the rendered articles are hosted at <a href="https://diogro.github.io/indri/" class="uri">https://diogro.github.io/indri/</a>:</p>
 <ul>
 <li>
 <a href="https://diogro.github.io/indri/articles/indri-G.html"><strong>Estimating G for many traits: engines and priors</strong></a>: reml, asreml and stanimal on the same data, reading a fit, the prior of the stanimal blocks, and <code>G</code> against <code>P</code>.</li>
@@ -428,6 +431,8 @@
 <a href="https://diogro.github.io/indri/articles/indri-locus-G.html"><strong>G from locus effects</strong></a>: <code><a href="reference/indri_locus_G.html">indri_locus_G()</a></code> on the mapped loci, compared with the polygenic <code>G</code>.</li>
 <li>
 <a href="https://diogro.github.io/indri/articles/indri-gxe.html"><strong>Genotype-by-environment scans</strong></a>: genetic covariance within and between the sexes, and interaction scans with two backgrounds.</li>
+<li>
+<a href="https://diogro.github.io/indri/articles/indri-epistasis.html"><strong>Epistasis</strong></a>: interactions between pairs of loci, a genome-wide threshold from simulated traits, and false signals between linked markers.</li>
 <li>
 <a href="https://diogro.github.io/indri/articles/indri-mgp.html"><strong>Multivariate genotype-phenotype mapping</strong></a>: <code><a href="reference/indri_mgp.html">indri_mgp()</a></code> applied to organ and body weights, reproducing the analyses of Mitteroecker, Cheverud and Pavlicev (2016).</li>
 </ul>
