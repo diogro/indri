@@ -220,8 +220,10 @@ directly), and the overall scale is profiled. In \code{mode = "single_trait"},
 each trait uses its diagonal entries from \code{G}, \code{E}, and \code{C_r}, with \code{delta}
 still scaling \code{E} (so \code{delta = 1} preserves the fitted ratios under
 \code{single_trait_variance = "fit"}, differing from the no-random case where
-\code{delta = E / G}). Extra random effects cannot currently be combined with
-\code{dominance}, \code{gxe}, permutations, \code{fdr}, or an environment-specific \code{fit}.
+\code{delta = E / G}). With an environment-specific \code{fit}, the covariances are
+those of the character states (from \code{fit_G_env(random = )}), and individuals
+that share a level join the same component, which makes the
+eigendecompositions larger.
 
 Variance components are held fixed at their null-model values across SNPs
 (as in EMMAX and GEMMA's approximate tests), so estimating them under the

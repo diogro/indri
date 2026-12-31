@@ -110,3 +110,30 @@ test_that("with no GxE in the background it is the Kronecker scan", {
   expect_equal(env_scan$pvalues_gxe, kron$pvalues_gxe, tolerance = 1e-8)
   expect_equal(env_scan$a, kron$a, tolerance = 1e-8)
 })
+
+test_that("an extra random effect joins the environment-specific covariance", {
+  d <- simulate_env_gwas(seed = 131)
+  set.seed(131)
+  # nurses that raise pups of pairs of families
+  nurse <- (rep(1:12, each = 5) + stats::rbinom(d$N, 1L, 0.4) * rep(c(1, -1), each = 5, times = 6))
+  C <- 0.4 * d$Gs + diag(0.1, nrow(d$Gs))
+  scan <- indri_gwas(d$Y, d$geno, fit = d$fit, A = d$A, X = d$X, gxe = "male",
+                     random = list(nurse = nurse), random_cov = list(nurse = C))
+  expect_equal(scan$background, "environment")
+  expect_equal(scan$random_terms, "nurse")
+  expect_equal(scan$n_components, 6L)
+  V_of <- function(delta) dense_env_V(d$A, d$env, d$Gs, d$Es, colnames(d$Y), delta) +
+    dense_env_V(outer(nurse, nurse, `==`) + 0, d$env, C, d$Es * 0, colnames(d$Y), 1)
+  expect_equal(scan$delta, dense_delta(c(d$Y), kronecker(diag(d$P), d$X), V_of), tolerance = 1e-5)
+  Vi <- solve(V_of(scan$delta))
+  for (j in which(scan$gxe_estimable)) {
+    full <- cbind(d$X, d$geno[, j], d$geno[, j] * d$X[, "male"])
+    q <- function(X) dense_gls(c(d$Y), kronecker(diag(d$P), X), Vi)$q
+    expect_rel_equal(scan$pvalues_gxe[j], stats::pchisq(
+      d$N * d$P * log(q(full[, -ncol(full)]) / q(full)), d$P, lower.tail = FALSE), 1e-6)
+  }
+  # the covariance comes from the fit by default
+  fit <- d$fit; fit$random <- list(nurse = C)
+  expect_equal(indri_gwas(d$Y, d$geno, fit = fit, A = d$A, X = d$X, gxe = "male",
+                          random = list(nurse = nurse))$pvalues, scan$pvalues)
+})

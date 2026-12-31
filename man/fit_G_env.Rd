@@ -20,14 +20,16 @@ considerably slower because it imputes all unobserved character states).
 at zero rather than estimating them. \code{"reml"} requires every pair of
 traits to be jointly observed and is therefore rejected.}
 
-\item{...}{Additional arguments passed to \code{\link[=fit_G]{fit_G()}}.}
+\item{...}{Additional arguments passed to \code{\link[=fit_G]{fit_G()}}, such as \code{random} for
+extra random effects (engines \code{"sommer"} and \code{"asreml"}).}
 }
 \value{
 An object of class \code{indri_fit_env} containing \code{G} and \code{E}
 (character states by character states, in the units of \code{Y}),
 \code{corr_between} (traits by environment pairs, giving each trait's
 cross-environment genetic correlation), \code{levels}, \code{traits}, \code{states},
-\code{env} (named vector of assignments), and \code{fit} (the underlying \code{\link[=fit_G]{fit_G()}}
+\code{env} (named vector of assignments), \code{random} (with extra random effects,
+the covariance of the character states for each), and \code{fit} (the underlying \code{\link[=fit_G]{fit_G()}}
 object). Pass this object to \code{\link[=indri_gwas]{indri_gwas()}} as \code{fit} to scan under an
 environment-specific background covariance.
 }

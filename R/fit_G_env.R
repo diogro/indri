@@ -48,12 +48,14 @@
 #'   `"wombat"` fixes the unidentifiable cross-environment residual covariances
 #'   at zero rather than estimating them. `"reml"` requires every pair of
 #'   traits to be jointly observed and is therefore rejected.
-#' @param ... Additional arguments passed to [fit_G()].
+#' @param ... Additional arguments passed to [fit_G()], such as `random` for
+#'   extra random effects (engines `"sommer"` and `"asreml"`).
 #' @return An object of class `indri_fit_env` containing `G` and `E`
 #'   (character states by character states, in the units of `Y`),
 #'   `corr_between` (traits by environment pairs, giving each trait's
 #'   cross-environment genetic correlation), `levels`, `traits`, `states`,
-#'   `env` (named vector of assignments), and `fit` (the underlying [fit_G()]
+#'   `env` (named vector of assignments), `random` (with extra random effects,
+#'   the covariance of the character states for each), and `fit` (the underlying [fit_G()]
 #'   object). Pass this object to [indri_gwas()] as `fit` to scan under an
 #'   environment-specific background covariance.
 #' @seealso [fit_G()], [indri_gwas()]
@@ -115,6 +117,7 @@ fit_G_env <- function(Y, env, X = NULL, A, engine = "sommer", ...) {
   fit <- do.call(fit_G, c(list(Ys, X = X, A = A, engine = engine,
                                missing = "model"), dots))
   G <- fit$G
+  terms <- .indri_random_terms(dots[["random"]], N, indri_engine(engine))
 
   # block-diagonal E: within each environment, residual covariance minus
   # c G of that environment's block
@@ -127,7 +130,9 @@ fit_G_env <- function(Y, env, X = NULL, A, engine = "sommer", ...) {
     E[s, s] <- .indri_residual_E(Y[rows, , drop = FALSE],
                                  X[rows, , drop = FALSE],
                                  unname(G[s, s]),
-                                 A[rows, rows, drop = FALSE])
+                                 A[rows, rows, drop = FALSE],
+                                 lapply(fit$random, function(C) unname(C[s, s])),
+                                 lapply(terms, `[`, rows))
   }
 
   # each trait's genetic correlation between pairs of environments
@@ -143,7 +148,8 @@ fit_G_env <- function(Y, env, X = NULL, A, engine = "sommer", ...) {
 
   structure(list(G = G, E = E, corr_between = corr_between, levels = levels,
                  traits = traits, states = states,
-                 env = stats::setNames(env, rownames(Y)), fit = fit),
+                 env = stats::setNames(env, rownames(Y)),
+                 random = fit$random, fit = fit),
             class = "indri_fit_env")
 }
 

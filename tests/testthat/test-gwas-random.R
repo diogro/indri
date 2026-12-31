@@ -131,8 +131,6 @@ test_that("random effects are checked", {
   expect_error(run(random = list(nurse = s$nurse[-1]), random_cov = list(nurse = s$C)), "values")
   expect_error(run(random = list(nurse = s$nurse), random_cov = list(dam = s$C)), "no covariance")
   expect_error(run(random = list(nurse = s$nurse), random_cov = list(nurse = -s$C)), "semi-definite")
-  expect_error(run(random = list(nurse = s$nurse), random_cov = list(nurse = s$C), dominance = TRUE),
-               "not available")
   expect_error(indri_gwas(s$Y, s$g, X = s$X, model = "lm", random = list(nurse = s$nurse),
                           random_cov = list(nurse = s$C)), "lmm")
   expect_error(indri_gwas(s$Y, s$g, A = s$A, X = s$X, mode = "single_trait",
@@ -161,4 +159,59 @@ test_that("indri_gls() matches dense GLS, with and without random terms", {
   sc <- indri_gwas(s$Y, s$g, G = s$G, E = s$E, A = s$A, X = s$X,
                    random = list(nurse = s$nurse), random_cov = list(nurse = s$C))
   expect_equal(r$delta, sc$delta, tolerance = 1e-6)
+})
+
+test_that("dominance and gxe with a random term match dense GLS", {
+  s <- sim_random(9, P = 2)
+  X <- cbind(int = 1, male = rep(0:1, length.out = nrow(s$Y)))
+  s$g[s$g[, 4] == 2, 4] <- 1                       # two classes: no dominance
+  s$g[, 3] <- s$g[, 3] * (X[, "male"] == 0)        # carriers of one sex: no gxe
+  Z <- incidence(s$nurse)
+  for (mode in c("multi_trait", "single_trait")) {
+    r <- indri_gwas(s$Y, s$g, G = s$G, E = s$E, A = s$A, X = X, mode = mode,
+                    dominance = TRUE, gxe = "male", random = list(nurse = s$nurse),
+                    random_cov = list(nurse = s$C), delta = if (mode == "multi_trait") 0.9 else c(0.9, 0.9))
+    expect_equal(unname(r$dominance_estimable), c(TRUE, TRUE, TRUE, FALSE))
+    expect_equal(unname(r$gxe_estimable), c(TRUE, TRUE, FALSE, TRUE))
+    for (tr in if (mode == "multi_trait") list(1:2) else list(1, 2)) {
+      V <- kronecker(s$G[tr, tr, drop = FALSE], s$A) +
+        kronecker(s$C[tr, tr, drop = FALSE], tcrossprod(Z)) +
+        0.9 * kronecker(s$E[tr, tr, drop = FALSE], diag(nrow(s$Y)))
+      Vi <- solve(V)
+      for (j in 1:4) {
+        g <- s$g[, j]
+        full <- cbind(X, a = g, d = if (j != 4) heterozygous(g), e = if (j != 3) g * X[, "male"])
+        q <- function(drop) dense_gls(c(s$Y[, tr]), kronecker(
+          diag(length(tr)), full[, !colnames(full) %in% drop, drop = FALSE]), Vi)
+        p <- function(drop) stats::pchisq(
+          length(tr) * nrow(s$Y) * log(q(drop)$q / q("")$q), length(drop) * length(tr),
+          lower.tail = FALSE)
+        at <- function(x) unname(if (mode == "multi_trait") x[j] else x[j, tr])
+        b <- matrix(q("")$beta, ncol(full), dimnames = list(colnames(full), NULL))
+        expect_equal(at(r$pvalues), p(intersect(c("a", "d", "e"), colnames(full))), tolerance = 1e-6)
+        expect_equal(unname(r$a[j, tr]), unname(b["a", ]), tolerance = 1e-6)
+        if (j != 4) {
+          expect_equal(at(r$pvalues_dominance), p("d"), tolerance = 1e-6)
+          expect_equal(unname(r$d[j, tr]), unname(b["d", ]), tolerance = 1e-6)
+        } else expect_true(is.na(at(r$pvalues_dominance)))
+        if (j != 3) {
+          expect_equal(at(r$pvalues_gxe), p("e"), tolerance = 1e-6)
+          expect_equal(unname(r$gxe[j, tr, "male"]), unname(b["e", ]), tolerance = 1e-6)
+        } else expect_true(is.na(at(r$pvalues_gxe)))
+      }
+    }
+  }
+})
+
+test_that("permutations with a random term repeat the scan on permuted genotypes", {
+  s <- sim_random(10)
+  run <- function(g, ...) indri_gwas(s$Y, g, G = s$G, E = s$E, A = s$A, X = s$X, dominance = TRUE,
+                                     random = list(nurse = s$nurse), random_cov = list(nurse = s$C), ...)
+  r <- run(s$g, n_permutations = 5L, fdr = 0.1, seed = 3)
+  set.seed(3)
+  count <- 0
+  for (i in 1:5) count <- count +
+    (run(s$g[sample.int(nrow(s$g)), ], delta = r$delta)$pvalues <= r$pvalues)
+  expect_equal(r$pvalues_empirical, (count + 1) / 6)
+  expect_equal(r$random_terms, "nurse")
 })

@@ -97,6 +97,19 @@
 .indri_gwas_random <- function(Y, X, G, E, terms, A, mode, delta,
                                single_trait_variance, terms_of, M, K,
                                chunk_size, skip, threads = 1L) {
+  null <- .indri_gwas_random_null(Y, X, G, E, terms, A, mode, delta,
+                                  single_trait_variance, threads)
+  rs <- .indri_gwas_random_fit(null, terms_of, M, K, chunk_size, skip, list(),
+                               threads)
+  multi <- mode == "multi_trait"
+  list(stat = if (multi) rs$stat[, 1L] else rs$stat, df = if (multi) ncol(Y) * K else K,
+       coef = rs$coef, delta = null$delta)
+}
+
+# The null models of a scan, one for all traits or one per trait. A scan and its
+# permutations share them.
+.indri_gwas_random_null <- function(Y, X, G, E, terms, A, mode, delta,
+                                    single_trait_variance, threads = 1L) {
   P <- ncol(Y); traits <- colnames(Y)
   rot <- .indri_gwas_rotation(A)
   Xs <- .indri_gwas_rotate(rot$Q, X)
@@ -116,29 +129,103 @@
     delta <- rep(1, P)
   if (is.null(delta))
     delta <- vapply(problems, .indri_random_delta, 0, threads = threads)
-  backgrounds <- Map(.indri_random_background, problems, delta, threads)
+  list(Q = rot$Q, Ti = lapply(problems, `[[`, "Ti"), traits = traits,
+       backgrounds = Map(.indri_random_background, problems, delta, threads),
+       multi = mode == "multi_trait",
+       delta = if (mode == "multi_trait") unname(delta) else
+         stats::setNames(as.double(delta), traits))
+}
 
-  stat <- matrix(NA_real_, M, length(problems))
+# Tests of K terms per marker: `stat` (markers x null models) for all of them,
+# `reduced` (markers x null models x sets) for the model that lacks each set of
+# terms in `without`, and the coefficients `coef` (markers x terms x traits).
+.indri_gwas_random_fit <- function(null, terms_of, M, K, chunk_size, skip,
+                                   without, threads = 1L) {
+  P <- length(null$traits); n <- length(null$backgrounds)
+  stat <- matrix(NA_real_, M, n)
+  if (!null$multi) colnames(stat) <- null$traits
+  reduced <- array(NA_real_, c(M, n, length(without)))
   coef <- array(NA_real_, c(M, K, P))
   for (idx in .indri_gwas_chunks(M, chunk_size)) {
-    Tr <- lapply(terms_of(idx), function(t) .indri_gwas_rotate(rot$Q, t, threads))
-    for (i in seq_along(problems)) {
-      fit <- .Call(C_indri_random_scan, backgrounds[[i]], Tr, skip[idx], list(),
-                   threads)
+    Tr <- lapply(terms_of(idx), function(t) .indri_gwas_rotate(null$Q, t, threads))
+    for (i in seq_len(n)) {
+      fit <- .Call(C_indri_random_scan, null$backgrounds[[i]], Tr, skip[idx],
+                   lapply(without, as.integer), threads)
       stat[idx, i] <- fit$stat
+      reduced[idx, i, ] <- fit$reduced
       # term x whitened trait x marker, back to the traits of Y
-      Ti <- problems[[i]]$Ti
-      at <- if (mode == "multi_trait") seq_len(P) else i
+      Ti <- null$Ti[[i]]
+      at <- if (null$multi) seq_len(P) else i
       for (k in seq_len(K))
         coef[idx, k, at] <- t(fit$beta[k + K * (seq_along(at) - 1L), ,
                                        drop = FALSE]) %*% Ti
     }
   }
-  if (mode == "multi_trait")
-    return(list(stat = stat[, 1L], df = P * K, coef = coef, delta = unname(delta)))
-  dimnames(stat) <- list(NULL, traits)
-  list(stat = stat, df = K, coef = coef,
-       delta = stats::setNames(as.double(delta), traits))
+  list(stat = stat, reduced = reduced, coef = coef)
+}
+
+# The SNP scan of indri_gwas(): the dosage, and with them the heterozygote
+# indicator `dom` and the products with the environments `env`. Each SNP uses
+# the largest model whose terms are estimable for every trait, as in
+# .indri_gwas_gxe().
+.indri_gwas_random_snps <- function(null, genotypes, dom, env, estimable,
+                                    monomorphic, chunk_size, threads = 1L) {
+  M <- ncol(genotypes); P <- length(null$traits)
+  m_env <- if (is.null(env)) 0L else ncol(env)
+  # the SNPs `snps` with dominance and interactions or without
+  fit <- function(snps, d, g, test = FALSE) {
+    sets <- if (test) c(if (d) list(2L), if (g) list(1L + d + seq_len(m_env)))
+    .indri_gwas_random_fit(null, function(idx) {
+      x <- genotypes[, snps[idx], drop = FALSE]
+      c(list(x), if (d) list(dom[, snps[idx], drop = FALSE]),
+        if (g) lapply(seq_len(m_env), function(k) x * env[, k]))
+    }, length(snps), 1L + d + g * m_env, chunk_size, monomorphic[snps],
+    as.list(sets), threads)
+  }
+  fitted <- function(snps, d, g) rowSums(is.na(fit(snps, d, g)$stat)) == 0
+  d_ok <- if (is.null(dom)) rep(FALSE, M) else estimable & !monomorphic
+  if (any(d_ok)) d_ok[d_ok] <- fitted(which(d_ok), TRUE, FALSE)
+  g_ok <- rep(FALSE, M)
+  if (m_env) for (d in unique(d_ok))
+    g_ok[d_ok == d] <- fitted(which(d_ok == d), d, TRUE)
+
+  n <- length(null$backgrounds); size <- if (null$multi) P else 1L
+  p <- p_d <- p_g <- matrix(NA_real_, M, n)
+  a <- b_d <- matrix(NA_real_, M, P)
+  b_g <- array(NA_real_, c(M, P, m_env))
+  tail_p <- function(x, df) stats::pchisq(x, df, lower.tail = FALSE)
+  for (d in unique(d_ok)) for (g in unique(g_ok[d_ok == d])) {
+    snps <- which(d_ok == d & g_ok == g)
+    f <- fit(snps, d, g, test = TRUE)
+    # rounding can leave a difference just below zero
+    gain <- function(s) pmax(f$stat - matrix(f$reduced[, , s], length(snps)), 0)
+    p[snps, ] <- tail_p(f$stat, size * (1L + d + g * m_env))
+    a[snps, ] <- f$coef[, 1L, ]
+    if (d) {
+      p_d[snps, ] <- tail_p(gain(1L), size)
+      b_d[snps, ] <- f$coef[, 2L, ]
+    }
+    if (g) {
+      p_g[snps, ] <- tail_p(gain(1L + d), size * m_env)
+      for (k in seq_len(m_env)) b_g[snps, , k] <- f$coef[, 1L + d + k, ]
+    }
+  }
+  ids <- colnames(genotypes)
+  test <- function(x) if (null$multi) stats::setNames(x[, 1L], ids) else
+    matrix(x, M, P, dimnames = list(ids, null$traits))
+  effect <- function(x) matrix(x, M, P, dimnames = list(ids, null$traits))
+  out <- list(pvalues = test(p), betas = effect(a), delta = null$delta)
+  if (!is.null(dom)) {
+    out$pvalues_dominance <- test(p_d)
+    out$betas_dominance <- effect(b_d)
+    out$dominance_estimable <- stats::setNames(d_ok, ids)
+  }
+  if (m_env) {
+    out$pvalues_gxe <- test(p_g)
+    out$betas_gxe <- array(b_g, dim(b_g), list(ids, null$traits, colnames(env)))
+    out$gxe_estimable <- stats::setNames(g_ok, ids)
+  }
+  out
 }
 
 #' Generalised least squares with the scan covariance

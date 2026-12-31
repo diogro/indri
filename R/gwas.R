@@ -89,8 +89,10 @@
 #' each trait uses its diagonal entries from `G`, `E`, and `C_r`, with `delta`
 #' still scaling `E` (so `delta = 1` preserves the fitted ratios under
 #' `single_trait_variance = "fit"`, differing from the no-random case where
-#' `delta = E / G`). Extra random effects cannot currently be combined with
-#' `dominance`, `gxe`, permutations, `fdr`, or an environment-specific `fit`.
+#' `delta = E / G`). With an environment-specific `fit`, the covariances are
+#' those of the character states (from `fit_G_env(random = )`), and individuals
+#' that share a level join the same component, which makes the
+#' eigendecompositions larger.
 #'
 #' Variance components are held fixed at their null-model values across SNPs
 #' (as in EMMAX and GEMMA's approximate tests), so estimating them under the
@@ -295,7 +297,8 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
       stop("`fit` has an environment for ", length(fe), " individuals, `Y` ",
            "has ", N, ".", call. = FALSE)
     }
-    env_fit <- list(Gs = fit$G, Es = fit$E, env = as.character(fe))
+    env_fit <- list(Gs = fit$G, Es = fit$E, env = as.character(fe),
+                    random = fit$random)
     fit <- NULL
   }
   if (!is.null(fit)) {
@@ -369,47 +372,30 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
                   collapse = ", "),
             if (sum(monomorphic) > 5L) ", ...", call. = FALSE)
 
+  random_null <- NULL
   if (!is.null(random)) {
     if (model != "lmm")
       stop("Extra random effects (`random`) need model = \"lmm\".", call. = FALSE)
-    if (!is.null(env_fit))
-      stop("Extra random effects (`random`) cannot be combined with an ",
-           "environment-specific fit (fit_G_env()).", call. = FALSE)
-    if (dominance || !is.null(gxe) || n_permutations > 0L)
-      stop("Extra random effects (`random`) are not available with `dominance`, ",
-           "`gxe`, permutations or `fdr` yet.", call. = FALSE)
-    if (is.null(G) || is.null(E))
+    if (is.null(env_fit) && (is.null(G) || is.null(E)))
       stop("Extra random effects (`random`) need `G` and `E` (or an indri `fit`), ",
            "in both modes: they set the variance of each term relative to the ",
            "polygenic background.", call. = FALSE)
-    terms <- .indri_gwas_random_terms(random, random_cov %||% fit$random, traits, N)
-    rs <- .indri_gwas_random(Y, X, G, E, terms, A, mode, delta, single_trait_variance,
-                             terms_of = function(idx) list(genotypes[, idx, drop = FALSE]),
-                             M = M, K = 1L, chunk_size = chunk_size, skip = monomorphic,
-                             threads = cores)
-    pvalues <- stats::pchisq(rs$stat, rs$df, lower.tail = FALSE)
-    betas <- matrix(rs$coef[, 1, ], M, P, dimnames = list(colnames(genotypes), traits))
-    if (mode == "multi_trait") {
-      names(pvalues) <- colnames(genotypes)
-    } else {
-      pvalues <- matrix(pvalues, M, P, dimnames = list(colnames(genotypes), traits))
-    }
-    out <- list(pvalues = pvalues, a = betas, delta = rs$delta,
-                pvalues_adjust = NULL, n_tests = NULL, snp_info = snp_info,
-                dominance = FALSE, gxe_terms = NULL, background = "kronecker",
-                random_terms = names(terms), mode = mode, model = model,
-                n_individuals = N, traits = traits, call = call)
-    if (adjust != "none") {
-      out$n_tests <- if (adjust == "bonferroni") P else indri_effective_tests(Y, X)
-      out$pvalues_adjust <- pmin(pvalues * out$n_tests, 1)
-    }
-    return(structure(out, class = "indri_gwas"))
+    terms <- .indri_gwas_random_terms(
+      random, random_cov %||% (if (is.null(env_fit)) fit$random else env_fit$random),
+      if (is.null(env_fit)) traits else rownames(env_fit$Gs), N)
+    if (is.null(env_fit)) {
+      random_null <- .indri_gwas_random_null(Y, X, G, E, terms, A, mode, delta,
+                                             single_trait_variance, cores)
+    } else env_fit$terms <- terms
   }
 
   if (!is.null(env_fit))
     env_fit$rotations <- .indri_env_rotations(A, env_fit, traits, mode, cores)
   run_scan <- function(genotypes, dom, delta, threads) {
-    if (!is.null(env_fit)) {
+    if (!is.null(random_null)) {
+      .indri_gwas_random_snps(random_null, genotypes, dom, env, estimable,
+                              monomorphic, chunk_size, threads)
+    } else if (!is.null(env_fit)) {
       .indri_gwas_env(Y, X, genotypes, env_fit, mode, delta, chunk_size,
                       monomorphic, dom, estimable, env, threads)
     } else if (mode == "multi_trait") {
@@ -436,6 +422,7 @@ indri_gwas <- function(Y, genotypes, fit = NULL, G = NULL, E = NULL, A = NULL,
               gxe_estimable = scan$gxe_estimable,
               background = if (is.null(env_fit)) "kronecker" else "environment",
               n_components = scan$n_components,
+              random_terms = names(random),
               mode = mode, model = model, n_individuals = N, traits = traits,
               call = call)
   if (adjust != "none") {
@@ -865,7 +852,8 @@ indri_effective_tests <- function(Y, X = NULL) {
 # matrices: with Ve = L L' and L^-1 Vg L^-T = U diag(lambda) U', the rotation
 # R = U' L^-1 gives R V(delta) R' = diag(lambda + delta) for every delta. A
 # block-diagonal A (families) makes V block diagonal, so the decomposition
-# runs per connected component of A (.indri_env_rotations(), once for a scan
+# runs per connected component of A and the extra random effects
+# (.indri_env_rotations(), once for a scan
 # and its permutations). After the rotation each SNP is a weighted regression
 # of the rotated response on rotated terms, one column per trait and SNP term,
 # as in .indri_gwas_nested().
@@ -1018,12 +1006,17 @@ indri_effective_tests <- function(Y, X = NULL) {
 # The rotations of an environment-specific scan: for all traits together or for
 # each on its own, one per connected component of A.
 .indri_env_rotations <- function(A, env_fit, traits, mode, threads = 1L) {
-  comps <- .indri_components(A)
+  # who shares each source of covariance, and its covariance between states
+  sources <- c(list(list(K = A, C = env_fit$Gs)),
+               lapply(unname(env_fit$terms), function(tm)
+                 list(K = tcrossprod(tm$Z), C = tm$C)))
+  comps <- .indri_components(Reduce(`+`, lapply(sources, function(s) s$K != 0)))
   problems <- if (mode == "multi_trait") list(traits) else as.list(traits)
   list(components = comps, problems = problems,
        rotations = lapply(problems, function(tr) lapply(comps, function(idx)
-         .indri_env_rotation(A[idx, idx, drop = FALSE], env_fit$env[idx],
-                             env_fit$Gs, env_fit$Es, tr))))
+         .indri_env_rotation(lapply(sources, function(s)
+          list(K = s$K[idx, idx, drop = FALSE], C = s$C)), env_fit$env[idx],
+          env_fit$Es, tr))))
 }
 
 # The generalized rotation of one connected component: Vg and Ve as in
@@ -1032,23 +1025,28 @@ indri_effective_tests <- function(Y, X = NULL) {
 # diagonal by individual, and the block depends on the environment only: with
 # Ve_e = L_e L_e', L^-1 Vg L^-T has entries
 #   A_ij (L_e^-1 Gs[e, f] L_f^-T)[k, l],  e = env_i, f = env_j.
+# Extra random effects add terms of the same form, with "same level" for A_ij:
+# `sources` lists the relationship `K` and state covariance `C` of each.
 # `Rt` holds R' in blocks, the rows of each trait.
-.indri_env_rotation <- function(A, env, Gs, Es, tr) {
-  n <- nrow(A)
+.indri_env_rotation <- function(sources, env, Es, tr) {
+  n <- length(env)
   p <- length(tr)
   envs <- unique(env)
   e <- match(env, envs)
   states <- function(f) paste(tr, envs[f], sep = ":")
   Li <- lapply(seq_along(envs), function(f)
     forwardsolve(t(chol(Es[states(f), states(f), drop = FALSE])), diag(p)))
-  Gw <- array(0, c(p, p, length(envs), length(envs)))
-  for (f in seq_along(envs)) for (h in seq_along(envs))
-    Gw[, , f, h] <- Li[[f]] %*% Gs[states(f), states(h), drop = FALSE] %*%
-      t(Li[[h]])
   rows <- function(k) (k - 1L) * n + seq_len(n)
   W <- matrix(0, n * p, n * p)
-  for (k in seq_len(p)) for (l in seq_len(p))
-    W[rows(k), rows(l)] <- A * matrix(Gw[k, l, , ], length(envs))[e, e]
+  for (s in sources) {
+    Gw <- array(0, c(p, p, length(envs), length(envs)))
+    for (f in seq_along(envs)) for (h in seq_along(envs))
+      Gw[, , f, h] <- Li[[f]] %*% s$C[states(f), states(h), drop = FALSE] %*%
+        t(Li[[h]])
+    for (k in seq_len(p)) for (l in seq_len(p))
+      W[rows(k), rows(l)] <- W[rows(k), rows(l)] +
+        s$K * matrix(Gw[k, l, , ], length(envs))[e, e]
+  }
   eg <- eigen((W + t(W)) / 2, symmetric = TRUE)
   Rt <- lapply(seq_len(p), function(l) Reduce(`+`, lapply(l:p, function(k)
     eg$vectors[rows(k), , drop = FALSE] *

@@ -132,3 +132,21 @@ test_that("the stanimal engine fits character states never seen together", {
   expect_true(all(is.finite(fit$G)))
   expect_equal(fit$fit$blocks[[1L]]$lkj_prior, 1)
 })
+
+test_that("fit_G_env(random = ) separates a nurse effect from G and E", {
+  skip_if_not_installed("sommer")
+  d <- sim_env(141, n_fam = 60, P = 2)
+  # each nurse raises half of each of two families
+  fam <- rep(1:60, each = 6)
+  nurse <- ifelse(rep(1:6, 60) <= 3, fam, fam + ifelse(fam %% 2 == 1, 1, -1))
+  set.seed(141)
+  d$Y <- d$Y + matrix(stats::rnorm(120), 60)[nurse, ]
+  without <- fit_env(d)
+  with <- fit_env(d, random = list(nurse = nurse))
+  expect_equal(dim(with$random$nurse), c(4L, 4L))
+  expect_equal(mean(diag(with$random$nurse)), 1, tolerance = 0.4)
+  expect_lt(sum(diag(with$G)), sum(diag(without$G)))
+  expect_equal(mean(diag(with$E)), 1, tolerance = 0.4)
+  # block-diagonal E of the usual form: P - c G - c_Z C within a sex
+  expect_true(all(with$E[1:2, 3:4] == 0))
+})
